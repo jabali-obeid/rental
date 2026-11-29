@@ -35,11 +35,12 @@ export const StatsReportsModule: React.FC<Props> = ({ rentals, categories, units
     }
   };
   const stats = useMemo(() => {
+    const validRentals = rentals.filter((r) => r.status !== 'cancelado');
     let totalRevenue = 0;
     const categoryCounts: Record<string, number> = {};
     const unitCounts: Record<string, number> = {};
 
-    rentals.forEach((r) => {
+    validRentals.forEach((r) => {
       totalRevenue += r.totalPrice;
       categoryCounts[r.categoryId] = (categoryCounts[r.categoryId] || 0) + 1;
       unitCounts[r.unitId] = (unitCounts[r.unitId] || 0) + 1;
@@ -49,12 +50,12 @@ export const StatsReportsModule: React.FC<Props> = ({ rentals, categories, units
     let historicalRevenue = 0;
     let historicalRentalsCount = 0;
     const allRecordedRentalsMap = new Map<string, Rental>();
-    rentals.forEach((r) => allRecordedRentalsMap.set(r.id, r));
+    validRentals.forEach((r) => allRecordedRentalsMap.set(r.id, r));
     closings.forEach((c) => {
       historicalRevenue += c.totalIngresos;
       historicalRentalsCount += c.totalRentals;
       c.rentalsSnapshot?.forEach((r) => {
-        if (!allRecordedRentalsMap.has(r.id)) {
+        if (r.status !== 'cancelado' && !allRecordedRentalsMap.has(r.id)) {
           allRecordedRentalsMap.set(r.id, r);
         }
       });
@@ -88,13 +89,13 @@ export const StatsReportsModule: React.FC<Props> = ({ rentals, categories, units
     });
 
     const combinedRevenue = totalRevenue + historicalRevenue;
-    const combinedCount = rentals.length + historicalRentalsCount;
+    const combinedCount = validRentals.length + historicalRentalsCount;
     const averageTicket = combinedCount > 0 ? Math.round(combinedRevenue / combinedCount) : 0;
 
     const categoryRanking = categories.map((c) => ({
       ...c,
       count: categoryCounts[c.id] || 0,
-      percent: rentals.length > 0 ? Math.round(((categoryCounts[c.id] || 0) / rentals.length) * 100) : 0,
+      percent: validRentals.length > 0 ? Math.round(((categoryCounts[c.id] || 0) / validRentals.length) * 100) : 0,
     })).sort((a, b) => b.count - a.count);
 
     const unitRanking = units.map((u) => {

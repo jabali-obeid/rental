@@ -23,6 +23,7 @@ class DataService {
   private broadcastChannel: BroadcastChannel | null = null;
   private realtimeChannel: any = null;
   private isSyncing = false;
+  private isClosingCash = false;
   private lastSyncTime: Date | null = null;
   private pollIntervalId: any = null;
 
@@ -552,6 +553,57 @@ class DataService {
     localStorage.setItem(STORAGE_KEY_UNITS, JSON.stringify(updatedUnits));
     if (freedUnit) this.pushUnitToSupabase(freedUnit);
 
+    // Remove any cash movements linked to the cancelled rental so it doesn't stay in cash
+    const rawCash = localStorage.getItem(STORAGE_KEY_CASH);
+    const currentMovements: CashMovement[] = rawCash ? JSON.parse(rawCash) : [];
+    const removedIds: string[] = [];
+    const filteredMovements = currentMovements.filter((m) => {
+      const isLinked =
+        m.rentalId === rentalId ||
+        m.id === 'c-mv-' + rentalId ||
+        m.id === 'c-mv-penalty-' + rentalId;
+      if (isLinked) {
+        removedIds.push(m.id);
+        return false;
+      }
+      return true;
+    });
+    if (removedIds.length > 0) {
+      localStorage.setItem(STORAGE_KEY_CASH, JSON.stringify(filteredMovements));
+    }
+
+    try {
+      const deletedIdsRaw = localStorage.getItem(STORAGE_KEY_DELETED_CASH);
+      const deletedIds: string[] = deletedIdsRaw ? JSON.parse(deletedIdsRaw) : [];
+      const toMark = [...removedIds, 'c-mv-' + rentalId, 'c-mv-penalty-' + rentalId];
+      let changed = false;
+      toMark.forEach((id) => {
+        if (!deletedIds.includes(id)) {
+          deletedIds.push(id);
+          changed = true;
+        }
+      });
+      if (changed) {
+        localStorage.setItem(STORAGE_KEY_DELETED_CASH, JSON.stringify(deletedIds));
+      }
+    } catch {
+      // ignore
+    }
+
+    const supabase = getSupabase();
+    if (supabase) {
+      void (async () => {
+        try {
+          await supabase.from('cash_movements').delete().eq('rental_id', rentalId);
+          if (removedIds.length > 0) {
+            await supabase.from('cash_movements').delete().in('id', removedIds);
+          }
+        } catch (e) {
+          console.warn('Supabase cancel rental cash cleanup warning:', e);
+        }
+      })();
+    }
+
     if (updatedRental) {
       this.pushRentalToSupabase(updatedRental);
       const cat = this.getCategories().find((c) => c.id === updatedRental!.categoryId);
@@ -565,15 +617,71 @@ class DataService {
     const raw = localStorage.getItem(STORAGE_KEY_CASH);
     let movements: CashMovement[] = raw ? JSON.parse(raw) : [];
 
-    // AUTO-RECUPERACIÓN: Si hay alquileres registrados pero por alguna razón no se guardaron en caja,
-    // vincularlos automáticamente (ignorando los que el usuario haya eliminado voluntariamente).
+    // AUTO-RECUPERACIÓN: Si hay alquileres vigentes del turno actual que por alguna razón no se guardaron en caja,
+    // vincularlos automáticamente (ignorando cancelados, tickets/reservas, eliminados o ya archivados en un cierre).
     const rentals = this.getRentals();
-    const existingRentalIds = new Set(movements.filter((m) => m.rentalId).map((m) => m.rentalId));
+    const closings = this.getDailyClosings();
+    const archivedRentalIds = new Set<string>();
+    let latestClosingMs = 0;
+
+    closings.forEach((c) => {
+      const closedMs = new Date(c.closedAt).getTime();
+      if (!Number.isNaN(closedMs) && closedMs > latestClosingMs) {
+        latestClosingMs = closedMs;
+      }
+      c.rentalsSnapshot?.forEach((r) => archivedRentalIds.add(r.id));
+      c.movementsSnapshot?.forEach((m) => {
+        if (m.rentalId) archivedRentalIds.add(m.rentalId);
+      });
+    });
+
+    const rentalsById = new Map(rentals.map((r) => [r.id, r]));
     const deletedIdsRaw = localStorage.getItem(STORAGE_KEY_DELETED_CASH);
     const deletedIds: Set<string> = new Set(deletedIdsRaw ? JSON.parse(deletedIdsRaw) : []);
-    let hasRecovered = false;
+    let hasChanges = false;
+
+    // Purgar movimientos auto-recuperados fantasma que pertenezcan a alquileres cancelados o ya cerrados
+    const cleanedMovements = movements.filter((m) => {
+      if (!m.rentalId) return true;
+      const isAutoRecovered =
+        m.id === 'c-mv-' + m.rentalId || m.id === 'c-mv-penalty-' + m.rentalId;
+      if (!isAutoRecovered) return true;
+
+      const linkedRental = rentalsById.get(m.rentalId);
+      if (linkedRental?.status === 'cancelado') {
+        hasChanges = true;
+        return false;
+      }
+      if (archivedRentalIds.has(m.rentalId)) {
+        hasChanges = true;
+        return false;
+      }
+      if (latestClosingMs > 0 && linkedRental?.createdAt) {
+        const createdMs = new Date(linkedRental.createdAt).getTime();
+        if (!Number.isNaN(createdMs) && createdMs <= latestClosingMs) {
+          hasChanges = true;
+          return false;
+        }
+      }
+      return true;
+    });
+    movements = cleanedMovements;
+
+    const existingRentalIds = new Set(movements.filter((m) => m.rentalId).map((m) => m.rentalId));
 
     rentals.forEach((r) => {
+      // Nunca generar ingresos en caja para alquileres cancelados
+      if (r.status === 'cancelado') return;
+      // Los tickets de parque y reservas despachadas ya registran su propio movimiento de caja
+      if (r.id.startsWith('r-ticket-') || r.notes?.includes('[TICKET_PARQUE]')) return;
+      if (r.notes?.includes('Despachado de reserva anticipada')) return;
+      // Nunca resucitar alquileres que ya fueron archivados o creados antes del último cierre de caja
+      if (archivedRentalIds.has(r.id)) return;
+      if (latestClosingMs > 0 && r.createdAt) {
+        const createdMs = new Date(r.createdAt).getTime();
+        if (!Number.isNaN(createdMs) && createdMs <= latestClosingMs) return;
+      }
+
       const rentalMvId = 'c-mv-' + r.id;
       if (!existingRentalIds.has(r.id) && !deletedIds.has(rentalMvId)) {
         const item: CashMovement = {
@@ -588,7 +696,7 @@ class DataService {
           createdAt: r.createdAt || new Date().toISOString(),
         };
         movements.push(item);
-        hasRecovered = true;
+        hasChanges = true;
       }
       if (r.penaltyPrice && r.penaltyPrice > 0) {
         const penaltyId = 'c-mv-penalty-' + r.id;
@@ -604,12 +712,12 @@ class DataService {
             registeredBy: 'Operador',
             createdAt: r.actualEndTime || r.createdAt || new Date().toISOString(),
           });
-          hasRecovered = true;
+          hasChanges = true;
         }
       }
     });
 
-    if (hasRecovered) {
+    if (hasChanges) {
       movements.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
       localStorage.setItem(STORAGE_KEY_CASH, JSON.stringify(movements));
     }
@@ -725,7 +833,7 @@ class DataService {
     const movements = this.getCashMovements();
     const item: CashMovement = {
       ...data,
-      id: 'c-mv-' + Date.now(),
+      id: 'c-mv-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
       createdAt: new Date().toISOString(),
     };
     movements.unshift(item);
@@ -736,15 +844,31 @@ class DataService {
   }
 
   public async deleteCashMovement(movementId: string): Promise<void> {
-    const movements = this.getCashMovements().filter((m) => m.id !== movementId);
+    const currentMovements = this.getCashMovements();
+    const target = currentMovements.find((m) => m.id === movementId);
+    const movements = currentMovements.filter((m) => m.id !== movementId);
     localStorage.setItem(STORAGE_KEY_CASH, JSON.stringify(movements));
 
-    // Record movement id as deleted so auto-recovery does not restore it
+    // Record movement id (and linked auto-recovery id) as deleted so auto-recovery does not restore it
     try {
       const deletedIdsRaw = localStorage.getItem(STORAGE_KEY_DELETED_CASH);
       const deletedIds: string[] = deletedIdsRaw ? JSON.parse(deletedIdsRaw) : [];
-      if (!deletedIds.includes(movementId)) {
-        deletedIds.push(movementId);
+      const idsToBlacklist = [movementId];
+      if (target?.rentalId) {
+        if (target.type === 'ingreso_recargo') {
+          idsToBlacklist.push('c-mv-penalty-' + target.rentalId);
+        } else {
+          idsToBlacklist.push('c-mv-' + target.rentalId);
+        }
+      }
+      let changed = false;
+      idsToBlacklist.forEach((id) => {
+        if (!deletedIds.includes(id)) {
+          deletedIds.push(id);
+          changed = true;
+        }
+      });
+      if (changed) {
         localStorage.setItem(STORAGE_KEY_DELETED_CASH, JSON.stringify(deletedIds));
       }
     } catch {
@@ -978,73 +1102,84 @@ class DataService {
 
 
   public async closeDailyCash(operatorName: string = 'Operador', notes?: string): Promise<DailyClosing> {
-    const summary = this.getCashShiftSummary();
-    const movements = this.getCashMovements();
-    const rentals = this.getRentals();
-    const finishedRentals = rentals.filter((r) => r.status === 'finalizado');
+    this.isClosingCash = true;
+    try {
+      const summary = this.getCashShiftSummary();
+      const movements = this.getCashMovements();
+      const rentals = this.getRentals();
+      const finishedRentals = rentals.filter((r) => r.status === 'finalizado');
+      const nonActiveRentals = rentals.filter((r) => r.status !== 'activo');
 
-    const now = new Date();
-    const dateLabel = now.toLocaleDateString('es-AR', {
-      weekday: 'long',
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-    });
+      const now = new Date();
+      const dateLabel = now.toLocaleDateString('es-AR', {
+        weekday: 'long',
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+      });
 
-    const closing: DailyClosing = {
-      id: 'close-' + now.getTime(),
-      closedAt: now.toISOString(),
-      closedBy: operatorName || 'Operador',
-      dateLabel,
-      totalRentals: summary.countAlquileres,
-      totalEfectivo: summary.totalEfectivo,
-      totalTransferencia: summary.totalTransferencia,
-      totalTarjeta: summary.totalTarjeta,
-      totalIngresos: summary.totalIngresos,
-      totalEgresos: summary.totalEgresos,
-      balanceNeto: summary.balanceNeto,
-      notes: notes || undefined,
-      movementsSnapshot: [...movements],
-      rentalsSnapshot: [...finishedRentals],
-      createdAt: now.toISOString(),
-    };
+      const closing: DailyClosing = {
+        id: 'close-' + now.getTime(),
+        closedAt: now.toISOString(),
+        closedBy: operatorName || 'Operador',
+        dateLabel,
+        totalRentals: summary.countAlquileres,
+        totalEfectivo: summary.totalEfectivo,
+        totalTransferencia: summary.totalTransferencia,
+        totalTarjeta: summary.totalTarjeta,
+        totalIngresos: summary.totalIngresos,
+        totalEgresos: summary.totalEgresos,
+        balanceNeto: summary.balanceNeto,
+        notes: notes || undefined,
+        movementsSnapshot: [...movements],
+        rentalsSnapshot: [...finishedRentals],
+        createdAt: now.toISOString(),
+      };
 
-    // 1. Guardar en historial de cierres local
-    const closings = this.getDailyClosings();
-    closings.unshift(closing);
-    localStorage.setItem(STORAGE_KEY_CLOSINGS, JSON.stringify(closings));
+      // 1. Guardar en historial de cierres local
+      const closings = this.getDailyClosings();
+      closings.unshift(closing);
+      localStorage.setItem(STORAGE_KEY_CLOSINGS, JSON.stringify(closings));
 
-    // 2. Limpiar actividades del día en local (caja a cero)
-    localStorage.setItem(STORAGE_KEY_CASH, JSON.stringify([]));
-    localStorage.removeItem(STORAGE_KEY_DELETED_CASH);
-    this.resetTicketCountersInternal();
+      // 2. Limpiar actividades del día en local (caja a cero)
+      localStorage.setItem(STORAGE_KEY_CASH, JSON.stringify([]));
+      localStorage.removeItem(STORAGE_KEY_DELETED_CASH);
+      this.resetTicketCountersInternal();
 
-    // Mantener solo los alquileres que aún estén activos en curso para no cortar servicios
-    const activeRentals = rentals.filter((r) => r.status === 'activo');
-    localStorage.setItem(STORAGE_KEY_RENTALS, JSON.stringify(activeRentals));
+      // Mantener solo los alquileres que aún estén activos en curso para no cortar servicios
+      const activeRentals = rentals.filter((r) => r.status === 'activo');
+      localStorage.setItem(STORAGE_KEY_RENTALS, JSON.stringify(activeRentals));
 
-    // 3. Sincronizar Cierre con Supabase
-    await this.pushDailyClosingToSupabase(closing);
+      // 3. Sincronizar Cierre con Supabase
+      await this.pushDailyClosingToSupabase(closing);
 
-    // 4. Limpiar en Supabase los movimientos de caja archivados y alquileres finalizados
-    const supabase = getSupabase();
-    if (supabase) {
-      try {
-        if (movements.length > 0) {
-          const mIds = movements.map((m) => m.id);
-          await supabase.from('cash_movements').delete().in('id', mIds);
+      // 4. Limpiar en Supabase los movimientos de caja archivados y alquileres finalizados/cancelados
+      const supabase = getSupabase();
+      if (supabase) {
+        try {
+          if (movements.length > 0) {
+            const mIds = movements.map((m) => m.id);
+            await supabase.from('cash_movements').delete().in('id', mIds);
+          }
+          // Borrar cualquier movimiento previo al cierre que haya quedado rezagado en la nube
+          await supabase.from('cash_movements').delete().lte('created_at', closing.closedAt);
+
+          if (nonActiveRentals.length > 0) {
+            const rIds = nonActiveRentals.map((r) => r.id);
+            await supabase.from('rentals').delete().in('id', rIds);
+          }
+          // Borrar todos los alquileres finalizados o cancelados en Supabase para que nunca reaparezcan
+          await supabase.from('rentals').delete().in('status', ['finalizado', 'cancelado']);
+        } catch (e) {
+          console.warn('Error limpiando movimientos archivados en Supabase:', e);
         }
-        if (finishedRentals.length > 0) {
-          const rIds = finishedRentals.map((r) => r.id);
-          await supabase.from('rentals').delete().in('id', rIds);
-        }
-      } catch (e) {
-        console.warn('Error limpiando movimientos archivados en Supabase:', e);
       }
-    }
 
-    this.notify();
-    return closing;
+      this.notify();
+      return closing;
+    } finally {
+      this.isClosingCash = false;
+    }
   }
 
   public async resetToCleanState(): Promise<void> {
@@ -1226,7 +1361,7 @@ class DataService {
 
   public async syncFromSupabase(silent = false): Promise<boolean> {
     const supabase = getSupabase();
-    if (!supabase || this.isSyncing) return false;
+    if (!supabase || this.isSyncing || this.isClosingCash) return false;
     this.isSyncing = true;
     try {
       const [unitsRes, rentalsRes, cashRes, closingsRes, categoriesRes] = await Promise.all([
