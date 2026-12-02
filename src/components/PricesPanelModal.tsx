@@ -124,19 +124,21 @@ export const PricesPanelModal: React.FC<PricesPanelModalProps> = ({
         </div>
 
         <form onSubmit={handleSaveAll} className="p-5 space-y-5">
-          {/* SECTION 1: BUNGEE & PALESTRA TICKETS */}
+          {/* SECTION 1: TICKETS & QUICK SALES */}
           <div className="space-y-2.5">
             <div className="flex items-center gap-2 px-1">
               <Ticket className="w-4 h-4 text-eco-dark" />
               <h3 className="text-xs font-black uppercase tracking-wider text-eco-dark">
-                Tickets de Parque (Impactan en Caja)
+                Tickets y Ventas Rápidas (Impactan en Caja)
               </h3>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {([
-                { key: 'bungee', label: 'Bungee' },
-                { key: 'palestra', label: 'Palestra' },
+                { key: 'aguaCaliente', label: 'Agua Caliente (Venta)' },
+                { key: 'bolsaCelular', label: 'Bolsa para Celular (Venta)' },
+                { key: 'bungee', label: 'Bungee (Ticket)' },
+                { key: 'palestra', label: 'Palestra (Ticket)' },
               ] as const).map(({ key, label }) => (
                 <div
                   key={key}
@@ -196,105 +198,162 @@ export const PricesPanelModal: React.FC<PricesPanelModalProps> = ({
             {categories.map((cat) => {
               const draft = ratesDraft[cat.id];
               if (!draft) return null;
+              const isDaily = cat.pricingMode === 'daily';
+              const isHourly = cat.pricingMode === 'hourly_linear';
 
               return (
                 <div
                   key={cat.id}
                   className="p-3.5 rounded-2xl bg-eco-surface border border-black/[0.06] space-y-2.5"
                 >
-                  <div className="font-bold text-xs text-eco-dark">{cat.name}</div>
-
-                  <div className="grid grid-cols-2 gap-2.5">
-                    <div>
-                      <label className="text-[10px] font-bold text-[#166534] block mb-1">
-                        Efectivo 30 min ($)
-                      </label>
-                      <input
-                        type="number"
-                        step="500"
-                        value={draft.cash30m}
-                        onChange={(e) =>
-                          setRatesDraft((prev) => ({
-                            ...prev,
-                            [cat.id]: { ...draft, cash30m: Number(e.target.value) || 0 },
-                          }))
-                        }
-                        className="w-full bg-white border border-black/[0.08] rounded-xl px-2.5 py-2 text-xs text-eco-dark font-bold font-mono focus:outline-none focus:border-eco-dark"
-                      />
-                    </div>
-                    <div>
-                      <label className="text-[10px] font-bold text-[#166534] block mb-1">
-                        Efectivo 60 min ($)
-                      </label>
-                      <input
-                        type="number"
-                        step="500"
-                        value={draft.cash60m}
-                        onChange={(e) =>
-                          setRatesDraft((prev) => ({
-                            ...prev,
-                            [cat.id]: { ...draft, cash60m: Number(e.target.value) || 0 },
-                          }))
-                        }
-                        className="w-full bg-white border border-black/[0.08] rounded-xl px-2.5 py-2 text-xs text-eco-dark font-bold font-mono focus:outline-none focus:border-eco-dark"
-                      />
-                    </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="font-bold text-xs text-eco-dark">{cat.name}</div>
+                    {isDaily && (
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-eco-gold text-eco-dark">
+                        Por Día · DNI
+                      </span>
+                    )}
+                    {isHourly && (
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white border border-black/10 text-eco-dark">
+                        Por Hora (sin dto.)
+                      </span>
+                    )}
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2.5">
-                    <div>
-                      <label className="text-[10px] font-bold text-[#92400E] block mb-1">
-                        Digital / Transf. 30 min ($)
-                      </label>
-                      <input
-                        type="number"
-                        step="500"
-                        value={draft.dig30m}
-                        onChange={(e) =>
-                          setRatesDraft((prev) => ({
-                            ...prev,
-                            [cat.id]: { ...draft, dig30m: Number(e.target.value) || 0 },
-                          }))
-                        }
-                        className="w-full bg-white border border-black/[0.08] rounded-xl px-2.5 py-2 text-xs text-eco-dark font-bold font-mono focus:outline-none focus:border-eco-dark"
-                      />
+                  {isDaily ? (
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <div>
+                        <label className="text-[10px] font-bold text-[#166534] block mb-1">
+                          Efectivo por día ($)
+                        </label>
+                        <input
+                          type="number"
+                          step="500"
+                          value={draft.cash60m}
+                          onChange={(e) => {
+                            const val = Number(e.target.value) || 0;
+                            setRatesDraft((prev) => ({
+                              ...prev,
+                              [cat.id]: { ...draft, cash30m: val, cash60m: val },
+                            }));
+                          }}
+                          className="w-full bg-white border border-black/[0.08] rounded-xl px-2.5 py-2 text-xs text-eco-dark font-bold font-mono focus:outline-none focus:border-eco-dark"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[10px] font-bold text-[#92400E] block mb-1">
+                          Digital / Transf. por día ($)
+                        </label>
+                        <input
+                          type="number"
+                          step="500"
+                          value={draft.dig60m}
+                          onChange={(e) => {
+                            const val = Number(e.target.value) || 0;
+                            setRatesDraft((prev) => ({
+                              ...prev,
+                              [cat.id]: { ...draft, dig30m: val, dig60m: val },
+                            }));
+                          }}
+                          className="w-full bg-white border border-black/[0.08] rounded-xl px-2.5 py-2 text-xs text-eco-dark font-bold font-mono focus:outline-none focus:border-eco-dark"
+                        />
+                      </div>
                     </div>
-                    <div>
-                      <label className="text-[10px] font-bold text-[#92400E] block mb-1">
-                        Digital / Transf. 60 min ($)
-                      </label>
-                      <input
-                        type="number"
-                        step="500"
-                        value={draft.dig60m}
-                        onChange={(e) =>
-                          setRatesDraft((prev) => ({
-                            ...prev,
-                            [cat.id]: { ...draft, dig60m: Number(e.target.value) || 0 },
-                          }))
-                        }
-                        className="w-full bg-white border border-black/[0.08] rounded-xl px-2.5 py-2 text-xs text-eco-dark font-bold font-mono focus:outline-none focus:border-eco-dark"
-                      />
-                    </div>
-                  </div>
+                  ) : (
+                    <>
+                      <div className="grid grid-cols-2 gap-2.5">
+                        <div>
+                          <label className="text-[10px] font-bold text-[#166534] block mb-1">
+                            Efectivo 30 min ($)
+                          </label>
+                          <input
+                            type="number"
+                            step="500"
+                            value={draft.cash30m}
+                            onChange={(e) =>
+                              setRatesDraft((prev) => ({
+                                ...prev,
+                                [cat.id]: { ...draft, cash30m: Number(e.target.value) || 0 },
+                              }))
+                            }
+                            className="w-full bg-white border border-black/[0.08] rounded-xl px-2.5 py-2 text-xs text-eco-dark font-bold font-mono focus:outline-none focus:border-eco-dark"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-[10px] font-bold text-[#166534] block mb-1">
+                            Efectivo 1 hora ($)
+                          </label>
+                          <input
+                            type="number"
+                            step="500"
+                            value={draft.cash60m}
+                            onChange={(e) =>
+                              setRatesDraft((prev) => ({
+                                ...prev,
+                                [cat.id]: { ...draft, cash60m: Number(e.target.value) || 0 },
+                              }))
+                            }
+                            className="w-full bg-white border border-black/[0.08] rounded-xl px-2.5 py-2 text-xs text-eco-dark font-bold font-mono focus:outline-none focus:border-eco-dark"
+                          />
+                        </div>
+                      </div>
 
-                  <div>
-                    <label className="text-[10px] font-bold text-[#991B1B] block mb-1">
-                      Recargo Mora c/10 min ($)
-                    </label>
-                    <input
-                      type="number"
-                      step="500"
-                      value={draft.penalty10m}
-                      onChange={(e) =>
-                        setRatesDraft((prev) => ({
-                          ...prev,
-                          [cat.id]: { ...draft, penalty10m: Number(e.target.value) || 0 },
-                        }))
-                      }
-                      className="w-full bg-white border border-black/[0.08] rounded-xl px-2.5 py-2 text-xs text-eco-dark font-bold font-mono focus:outline-none focus:border-eco-dark"
-                    />
-                  </div>
+                      <div className="grid grid-cols-2 gap-2.5">
+                        <div>
+                          <label className="text-[10px] font-bold text-[#92400E] block mb-1">
+                            Digital / Transf. 30 min ($)
+                          </label>
+                          <input
+                            type="number"
+                            step="500"
+                            value={draft.dig30m}
+                            onChange={(e) =>
+                              setRatesDraft((prev) => ({
+                                ...prev,
+                                [cat.id]: { ...draft, dig30m: Number(e.target.value) || 0 },
+                              }))
+                            }
+                            className="w-full bg-white border border-black/[0.08] rounded-xl px-2.5 py-2 text-xs text-eco-dark font-bold font-mono focus:outline-none focus:border-eco-dark"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-[10px] font-bold text-[#92400E] block mb-1">
+                            Digital / Transf. 1 hora ($)
+                          </label>
+                          <input
+                            type="number"
+                            step="500"
+                            value={draft.dig60m}
+                            onChange={(e) =>
+                              setRatesDraft((prev) => ({
+                                ...prev,
+                                [cat.id]: { ...draft, dig60m: Number(e.target.value) || 0 },
+                              }))
+                            }
+                            className="w-full bg-white border border-black/[0.08] rounded-xl px-2.5 py-2 text-xs text-eco-dark font-bold font-mono focus:outline-none focus:border-eco-dark"
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="text-[10px] font-bold text-[#991B1B] block mb-1">
+                          Recargo Mora c/10 min ($)
+                        </label>
+                        <input
+                          type="number"
+                          step="500"
+                          value={draft.penalty10m}
+                          onChange={(e) =>
+                            setRatesDraft((prev) => ({
+                              ...prev,
+                              [cat.id]: { ...draft, penalty10m: Number(e.target.value) || 0 },
+                            }))
+                          }
+                          className="w-full bg-white border border-black/[0.08] rounded-xl px-2.5 py-2 text-xs text-eco-dark font-bold font-mono focus:outline-none focus:border-eco-dark"
+                        />
+                      </div>
+                    </>
+                  )}
                 </div>
               );
             })}

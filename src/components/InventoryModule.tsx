@@ -452,8 +452,9 @@ export const InventoryModule: React.FC<Props> = ({ units, categories }) => {
                   cash60m: c.cashRate60m ?? c.defaultRate60m,
                   dig30m: c.digitalRate30m ?? c.defaultRate30m,
                   dig60m: c.digitalRate60m ?? c.defaultRate60m,
-                  penalty10m: c.penaltyRate10Min || 6000,
+                  penalty10m: c.penaltyRate10Min || 0,
                 };
+                const isDaily = c.pricingMode === 'daily';
 
                 return (
                   <div key={c.id} className="p-4 rounded-2xl bg-eco-surface border border-black/[0.06] space-y-3">
@@ -462,8 +463,52 @@ export const InventoryModule: React.FC<Props> = ({ units, categories }) => {
                         <span className="w-2.5 h-2.5 rounded-full bg-eco-dark"></span>
                         <span className="font-extrabold">{c.name}</span>
                       </span>
+                      {isDaily && (
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-eco-gold text-eco-dark">
+                          Por Día
+                        </span>
+                      )}
                     </div>
 
+                    {isDaily ? (
+                      <div className="grid grid-cols-2 gap-2 text-xs">
+                        <div>
+                          <label className="text-[10px] text-[#166534] font-bold block mb-0.5">Efectivo por día ($)</label>
+                          <input
+                            type="number"
+                            step="100"
+                            min="0"
+                            value={currentVals.cash60m}
+                            onChange={(e) => {
+                              const val = Number(e.target.value) || 0;
+                              setRatesDraft({
+                                ...ratesDraft,
+                                [c.id]: { ...currentVals, cash30m: val, cash60m: val },
+                              });
+                            }}
+                            className="w-full bg-white border border-black/[0.08] rounded-xl px-2.5 py-1.5 text-center font-bold text-eco-dark focus:outline-none focus:border-eco-dark"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-[10px] text-eco-creamDark font-bold block mb-0.5">Digital por día ($)</label>
+                          <input
+                            type="number"
+                            step="100"
+                            min="0"
+                            value={currentVals.dig60m}
+                            onChange={(e) => {
+                              const val = Number(e.target.value) || 0;
+                              setRatesDraft({
+                                ...ratesDraft,
+                                [c.id]: { ...currentVals, dig30m: val, dig60m: val },
+                              });
+                            }}
+                            className="w-full bg-white border border-black/[0.08] rounded-xl px-2.5 py-1.5 text-center font-bold text-eco-dark focus:outline-none focus:border-eco-dark"
+                          />
+                        </div>
+                      </div>
+                    ) : (
+                      <>
                     {/* Precios Efectivo */}
                     <div className="space-y-1">
                       <span className="text-[10px] font-bold uppercase tracking-wider text-[#166534] flex items-center gap-1">
@@ -563,6 +608,8 @@ export const InventoryModule: React.FC<Props> = ({ units, categories }) => {
                         className="w-full bg-white border border-black/[0.08] rounded-xl px-2.5 py-1.5 text-center font-bold text-[#991B1B] focus:outline-none focus:border-rose-500"
                       />
                     </div>
+                      </>
+                    )}
                   </div>
                 );
               })}

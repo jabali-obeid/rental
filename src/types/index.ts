@@ -4,11 +4,13 @@ export type PaymentMethod = 'efectivo' | 'transferencia' | 'tarjeta' | 'mixto';
 export type DocType = 'DNI' | 'Licencia' | 'Pasaporte' | 'Cédula' | 'Llaves' | 'Otro';
 export type CashMovementType = 'ingreso_alquiler' | 'ingreso_recargo' | 'egreso_gasto' | 'apertura_caja' | 'cierre_caja';
 
+export type CategoryPricingMode = 'standard' | 'hourly_linear' | 'daily';
+
 export interface Category {
   id: string;
   name: string;
   slug: string;
-  icon: string; // 'Car' | 'Ship' | 'Zap' | 'Users' | 'Bike'
+  icon: string; // 'Car' | 'Ship' | 'Zap' | 'Users' | 'Bike' | 'Waves' | 'Umbrella' | 'Armchair'
   color: string;
   defaultRate30m: number; // Base fallback rate
   defaultRate60m: number;
@@ -18,6 +20,8 @@ export interface Category {
   digitalRate60m?: number; // Tarifa Transferencia / Tarjeta 60m
   penaltyRate10Min: number; // Late fee charged per 10-minute block
   penaltyRatePerMin?: number;
+  pricingMode?: CategoryPricingMode;
+  requiresDni?: boolean;
   isActive: boolean;
 }
 
@@ -127,14 +131,20 @@ export interface Reservation {
   dispatchedAt?: string;
 }
 
+export type QuickItemKey = 'bungee' | 'palestra' | 'aguaCaliente' | 'bolsaCelular';
+
 export interface DailyTicketCounters {
   bungee: number;
   palestra: number;
+  aguaCaliente: number;
+  bolsaCelular: number;
   updatedAt: string;
 }
 
 export interface TicketPrices {
   bungee: number;
   palestra: number;
+  aguaCaliente: number;
+  bolsaCelular: number;
 }
 

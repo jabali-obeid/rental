@@ -4,6 +4,8 @@ import { getGoogleSheetsWebhookUrl, saveGoogleSheetsWebhookUrl, isGoogleSheetsCo
 import { soundService } from '../services/sound';
 import { dataService } from '../services/dataService';
 import { raftingWhatsappService } from '../services/raftingWhatsappService';
+import { PinAuthLock } from './PinAuthLock';
+import { isAdminPinCustomized, updateAdminPin } from '../services/pinService';
 import { useDialogA11y } from '../hooks/useDialogA11y';
 import { uiFeedback } from '../services/uiFeedback';
 import {
@@ -13,12 +15,11 @@ import {
   RefreshCw,
   Download,
   Check,
-  Share2,
   Smartphone,
   Copy,
   Wifi,
-  CloudCheck,
-  Send
+  Send,
+  Lock
 } from 'lucide-react';
 
 interface Props {
@@ -41,6 +42,37 @@ export const SettingsModal: React.FC<Props> = ({ isOpen, onClose, onOpenRaftingC
   const [copiedLink, setCopiedLink] = useState<boolean>(false);
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
   const [activeTab, setActiveTab] = useState<'supabase' | 'audio' | 'data'>('supabase');
+  const [pendingPinAction, setPendingPinAction] = useState<'backup' | 'reset' | null>(null);
+  const [currentAdminPin, setCurrentAdminPin] = useState('');
+  const [newAdminPin, setNewAdminPin] = useState('');
+  const [confirmAdminPin, setConfirmAdminPin] = useState('');
+  const [pinStatus, setPinStatus] = useState<{ type: 'ok' | 'error'; text: string } | null>(null);
+  const [adminPinCustomized, setAdminPinCustomized] = useState(() => isAdminPinCustomized());
+
+  const handleChangeAdminPin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPinStatus(null);
+    if (!/^\d{4}$/.test(newAdminPin)) {
+      setPinStatus({ type: 'error', text: 'El nuevo PIN debe tener exactamente 4 números.' });
+      return;
+    }
+    if (newAdminPin !== confirmAdminPin) {
+      setPinStatus({ type: 'error', text: 'Los dos campos del nuevo PIN no coinciden.' });
+      return;
+    }
+    const res = await updateAdminPin(currentAdminPin, newAdminPin);
+    if (res.ok) {
+      soundService.playSuccess();
+      setAdminPinCustomized(true);
+      setCurrentAdminPin('');
+      setNewAdminPin('');
+      setConfirmAdminPin('');
+      setPinStatus({ type: 'ok', text: '¡PIN de Caja y Métricas actualizado con éxito!' });
+    } else {
+      soundService.playWarningBeep();
+      setPinStatus({ type: 'error', text: res.error || 'No se pudo cambiar el PIN.' });
+    }
+  };
 
   if (!isOpen) return null;
 
@@ -168,31 +200,28 @@ export const SettingsModal: React.FC<Props> = ({ isOpen, onClose, onOpenRaftingC
         <div className="flex border-b border-black/[0.06] bg-eco-surface p-1.5 gap-1">
           <button
             onClick={() => setActiveTab('supabase')}
-            className={`flex-1 py-2 text-xs font-bold rounded-full transition-all ${
-              activeTab === 'supabase'
-                ? 'bg-eco-dark text-white shadow-sm'
-                : 'text-eco-creamDark hover:text-eco-dark'
-            }`}
+            className={`flex-1 py-2 text-xs font-bold rounded-full transition-all ${activeTab === 'supabase'
+              ? 'bg-eco-dark text-white shadow-sm'
+              : 'text-eco-creamDark hover:text-eco-dark'
+              }`}
           >
             Supabase / Enlace Móvil
           </button>
           <button
             onClick={() => setActiveTab('audio')}
-            className={`flex-1 py-2 text-xs font-bold rounded-full transition-all ${
-              activeTab === 'audio'
-                ? 'bg-eco-dark text-white shadow-sm'
-                : 'text-eco-creamDark hover:text-eco-dark'
-            }`}
+            className={`flex-1 py-2 text-xs font-bold rounded-full transition-all ${activeTab === 'audio'
+              ? 'bg-eco-dark text-white shadow-sm'
+              : 'text-eco-creamDark hover:text-eco-dark'
+              }`}
           >
             Audio & Alertas
           </button>
           <button
             onClick={() => setActiveTab('data')}
-            className={`flex-1 py-2 text-xs font-bold rounded-full transition-all ${
-              activeTab === 'data'
-                ? 'bg-eco-dark text-white shadow-sm'
-                : 'text-eco-creamDark hover:text-eco-dark'
-            }`}
+            className={`flex-1 py-2 text-xs font-bold rounded-full transition-all ${activeTab === 'data'
+              ? 'bg-eco-dark text-white shadow-sm'
+              : 'text-eco-creamDark hover:text-eco-dark'
+              }`}
           >
             Datos & Backup
           </button>
@@ -203,11 +232,10 @@ export const SettingsModal: React.FC<Props> = ({ isOpen, onClose, onOpenRaftingC
           {activeTab === 'supabase' && (
             <div className="space-y-4">
               {/* Connection Status Box */}
-              <div className={`p-3.5 rounded-2xl border text-xs space-y-1.5 ${
-                isConnected
-                  ? 'bg-[#DCFCE7] border-[#86EFAC] text-[#166534]'
-                  : 'bg-[#FEF3C7] border-[#FDE68A] text-[#92400E]'
-              }`}>
+              <div className={`p-3.5 rounded-2xl border text-xs space-y-1.5 ${isConnected
+                ? 'bg-[#DCFCE7] border-[#86EFAC] text-[#166534]'
+                : 'bg-[#FEF3C7] border-[#FDE68A] text-[#92400E]'
+                }`}>
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2 font-bold">
                     {isConnected ? (
@@ -341,6 +369,68 @@ export const SettingsModal: React.FC<Props> = ({ isOpen, onClose, onOpenRaftingC
 
           {activeTab === 'data' && (
             <div className="space-y-3">
+              {/* Seguridad: PIN exclusivo para Caja y Métricas */}
+              <form
+                onSubmit={handleChangeAdminPin}
+                className="p-3.5 rounded-2xl bg-eco-surface border border-black/[0.06] space-y-2.5"
+              >
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2 font-bold text-xs text-eco-dark">
+                    <Lock className="w-4 h-4 text-eco-dark" />
+                    <span>PIN de Caja y Métricas</span>
+                  </div>
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white border border-black/10 text-eco-creamDark">
+                    {adminPinCustomized ? 'Personalizado' : 'Por defecto: 1234'}
+                  </span>
+                </div>
+                <p className="text-[11px] text-eco-creamMuted">
+                  Clave de 4 dígitos separada para proteger el acceso a Caja Diaria y Métricas.
+                </p>
+                <div className="grid grid-cols-3 gap-2">
+                  <input
+                    type="password"
+                    inputMode="numeric"
+                    maxLength={4}
+                    placeholder="PIN actual"
+                    value={currentAdminPin}
+                    onChange={(e) => setCurrentAdminPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                    className="w-full px-3 py-2 rounded-xl bg-white border border-black/10 text-xs font-mono font-bold text-center text-eco-dark focus:outline-none focus:border-eco-dark"
+                  />
+                  <input
+                    type="password"
+                    inputMode="numeric"
+                    maxLength={4}
+                    placeholder="Nuevo (4)"
+                    value={newAdminPin}
+                    onChange={(e) => setNewAdminPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                    className="w-full px-3 py-2 rounded-xl bg-white border border-black/10 text-xs font-mono font-bold text-center text-eco-dark focus:outline-none focus:border-eco-dark"
+                  />
+                  <input
+                    type="password"
+                    inputMode="numeric"
+                    maxLength={4}
+                    placeholder="Repetir"
+                    value={confirmAdminPin}
+                    onChange={(e) => setConfirmAdminPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                    className="w-full px-3 py-2 rounded-xl bg-white border border-black/10 text-xs font-mono font-bold text-center text-eco-dark focus:outline-none focus:border-eco-dark"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  className="w-full py-2 px-3 rounded-xl bg-eco-dark text-white text-xs font-bold hover:bg-eco-forestLight transition-all"
+                >
+                  Cambiar PIN de Caja y Métricas
+                </button>
+                {pinStatus && (
+                  <p
+                    className={`text-[11px] font-semibold ${pinStatus.type === 'ok' ? 'text-emerald-700' : 'text-rose-600'
+                      }`}
+                  >
+                    {pinStatus.text}
+                  </p>
+                )}
+              </form>
+
               {/* Google Sheets Auto-Sync */}
               <div className="p-3.5 rounded-2xl bg-eco-surface border border-black/[0.06] space-y-2.5">
                 <div className="flex items-center justify-between">
@@ -349,11 +439,10 @@ export const SettingsModal: React.FC<Props> = ({ isOpen, onClose, onOpenRaftingC
                     <span>Sincronización Google Sheets (Excel)</span>
                   </div>
                   <span
-                    className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                      isGoogleSheetsConfigured()
-                        ? 'bg-emerald-100 text-emerald-800'
-                        : 'bg-zinc-200 text-zinc-600'
-                    }`}
+                    className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${isGoogleSheetsConfigured()
+                      ? 'bg-emerald-100 text-emerald-800'
+                      : 'bg-zinc-200 text-zinc-600'
+                      }`}
                   >
                     {isGoogleSheetsConfigured() ? 'Activo' : 'Sin configurar'}
                   </span>
@@ -400,14 +489,17 @@ export const SettingsModal: React.FC<Props> = ({ isOpen, onClose, onOpenRaftingC
 
               <button
                 type="button"
-                onClick={handleExportJSON}
+                onClick={() => setPendingPinAction('backup')}
                 className="w-full py-3 px-4 rounded-2xl bg-eco-surface border border-black/[0.06] text-eco-dark text-xs font-bold flex items-center justify-between hover:bg-[#EAE4D3] active:scale-98 transition-all"
               >
                 <div className="flex items-center gap-2">
                   <Download className="w-4 h-4 text-eco-dark" />
                   <span>Descargar Backup JSON Completo</span>
                 </div>
-                <span className="text-[10px] text-eco-creamMuted">Incluye alquileres, caja e historial</span>
+                <span className="inline-flex items-center gap-1 text-[10px] text-eco-creamMuted font-semibold">
+                  <Lock className="w-3 h-3" />
+                  <span>Requiere PIN</span>
+                </span>
               </button>
 
               {onOpenRaftingConfig && (
@@ -429,19 +521,46 @@ export const SettingsModal: React.FC<Props> = ({ isOpen, onClose, onOpenRaftingC
 
               <button
                 type="button"
-                onClick={handleResetDemo}
+                onClick={() => setPendingPinAction('reset')}
                 className="w-full py-3 px-4 rounded-2xl bg-[#FEF3C7] border border-[#FDE68A] text-[#92400E] text-xs font-bold flex items-center justify-between hover:bg-[#FDE68A] active:scale-98 transition-all"
               >
                 <div className="flex items-center gap-2">
                   <RefreshCw className="w-4 h-4 text-[#D97706]" />
                   <span>Reiniciar Operación a Cero (0km)</span>
                 </div>
-                <span className="text-[10px] text-[#92400E]">Flota libre y caja en $0</span>
+                <span className="inline-flex items-center gap-1 text-[10px] text-[#92400E] font-semibold">
+                  <Lock className="w-3 h-3" />
+                  <span>Requiere PIN</span>
+                </span>
               </button>
             </div>
           )}
         </div>
       </div>
+
+      {pendingPinAction && (
+        <PinAuthLock
+          mode="admin"
+          persistSession={false}
+          title={
+            pendingPinAction === 'backup'
+              ? 'Descargar Backup Completo'
+              : 'Reiniciar Operación a Cero'
+          }
+          subtitle="Ingresá el PIN de Caja y Métricas para autorizar esta acción"
+          onCancel={() => setPendingPinAction(null)}
+          onUnlock={() => {
+            const action = pendingPinAction;
+            setPendingPinAction(null);
+            if (action === 'backup') {
+              handleExportJSON();
+              uiFeedback.toast('Backup JSON descargado.', 'success');
+            } else {
+              void handleResetDemo();
+            }
+          }}
+        />
+      )}
     </div>
   );
 };

@@ -4,15 +4,16 @@ import { CategoryIcon } from './CategoryIcon';
 import { dataService } from '../services/dataService';
 import { soundService } from '../services/sound';
 import { uiFeedback } from '../services/uiFeedback';
-import { Trophy, TrendingUp, DollarSign, Clock, BarChart3, Flame, Trash2, RefreshCw } from 'lucide-react';
+import { Trophy, TrendingUp, DollarSign, Clock, BarChart3, Flame, Trash2, RefreshCw, Lock } from 'lucide-react';
 
 interface Props {
   rentals: Rental[];
   categories: Category[];
   units: Unit[];
+  onLockAdmin?: () => void;
 }
 
-export const StatsReportsModule: React.FC<Props> = ({ rentals, categories, units }) => {
+export const StatsReportsModule: React.FC<Props> = ({ rentals, categories, units, onLockAdmin }) => {
   const [isClearing, setIsClearing] = useState(false);
 
   const handleClearHistory = async () => {
@@ -131,21 +132,35 @@ export const StatsReportsModule: React.FC<Props> = ({ rentals, categories, units
           <p className="text-xs text-eco-creamMuted">Resumen general de facturación y salidas</p>
         </div>
 
-        {(stats.totalCount > 0 || stats.totalRevenue > 0) && (
-          <button
-            type="button"
-            disabled={isClearing}
-            onClick={handleClearHistory}
-            className="px-4 py-2 rounded-full bg-[#FEE2E2] hover:bg-[#FECACA] border border-[#FCA5A5] text-[#991B1B] text-xs font-extrabold flex items-center gap-1.5 transition-all active:scale-95 shrink-0"
-          >
-            {isClearing ? (
-              <RefreshCw className="w-3.5 h-3.5 animate-spin text-[#991B1B]" />
-            ) : (
-              <Trash2 className="w-3.5 h-3.5 text-[#991B1B]" />
-            )}
-            <span>{isClearing ? 'Borrando...' : 'Borrar Historial a $0'}</span>
-          </button>
-        )}
+        <div className="flex items-center gap-2 shrink-0">
+          {onLockAdmin && (
+            <button
+              type="button"
+              onClick={onLockAdmin}
+              title="Bloquear Caja y Métricas con PIN"
+              className="px-3.5 py-2 rounded-full bg-white hover:bg-eco-surface border border-black/[0.08] text-eco-dark text-xs font-bold flex items-center gap-1.5 transition-all active:scale-95 shrink-0"
+            >
+              <Lock className="w-3.5 h-3.5 text-eco-dark" />
+              <span>Bloquear</span>
+            </button>
+          )}
+
+          {(stats.totalCount > 0 || stats.totalRevenue > 0) && (
+            <button
+              type="button"
+              disabled={isClearing}
+              onClick={handleClearHistory}
+              className="px-4 py-2 rounded-full bg-[#FEE2E2] hover:bg-[#FECACA] border border-[#FCA5A5] text-[#991B1B] text-xs font-extrabold flex items-center gap-1.5 transition-all active:scale-95 shrink-0"
+            >
+              {isClearing ? (
+                <RefreshCw className="w-3.5 h-3.5 animate-spin text-[#991B1B]" />
+              ) : (
+                <Trash2 className="w-3.5 h-3.5 text-[#991B1B]" />
+              )}
+              <span>{isClearing ? 'Borrando...' : 'Borrar Historial a $0'}</span>
+            </button>
+          )}
+        </div>
       </div>
 
       {/* HIGHLIGHT KPIS (Bento Grid with Staffwyn Dark Accent Card) */}

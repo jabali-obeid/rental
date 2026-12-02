@@ -28,10 +28,24 @@ export const ReserveActiveVehicleModal: React.FC<Props> = ({
 
   const dialogRef = useDialogA11y(true, onClose);
 
+  const isHourlyLinear = Boolean(
+    category?.pricingMode === 'hourly_linear' ||
+      category?.slug?.includes('kayak') ||
+      category?.slug === 'sup' ||
+      category?.id === 'c-sup'
+  );
+  const isDailyCategory = Boolean(
+    category?.pricingMode === 'daily' ||
+      category?.slug?.includes('sombrilla') ||
+      category?.slug?.includes('reposera')
+  );
+
   const [customerName, setCustomerName] = useState<string>('');
   const [customerPhone, setCustomerPhone] = useState<string>('');
   const [guaranteeItem, setGuaranteeItem] = useState<string>('');
-  const [durationMinutes, setDurationMinutes] = useState<number>(30);
+  const [durationMinutes, setDurationMinutes] = useState<number>(() =>
+    isDailyCategory ? 480 : isHourlyLinear ? 60 : 30
+  );
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('efectivo');
   const [autoPrint, setAutoPrint] = useState<boolean>(true);
 
@@ -46,10 +60,12 @@ export const ReserveActiveVehicleModal: React.FC<Props> = ({
       ? (category.cashRate60m ?? category.defaultRate60m)
       : (category.digitalRate60m ?? category.defaultRate60m);
 
+    if (isDailyCategory) return rate60;
+    if (isHourlyLinear) return Math.round((rate60 / 60) * durationMinutes);
     if (durationMinutes === 30) return rate30;
     if (durationMinutes === 60) return rate60;
     return Math.round((rate30 / 30) * durationMinutes);
-  }, [category, durationMinutes, paymentMethod]);
+  }, [category, durationMinutes, paymentMethod, isDailyCategory, isHourlyLinear]);
 
   const expectedReturnTime = useMemo(() => {
     return new Date(rental.expectedEndTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -210,6 +226,8 @@ export const ReserveActiveVehicleModal: React.FC<Props> = ({
             <label className="block text-xs font-bold text-eco-creamDark mb-1.5">Duración Reservada</label>
             <CircularTimePicker
               value={durationMinutes}
+              presets={isHourlyLinear ? [60, 120, 180] : [15, 30, 60]}
+              max={isHourlyLinear ? 360 : 180}
               onChange={setDurationMinutes}
             />
           </div>

@@ -11,7 +11,14 @@
 
 const ID_COL = 26; // Columna Z para guardar el rentalId sin molestar A:H ni SUP (L:R)
 const PINK_COLOR = '#d5a6bd'; // Magenta claro 2 (tono exacto de tu planilla)
-const CANCEL_COLOR = '#efefef';
+
+function doGet() {
+  return jsonResponse({
+    ok: true,
+    service: 'eco-aventura-sync',
+    message: 'Web App activa y lista para sincronizar.',
+  });
+}
 
 function doPost(e) {
   const lock = LockService.getScriptLock();
@@ -25,7 +32,25 @@ function doPost(e) {
 
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     const sheetName = data.sheetName || 'CARROS';
-    const sheet = findSheetByNameFlexible(ss, sheetName);
+    let sheet = findSheetByNameFlexible(ss, sheetName);
+
+    // Para SUP, si no existe pestaña SUP dedicada, usar KAYAK como respaldo
+    if (!sheet && normalizeSheetKey(sheetName) === 'SUP') {
+      sheet = findSheetByNameFlexible(ss, 'KAYAK');
+    }
+
+    if (data.action === 'delete' || data.action === 'cancel') {
+      const found = findRentalAcrossSheets(ss, sheet, data.rentalId);
+      if (!found) {
+        return jsonResponse({ ok: false, error: 'No se encontró rentalId para eliminar: ' + data.rentalId });
+      }
+      // Elimina las celdas A:H y la columna Z de esa fila desplazando hacia arriba
+      // sin afectar columnas L:R (por ejemplo SUP) y sin dejar marcas de "[CANCELADO]" ni "eliminado"
+      found.sheet.getRange(found.rowIdx, 1, 1, 8).deleteCells(SpreadsheetApp.Dimension.ROWS);
+      found.sheet.getRange(found.rowIdx, ID_COL, 1, 1).deleteCells(SpreadsheetApp.Dimension.ROWS);
+      return jsonResponse({ ok: true, action: 'delete', row: found.rowIdx, sheet: found.sheet.getName() });
+    }
+
     if (!sheet) {
       return jsonResponse({ ok: false, error: 'Pestaña no encontrada: ' + sheetName });
     }
@@ -47,7 +72,7 @@ function doPost(e) {
       sheet.getRange(targetRow, 6).setNumberFormat('"$ "#,##0.00');
       sheet.getRange(targetRow, ID_COL).setValue(data.rentalId);
 
-      return jsonResponse({ ok: true, action: 'create', row: targetRow, sheet: sheetName });
+      return jsonResponse({ ok: true, action: 'create', row: targetRow, sheet: sheet.getName() });
     }
 
     // Buscar fila existente por rentalId en columna Z
@@ -75,19 +100,28 @@ function doPost(e) {
       return jsonResponse({ ok: true, action: 'finish', row: rowIdx, painted: PINK_COLOR });
     }
 
-    if (data.action === 'cancel') {
-      sheet.getRange(rowIdx, 1, 1, 8).setBackground(CANCEL_COLOR);
-      const prevName = sheet.getRange(rowIdx, 2).getValue();
-      sheet.getRange(rowIdx, 2).setValue('[CANCELADO] ' + prevName);
-      return jsonResponse({ ok: true, action: 'cancel', row: rowIdx });
-    }
-
     return jsonResponse({ ok: false, error: 'Acción desconocida' });
   } catch (err) {
     return jsonResponse({ ok: false, error: String(err) });
   } finally {
     lock.releaseLock();
   }
+}
+
+function findRentalAcrossSheets(ss, preferredSheet, rentalId) {
+  if (!rentalId) return null;
+  if (preferredSheet) {
+    const idx = findRowByRentalId(preferredSheet, rentalId);
+    if (idx !== -1) return { sheet: preferredSheet, rowIdx: idx };
+  }
+  const sheets = ss.getSheets();
+  for (let i = 0; i < sheets.length; i++) {
+    const s = sheets[i];
+    if (preferredSheet && s.getName() === preferredSheet.getName()) continue;
+    const idx = findRowByRentalId(s, rentalId);
+    if (idx !== -1) return { sheet: s, rowIdx: idx };
+  }
+  return null;
 }
 
 /**
@@ -153,6 +187,7 @@ function findSheetByNameFlexible(ss, targetName) {
     CARROS: ['CARROS', 'CARRO', 'CARRITOS'],
     KARTING: ['KARTING', 'KARTINGS'],
     KAYAK: ['KAYAK', 'KAYAKS'],
+    SUP: ['SUP', 'STAND UP PADDLE', 'PADDLE'],
     OTROS: ['OTROS', 'OTRO', 'VARIOS'],
   };
   const candidates = aliases[targetKey] || [targetKey];

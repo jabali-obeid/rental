@@ -27,6 +27,7 @@ export const RentalCard: React.FC<Props> = React.memo(({
   const {
     trafficLight,
     isWaitingStart,
+    isDaily,
     isExpired,
     formattedTime,
     delayMinutes,
@@ -67,7 +68,7 @@ export const RentalCard: React.FC<Props> = React.memo(({
     timeBoxStyles = 'bg-[#1C1C1C] border-[#1C1C1C] text-white';
     timeStyles = 'text-white font-bold';
     progressColor = 'bg-[#1C1C1C]';
-    statusText = 'EN TIEMPO';
+    statusText = isDaily ? 'POR EL DÍA' : 'EN TIEMPO';
   } else if (trafficLight === 'YELLOW') {
     cardStyles = 'border-[#F7D147] bg-white shadow-[0_8px_30px_rgb(0,0,0,0.05)] ring-1 ring-[#F7D147]';
     badgeStyles = 'bg-[#FEF3C7] text-[#92400E] border border-[#FDE68A]';
@@ -120,7 +121,9 @@ export const RentalCard: React.FC<Props> = React.memo(({
           <div className="min-w-0">
             <span className={`text-[9px] sm:text-[10px] uppercase font-semibold block tracking-wider truncate ${trafficLight === 'GREEN' || trafficLight === 'RED' ? 'text-white/65' : 'text-[#1C1C1C]/70'
               }`}>
-              {isWaitingStart
+              {isDaily
+                ? 'Modalidad de Alquiler'
+                : isWaitingStart
                 ? 'Tiempo Contratado'
                 : isExpired
                   ? 'Demora transcurrida'
@@ -130,6 +133,11 @@ export const RentalCard: React.FC<Props> = React.memo(({
               <span className={`font-mono text-2xl sm:text-3xl tracking-tight ${timeStyles}`}>
                 {formattedTime}
               </span>
+              {isDaily && (
+                <span className="text-[10px] sm:text-[11px] font-bold text-[#F7D147] uppercase tracking-wide">
+                  día completo
+                </span>
+              )}
               {isWaitingStart && (
                 <span className="text-[10px] sm:text-[11px] font-extrabold text-[#1C1C1C] uppercase tracking-wide">
                   pausa
@@ -144,7 +152,11 @@ export const RentalCard: React.FC<Props> = React.memo(({
           </div>
 
           {/* Quick +15m button or Quick Start button */}
-          {isWaitingStart ? (
+          {isDaily ? (
+            <span className="px-3 py-1.5 rounded-full bg-white/10 border border-white/15 text-[#F7D147] text-[10px] font-extrabold uppercase tracking-wider shrink-0">
+              Sin límite
+            </span>
+          ) : isWaitingStart ? (
             <button
               type="button"
               onClick={handleLaunchTimer}

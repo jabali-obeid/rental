@@ -1,5 +1,5 @@
 import React, { useState, useId, useMemo, useEffect } from 'react';
-import { Unit, PaymentMethod } from '../types';
+import { Category, Unit, PaymentMethod, CategoryPricingMode } from '../types';
 import { dataService } from '../services/dataService';
 import { soundService } from '../services/sound';
 import { CategoryIcon } from './CategoryIcon';
@@ -8,7 +8,6 @@ import { useDialogA11y } from '../hooks/useDialogA11y';
 import { uiFeedback } from '../services/uiFeedback';
 import {
   X,
-  Play,
   User,
   Phone,
   Banknote,
@@ -17,8 +16,25 @@ import {
   ShieldCheck,
   Check,
   Minus,
-  Plus
+  Plus,
+  Sun
 } from 'lucide-react';
+
+function resolvePricingMode(cat?: Category): CategoryPricingMode {
+  if (!cat) return 'standard';
+  if (cat.pricingMode) return cat.pricingMode;
+  const key = `${cat.id} ${cat.slug} ${cat.name}`.toLowerCase();
+  if (key.includes('sombrilla') || key.includes('reposera')) return 'daily';
+  if (key.includes('kayak') || cat.slug === 'sup' || cat.id === 'c-sup') return 'hourly_linear';
+  return 'standard';
+}
+
+function getDefaultDurationForCategory(cat?: Category): number {
+  const mode = resolvePricingMode(cat);
+  if (mode === 'hourly_linear') return 60;
+  if (mode === 'daily') return 480;
+  return 30;
+}
 
 interface Props {
   isOpen: boolean;
@@ -70,10 +86,16 @@ export const NewRentalModal: React.FC<Props> = ({ isOpen, onClose }) => {
     return ordered.slice(0, safeQuantity).map((u) => u.id);
   }, [activeUnitId, availableUnitsForSelected, safeQuantity]);
 
-  // Duration
-  const [durationMinutes, setDurationMinutes] = useState<number>(30);
+  // Duration (auto-defaults to 60m for Kayaks/SUP, 480m for Daily, 30m for others)
+  const [durationMinutes, setDurationMinutes] = useState<number>(() =>
+    getDefaultDurationForCategory(categories[0])
+  );
 
   const activeCategory = categories.find((c) => c.id === selectedCategoryId) || categories[0];
+  const activePricingMode = resolvePricingMode(activeCategory);
+  const isHourlyLinear = activePricingMode === 'hourly_linear';
+  const isDailyCategory = activePricingMode === 'daily';
+  const requiresDni = Boolean(activeCategory?.requiresDni || isDailyCategory);
 
   // Payment
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('efectivo');
@@ -89,6 +111,16 @@ export const NewRentalModal: React.FC<Props> = ({ isOpen, onClose }) => {
       ? (activeCategory.cashRate60m ?? activeCategory.defaultRate60m)
       : (activeCategory.digitalRate60m ?? activeCategory.defaultRate60m);
 
+    if (isDailyCategory) {
+      return rate60 * safeQuantity;
+    }
+
+    if (isHourlyLinear) {
+      // Kayaks y SUP: tarifa lineal por hora sin descuento por más horas
+      const unitRate = Math.round((rate60 / 60) * durationMinutes);
+      return unitRate * safeQuantity;
+    }
+
     const unitRate =
       durationMinutes === 30
         ? rate30
@@ -97,7 +129,7 @@ export const NewRentalModal: React.FC<Props> = ({ isOpen, onClose }) => {
         : Math.round((rate30 / 30) * durationMinutes);
 
     return unitRate * safeQuantity;
-  }, [activeCategory, durationMinutes, paymentMethod, safeQuantity]);
+  }, [activeCategory, durationMinutes, paymentMethod, safeQuantity, isDailyCategory, isHourlyLinear]);
 
   const [customPrice, setCustomPrice] = useState<number | null>(null);
   const finalPrice = customPrice !== null ? customPrice : suggestedPrice;
@@ -129,12 +161,20 @@ export const NewRentalModal: React.FC<Props> = ({ isOpen, onClose }) => {
       return;
     }
     if (!guaranteeItem.trim()) {
-      uiFeedback.toast('Indica qué dejó en garantía.', 'error');
+      uiFeedback.toast(
+        requiresDni ? 'Ingresá el DNI dejado en garantía.' : 'Indica qué dejó en garantía.',
+        'error'
+      );
       return;
     }
 
     const now = new Date();
-    const expectedEnd = new Date(now.getTime() + durationMinutes * 60 * 1000);
+    const effectiveDuration = isDailyCategory ? 480 : durationMinutes;
+    const expectedEnd = new Date(now.getTime() + effectiveDuration * 60 * 1000);
+    const normalizedGuarantee =
+      requiresDni && !guaranteeItem.toLowerCase().includes('dni')
+        ? `DNI ${guaranteeItem.trim()}`
+        : guaranteeItem.trim();
 
     dataService.startBatchRentals(
       selectedUnitIds,
@@ -143,15 +183,16 @@ export const NewRentalModal: React.FC<Props> = ({ isOpen, onClose }) => {
         customerName: customerName.trim(),
         customerPhone: customerPhone.trim(),
         startTime: now.toISOString(),
-        durationMinutes,
+        durationMinutes: effectiveDuration,
         expectedEndTime: expectedEnd.toISOString(),
-        docType: 'Otro',
-        docLocker: guaranteeItem.trim(),
+        docType: requiresDni ? 'DNI' : 'Otro',
+        docLocker: normalizedGuarantee,
         basePrice: finalPrice,
         penaltyPrice: 0,
         discount: 0,
         totalPrice: finalPrice,
         paymentMethod,
+        notes: isDailyCategory ? '[ALQUILER_DIA]' : undefined,
       },
       finalPrice
     );
@@ -225,6 +266,7 @@ export const NewRentalModal: React.FC<Props> = ({ isOpen, onClose }) => {
                       setSelectedCategoryId(cat.id);
                       setSelectedUnitId('');
                       setQuantity(1);
+                      setDurationMinutes(getDefaultDurationForCategory(cat));
                       setCustomPrice(null);
                     }}
                     className={`relative p-3.5 rounded-2xl border text-left transition-all flex flex-col justify-between ${
@@ -258,10 +300,22 @@ export const NewRentalModal: React.FC<Props> = ({ isOpen, onClose }) => {
 
                     <div className="mt-2.5">
                       <div className={`text-xs font-extrabold truncate ${isSelected ? 'text-white' : 'text-eco-dark'}`}>{cat.name}</div>
-                      <div className={`text-[10px] flex items-center justify-between gap-1 mt-0.5 ${isSelected ? 'text-white/80' : 'text-eco-creamDark'}`}>
-                        <span className="font-bold">Ef: ${(cat.cashRate30m ?? cat.defaultRate30m).toLocaleString()}</span>
-                        <span className="font-bold">Dig: ${(cat.digitalRate30m ?? cat.defaultRate30m).toLocaleString()}</span>
-                      </div>
+                      {resolvePricingMode(cat) === 'daily' ? (
+                        <div className={`text-[10px] flex items-center justify-between gap-1 mt-0.5 ${isSelected ? 'text-white/80' : 'text-eco-creamDark'}`}>
+                          <span className="font-bold">${(cat.cashRate60m ?? cat.defaultRate60m).toLocaleString()} / día</span>
+                          <span className="font-bold">Pide DNI</span>
+                        </div>
+                      ) : resolvePricingMode(cat) === 'hourly_linear' ? (
+                        <div className={`text-[10px] flex items-center justify-between gap-1 mt-0.5 ${isSelected ? 'text-white/80' : 'text-eco-creamDark'}`}>
+                          <span className="font-bold">1 hora: ${(cat.cashRate60m ?? cat.defaultRate60m).toLocaleString()}</span>
+                          <span className="font-semibold opacity-80">x hora</span>
+                        </div>
+                      ) : (
+                        <div className={`text-[10px] flex items-center justify-between gap-1 mt-0.5 ${isSelected ? 'text-white/80' : 'text-eco-creamDark'}`}>
+                          <span className="font-bold">Ef: ${(cat.cashRate30m ?? cat.defaultRate30m).toLocaleString()}</span>
+                          <span className="font-bold">Dig: ${(cat.digitalRate30m ?? cat.defaultRate30m).toLocaleString()}</span>
+                        </div>
+                      )}
                     </div>
                   </button>
                 );
@@ -337,18 +391,49 @@ export const NewRentalModal: React.FC<Props> = ({ isOpen, onClose }) => {
             )}
           </div>
 
-          {/* STEP 3: CIRCULAR TIME PICKER WITH 15/30/60 SHORTCUTS */}
+          {/* STEP 3: CIRCULAR TIME PICKER OR DAILY MODE */}
           <div>
             <label className="text-xs font-bold uppercase tracking-wider text-eco-creamMuted block mb-2">
               3. Duración del Alquiler
             </label>
-            <CircularTimePicker
-              value={durationMinutes}
-              onChange={(minutes) => {
-                setDurationMinutes(minutes);
-                setCustomPrice(null);
-              }}
-            />
+            {isDailyCategory ? (
+              <div className="rounded-3xl bg-eco-surface border border-black/[0.06] p-4 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="w-11 h-11 rounded-2xl bg-eco-dark text-eco-gold flex items-center justify-center shrink-0">
+                    <Sun className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <div className="text-sm font-black text-eco-dark">Alquiler por Día Completo</div>
+                    <p className="text-[11px] text-eco-creamMuted">
+                      Tarifa fija diaria sin reloj de mora. Recordá solicitar el DNI en garantía.
+                    </p>
+                  </div>
+                </div>
+                <span className="px-3 py-1 rounded-full bg-eco-gold text-eco-dark font-mono font-black text-xs shrink-0">
+                  POR DÍA
+                </span>
+              </div>
+            ) : (
+              <div className="space-y-1.5">
+                <CircularTimePicker
+                  value={durationMinutes}
+                  presets={isHourlyLinear ? [60, 120, 180] : [15, 30, 60]}
+                  max={isHourlyLinear ? 360 : 180}
+                  onChange={(minutes) => {
+                    setDurationMinutes(minutes);
+                    setCustomPrice(null);
+                  }}
+                />
+                {isHourlyLinear && (
+                  <p className="text-[11px] text-eco-creamMuted px-1">
+                    Servicio por hora (sin descuento por horas adicionales):{' '}
+                    <strong className="text-eco-dark">
+                      ${(activeCategory?.cashRate60m ?? activeCategory?.defaultRate60m ?? 25000).toLocaleString()} / hora
+                    </strong>
+                  </p>
+                )}
+              </div>
+            )}
           </div>
 
           {/* STEP 4: SIMPLE GUARANTEE (NAME & WHAT THEY LEFT) */}
@@ -382,13 +467,13 @@ export const NewRentalModal: React.FC<Props> = ({ isOpen, onClose }) => {
 
               <div>
                 <label htmlFor={guaranteeItemId} className="text-[11px] font-semibold text-eco-creamDark block mb-1">
-                  ¿Qué dejó? *
+                  {requiresDni ? 'DNI en garantía *' : '¿Qué dejó? *'}
                 </label>
                 <input
                   id={guaranteeItemId}
                   type="text"
                   required
-                  placeholder="Ej: DNI, Llaves, Celular..."
+                  placeholder={requiresDni ? 'Ej: DNI 38.456.789' : 'Ej: DNI, Llaves, Celular...'}
                   value={guaranteeItem}
                   onChange={(e) => setGuaranteeItem(e.target.value)}
                   className="w-full bg-white border border-black/[0.08] rounded-xl px-3 py-2 text-xs font-bold text-eco-dark placeholder-eco-creamMuted focus:outline-none focus:border-eco-dark"
@@ -494,10 +579,16 @@ export const NewRentalModal: React.FC<Props> = ({ isOpen, onClose }) => {
               }`}
             >
               <Check className="w-5 h-5 stroke-[3] text-eco-gold" />
-              <span>COBRAR Y DEJAR LISTO PARA INICIAR ({durationMinutes} MIN)</span>
+              <span>
+                {isDailyCategory
+                  ? 'COBRAR Y REGISTRAR ALQUILER POR DÍA'
+                  : `COBRAR Y DEJAR LISTO PARA INICIAR (${durationMinutes} MIN)`}
+              </span>
             </button>
             <p className="text-[11px] text-center text-eco-creamMuted">
-              El reloj quedará pausado en {durationMinutes}:00 hasta que el encargado presione &quot;INICIAR&quot; al entregar la unidad.
+              {isDailyCategory
+                ? 'Se registrará en el panel sin reloj de mora hasta que devuelvan la unidad y retiren el DNI.'
+                : `El reloj quedará pausado en ${durationMinutes}:00 hasta que el encargado presione "INICIAR" al entregar la unidad.`}
             </p>
           </div>
         </form>

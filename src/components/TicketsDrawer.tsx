@@ -1,8 +1,10 @@
 import React, { useId, useRef, useState } from 'react';
-import { IconTicket, IconClose, IconChevronLeft, IconPrice } from './EcoIcons';
+import { IconTicket, IconClose, IconChevronLeft, IconPrice, IconMinus, IconPlus } from './EcoIcons';
+import { Flame, Smartphone } from 'lucide-react';
 import { DailyTicketCounters, PaymentMethod, TicketPrices } from '../types';
 import { dataService } from '../services/dataService';
 import { soundService } from '../services/sound';
+import { uiFeedback } from '../services/uiFeedback';
 import { useDialogA11y } from '../hooks/useDialogA11y';
 import { TicketCounterCard } from './TicketCounterCard';
 
@@ -23,9 +25,13 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
   const dialogRef = useDialogA11y(isOpen, () => setIsOpen(false));
   const swipeStartXRef = useRef<number | null>(null);
 
-  const totalToday = counters.bungee + counters.palestra;
+  const totalToday =
+    counters.bungee + counters.palestra + counters.aguaCaliente + counters.bolsaCelular;
   const totalRevenueToday =
-    counters.bungee * prices.bungee + counters.palestra * prices.palestra;
+    counters.bungee * prices.bungee +
+    counters.palestra * prices.palestra +
+    counters.aguaCaliente * prices.aguaCaliente +
+    counters.bolsaCelular * prices.bolsaCelular;
 
   const handleEdgePointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
     swipeStartXRef.current = e.clientX;
@@ -57,6 +63,18 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
     swipeStartXRef.current = null;
   };
 
+  const handleQuickAguaCaliente = () => {
+    dataService.adjustTicketCounter('aguaCaliente', 1, paymentMethod);
+    soundService.playCashRegister();
+    uiFeedback.toast(`+1 Agua Caliente ($${prices.aguaCaliente.toLocaleString()}) sumada a caja.`, 'success');
+  };
+
+  const handleQuickBolsaCelular = () => {
+    dataService.adjustTicketCounter('bolsaCelular', 1, paymentMethod);
+    soundService.playCashRegister();
+    uiFeedback.toast(`+1 Bolsa para Celular ($${prices.bolsaCelular.toLocaleString()}) sumada a caja.`, 'success');
+  };
+
   return (
     <>
       {/* Right-Edge Pull Tab (Tap or Swipe Right-to-Left to open) */}
@@ -68,7 +86,7 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
           onPointerMove={handleEdgePointerMove}
           onPointerUp={handlePointerReset}
           onPointerCancel={handlePointerReset}
-          aria-label="Abrir contador de tickets Bungee y Palestra"
+          aria-label="Abrir menú rápido de ventas y tickets"
           style={{ touchAction: 'pan-y' }}
           className="fixed right-0 top-1/2 -translate-y-1/2 z-30 flex flex-col items-center gap-1.5 py-3 pl-2.5 pr-2 rounded-l-2xl bg-eco-dark text-white border border-r-0 border-black/15 shadow-[-6px_4px_20px_rgb(0,0,0,0.16)] hover:bg-eco-forestLight active:scale-95 transition-all"
         >
@@ -119,7 +137,7 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <h2 id={titleId} className="text-base font-black tracking-tight text-eco-dark truncate">
-                  Tickets del Día
+                  Ventas y Tickets
                 </h2>
                 <span className="px-2 py-0.5 rounded-full bg-eco-gold text-eco-dark text-[11px] font-black tabular-nums">
                   {totalToday}
@@ -148,7 +166,7 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
 
             <button
               type="button"
-              aria-label="Cerrar panel de tickets"
+              aria-label="Cerrar panel de ventas y tickets"
               onClick={() => setIsOpen(false)}
               className="w-11 h-11 rounded-full bg-eco-surface hover:bg-[#EAE4D3] border border-black/[0.08] text-eco-dark flex items-center justify-center active:scale-95 transition-all"
             >
@@ -198,29 +216,135 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
 
         {/* Drawer Body */}
         <div className="flex-1 overflow-y-auto p-4 space-y-4 pb-safe">
-          <TicketCounterCard
-            title="Bungee"
-            subtitle="Se suma directo a la caja del día"
-            count={counters.bungee}
-            price={prices.bungee}
-            onIncrement={() => {
-              dataService.adjustTicketCounter('bungee', 1, paymentMethod);
-              soundService.playCashRegister();
-            }}
-            onDecrement={() => dataService.adjustTicketCounter('bungee', -1)}
-          />
+          {/* QUICK DIRECT SALES (NOT RENTALS) */}
+          <div className="space-y-2.5">
+            <div className="px-1 flex items-center justify-between">
+              <span className="text-[11px] font-black uppercase tracking-wider text-eco-creamMuted">
+                Ventas Rápidas (No Alquiler)
+              </span>
+              <span className="text-[10px] font-semibold text-[#166534]">Directo a Caja</span>
+            </div>
 
-          <TicketCounterCard
-            title="Palestra"
-            subtitle="Se suma directo a la caja del día"
-            count={counters.palestra}
-            price={prices.palestra}
-            onIncrement={() => {
-              dataService.adjustTicketCounter('palestra', 1, paymentMethod);
-              soundService.playCashRegister();
-            }}
-            onDecrement={() => dataService.adjustTicketCounter('palestra', -1)}
-          />
+            {/* Agua Caliente +1 ($2.000) */}
+            <div className="rounded-[24px] bg-white border border-black/[0.08] p-3.5 shadow-[0_8px_24px_rgb(0,0,0,0.04)] space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-9 h-9 rounded-2xl bg-[#FEF3C7] text-[#D97706] flex items-center justify-center shrink-0">
+                    <Flame className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="text-sm font-black text-eco-dark leading-tight">Agua Caliente</h3>
+                    <p className="text-[11px] text-eco-creamMuted">
+                      ${prices.aguaCaliente.toLocaleString()} c/u · Hoy: <strong>{counters.aguaCaliente}</strong>{' '}
+                      <span className="text-[#166534] font-mono font-bold">
+                        (${(counters.aguaCaliente * prices.aguaCaliente).toLocaleString()})
+                      </span>
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={counters.aguaCaliente === 0}
+                  onClick={() => dataService.adjustTicketCounter('aguaCaliente', -1)}
+                  aria-label="Restar 1 Agua Caliente"
+                  className="min-w-[48px] min-h-[46px] rounded-2xl bg-eco-surface hover:bg-[#EAE4D3] border border-black/[0.08] text-eco-dark font-black text-sm active:scale-95 transition-all flex items-center justify-center gap-1 disabled:opacity-35 disabled:pointer-events-none"
+                >
+                  <IconMinus className="w-3.5 h-3.5" />
+                  <span>1</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleQuickAguaCaliente}
+                  className="flex-1 min-h-[46px] px-4 rounded-2xl bg-eco-gold hover:bg-[#f0c62d] border border-black/[0.1] text-eco-dark font-black text-sm shadow-sm active:scale-95 transition-all flex items-center justify-center gap-1.5"
+                >
+                  <span>Agua Caliente +1</span>
+                  <span className="text-xs font-mono opacity-80">(${prices.aguaCaliente.toLocaleString()})</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Bolsa para Celular ($10.000 - Venta no alquiler) */}
+            <div className="rounded-[24px] bg-white border border-black/[0.08] p-3.5 shadow-[0_8px_24px_rgb(0,0,0,0.04)] space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-9 h-9 rounded-2xl bg-[#E0F2FE] text-[#0284C7] flex items-center justify-center shrink-0">
+                    <Smartphone className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <h3 className="text-sm font-black text-eco-dark leading-tight">Bolsa para Celular</h3>
+                      <span className="px-1.5 py-0.5 rounded-full bg-eco-surface text-[9px] font-bold uppercase text-eco-creamDark">
+                        Venta
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-eco-creamMuted">
+                      ${prices.bolsaCelular.toLocaleString()} c/u · Hoy: <strong>{counters.bolsaCelular}</strong>{' '}
+                      <span className="text-[#166534] font-mono font-bold">
+                        (${(counters.bolsaCelular * prices.bolsaCelular).toLocaleString()})
+                      </span>
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={counters.bolsaCelular === 0}
+                  onClick={() => dataService.adjustTicketCounter('bolsaCelular', -1)}
+                  aria-label="Restar 1 Bolsa para Celular"
+                  className="min-w-[48px] min-h-[46px] rounded-2xl bg-eco-surface hover:bg-[#EAE4D3] border border-black/[0.08] text-eco-dark font-black text-sm active:scale-95 transition-all flex items-center justify-center gap-1 disabled:opacity-35 disabled:pointer-events-none"
+                >
+                  <IconMinus className="w-3.5 h-3.5" />
+                  <span>1</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleQuickBolsaCelular}
+                  className="flex-1 min-h-[46px] px-4 rounded-2xl bg-eco-dark hover:bg-eco-forestLight text-white font-black text-sm shadow-sm active:scale-95 transition-all flex items-center justify-center gap-1.5"
+                >
+                  <IconPlus className="w-4 h-4 text-eco-gold" />
+                  <span>Vender Bolsa (${prices.bolsaCelular.toLocaleString()})</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* PARK TICKETS (WITH 10M TIMER) */}
+          <div className="space-y-3 pt-1">
+            <div className="px-1">
+              <span className="text-[11px] font-black uppercase tracking-wider text-eco-creamMuted">
+                Tickets de Parque (10 min)
+              </span>
+            </div>
+
+            <TicketCounterCard
+              title="Bungee"
+              subtitle="Se suma directo a la caja del día"
+              count={counters.bungee}
+              price={prices.bungee}
+              onIncrement={() => {
+                dataService.adjustTicketCounter('bungee', 1, paymentMethod);
+                soundService.playCashRegister();
+              }}
+              onDecrement={() => dataService.adjustTicketCounter('bungee', -1)}
+            />
+
+            <TicketCounterCard
+              title="Palestra"
+              subtitle="Se suma directo a la caja del día"
+              count={counters.palestra}
+              price={prices.palestra}
+              onIncrement={() => {
+                dataService.adjustTicketCounter('palestra', 1, paymentMethod);
+                soundService.playCashRegister();
+              }}
+              onDecrement={() => dataService.adjustTicketCounter('palestra', -1)}
+            />
+          </div>
         </div>
       </div>
     </>

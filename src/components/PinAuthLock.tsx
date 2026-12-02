@@ -1,64 +1,81 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { Lock, ShieldCheck, Delete } from 'lucide-react';
+import { Lock, ShieldCheck, Delete, ArrowLeft } from 'lucide-react';
 import { soundService } from '../services/sound';
+import {
+  verifyMainPin,
+  verifyAdminPin,
+  SESSION_KEY_MAIN_PIN,
+  SESSION_KEY_ADMIN_PIN,
+} from '../services/pinService';
 
 interface Props {
   onUnlock: () => void;
+  mode?: 'app' | 'admin';
+  title?: string;
+  subtitle?: string;
+  onCancel?: () => void;
+  persistSession?: boolean;
 }
 
-// Cryptographic Salted SHA-256 Hash Check
-// The secret PIN is NEVER stored in plain text anywhere in this codebase.
-const PIN_HASH = 'c4cab7a55eaa37cba8c74601d08aa7d6daf6d8423987dc187a7ab48dace315a9';
-const PIN_SALT = '_eco_aventura_salt_2026';
-
-async function verifyPin(enteredPin: string): Promise<boolean> {
-  try {
-    const encoder = new TextEncoder();
-    const data = encoder.encode(enteredPin + PIN_SALT);
-    const hashBuffer = await crypto.subtle.digest('SHA-256', data);
-    const hashArray = Array.from(new Uint8Array(hashBuffer));
-    const hashHex = hashArray.map((b) => b.toString(16).padStart(2, '0')).join('');
-    return hashHex === PIN_HASH;
-  } catch (e) {
-    console.error('Error verifying PIN:', e);
-    return false;
-  }
-}
-
-export const PinAuthLock: React.FC<Props> = ({ onUnlock }) => {
+export const PinAuthLock: React.FC<Props> = ({
+  onUnlock,
+  mode = 'app',
+  title,
+  subtitle,
+  onCancel,
+  persistSession = true,
+}) => {
   const [pin, setPin] = useState<string>('');
   const [isError, setIsError] = useState<boolean>(false);
   const [isVerifying, setIsVerifying] = useState<boolean>(false);
   const pinRef = useRef<string>('');
   const verifyingRef = useRef<boolean>(false);
 
-  const handleAddDigit = useCallback(async (digit: string) => {
-    if (pinRef.current.length >= 4 || verifyingRef.current) return;
-    const nextPin = pinRef.current + digit;
-    pinRef.current = nextPin;
-    setPin(nextPin);
-    setIsError(false);
+  const isAdminMode = mode === 'admin';
+  const displayTitle = title || (isAdminMode ? 'Acceso a Caja y Métricas' : 'Eco Aventura');
+  const displaySubtitle =
+    subtitle ||
+    (isAdminMode
+      ? 'Ingresá el PIN exclusivo de administración para ver Caja y Métricas'
+      : 'Ingresá el PIN de seguridad para acceder al sistema');
 
-    if (nextPin.length === 4) {
-      verifyingRef.current = true;
-      setIsVerifying(true);
-      const isValid = await verifyPin(nextPin);
-      if (isValid) {
-        soundService.playSuccess();
-        sessionStorage.setItem('rentflow_pin_authorized', 'true');
-        onUnlock();
-      } else {
-        soundService.playWarningBeep();
-        setIsError(true);
-        verifyingRef.current = false;
-        setIsVerifying(false);
-        setTimeout(() => {
-          pinRef.current = '';
-          setPin('');
-        }, 600);
+  const handleAddDigit = useCallback(
+    async (digit: string) => {
+      if (pinRef.current.length >= 4 || verifyingRef.current) return;
+      const nextPin = pinRef.current + digit;
+      pinRef.current = nextPin;
+      setPin(nextPin);
+      setIsError(false);
+
+      if (nextPin.length === 4) {
+        verifyingRef.current = true;
+        setIsVerifying(true);
+        const isValid = isAdminMode
+          ? await verifyAdminPin(nextPin)
+          : await verifyMainPin(nextPin);
+        if (isValid) {
+          soundService.playSuccess();
+          if (persistSession) {
+            sessionStorage.setItem(
+              isAdminMode ? SESSION_KEY_ADMIN_PIN : SESSION_KEY_MAIN_PIN,
+              'true'
+            );
+          }
+          onUnlock();
+        } else {
+          soundService.playWarningBeep();
+          setIsError(true);
+          verifyingRef.current = false;
+          setIsVerifying(false);
+          setTimeout(() => {
+            pinRef.current = '';
+            setPin('');
+          }, 600);
+        }
       }
-    }
-  }, [onUnlock]);
+    },
+    [isAdminMode, onUnlock, persistSession]
+  );
 
   const handleBackspace = useCallback(() => {
     if (verifyingRef.current) return;
@@ -75,16 +92,23 @@ export const PinAuthLock: React.FC<Props> = ({ onUnlock }) => {
         handleAddDigit(e.key);
       } else if (e.key === 'Backspace') {
         handleBackspace();
+      } else if (e.key === 'Escape' && onCancel) {
+        onCancel();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [handleAddDigit, handleBackspace]);
+  }, [handleAddDigit, handleBackspace, onCancel]);
 
   return (
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-gradient-to-br from-[#FCFBF7] via-[#FAF5E4] to-[#F4E6BA] animate-in fade-in duration-300">
-      <div className="w-full max-w-sm rounded-[32px] bg-white border border-black/[0.06] p-7 shadow-[0_20px_50px_rgb(0,0,0,0.08)] flex flex-col items-center text-center space-y-6">
-        
+    <div
+      className={`fixed inset-0 z-[9999] flex items-center justify-center p-4 animate-in fade-in duration-300 ${
+        isAdminMode
+          ? 'bg-black/50 backdrop-blur-md'
+          : 'bg-gradient-to-br from-[#FCFBF7] via-[#FAF5E4] to-[#F4E6BA]'
+      }`}
+    >
+      <div className="w-full max-w-sm rounded-[32px] bg-white border border-black/[0.06] p-7 shadow-[0_20px_50px_rgb(0,0,0,0.12)] flex flex-col items-center text-center space-y-6">
         {/* Brand Icon */}
         <div className="relative">
           <div className="w-16 h-16 rounded-2xl bg-eco-dark flex items-center justify-center shadow-md">
@@ -97,8 +121,8 @@ export const PinAuthLock: React.FC<Props> = ({ onUnlock }) => {
 
         {/* Title */}
         <div className="space-y-1">
-          <h2 className="text-xl font-black text-eco-dark tracking-tight">Eco Aventura</h2>
-          <p className="text-xs text-eco-creamMuted">Ingresá el PIN de seguridad para acceder al sistema</p>
+          <h2 className="text-xl font-black text-eco-dark tracking-tight">{displayTitle}</h2>
+          <p className="text-xs text-eco-creamMuted">{displaySubtitle}</p>
         </div>
 
         {/* Dots Indicator */}
@@ -140,7 +164,7 @@ export const PinAuthLock: React.FC<Props> = ({ onUnlock }) => {
               {digit}
             </button>
           ))}
-          
+
           <button
             type="button"
             disabled={isVerifying || pin.length === 0}
@@ -171,6 +195,17 @@ export const PinAuthLock: React.FC<Props> = ({ onUnlock }) => {
             <Delete className="w-5 h-5 text-eco-dark" />
           </button>
         </div>
+
+        {onCancel && (
+          <button
+            type="button"
+            onClick={onCancel}
+            className="w-full max-w-[260px] py-2.5 rounded-full bg-eco-surface hover:bg-[#EAE4D3] border border-black/[0.06] text-xs font-bold text-eco-creamDark flex items-center justify-center gap-1.5 transition-all active:scale-95"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>Volver atrás</span>
+          </button>
+        )}
 
         <div className="text-[11px] text-eco-creamMuted font-mono">
           🔒 Acceso protegido con cifrado SHA-256

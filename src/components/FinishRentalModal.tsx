@@ -2,7 +2,7 @@ import React, { useState, useEffect, useId } from 'react';
 import { Rental, Category, Unit, PaymentMethod } from '../types';
 import { dataService } from '../services/dataService';
 import { soundService } from '../services/sound';
-import { calculateRentalPenalty } from '../hooks/useRentalTimer';
+import { calculateRentalPenalty, isDailyRental } from '../hooks/useRentalTimer';
 import { useDialogA11y } from '../hooks/useDialogA11y';
 import confetti from 'canvas-confetti';
 import {
@@ -38,7 +38,8 @@ export const FinishRentalModal: React.FC<Props> = ({
   const now = Date.now();
   const expectedEnd = rental ? new Date(rental.expectedEndTime).getTime() : now;
   const diffMs = expectedEnd - now;
-  const isOverdue = Boolean(rental) && diffMs < 0;
+  const isDaily = rental ? isDailyRental(rental, category) : false;
+  const isOverdue = Boolean(rental) && !isDaily && diffMs < 0;
   const overdueMinutes = isOverdue ? Math.floor(Math.abs(diffMs) / 60000) : 0;
   const { suggestedPenalty: defaultPenalty, penaltyLabel } =
     rental && isOverdue
@@ -189,7 +190,9 @@ export const FinishRentalModal: React.FC<Props> = ({
 
             {/* Base Price */}
             <div className="flex items-center justify-between text-sm">
-              <span className="text-eco-creamDark">Tarifa base pactada ({rental.durationMinutes} min):</span>
+              <span className="text-eco-creamDark">
+                {isDaily ? 'Tarifa por día completo:' : `Tarifa base pactada (${rental.durationMinutes} min):`}
+              </span>
               <span className="font-semibold text-eco-dark">${rental.basePrice.toLocaleString()}</span>
             </div>
 

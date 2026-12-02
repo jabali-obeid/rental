@@ -1,6 +1,6 @@
-import { Category, Unit, Rental, CashMovement, CashShiftSummary, RentalCategoryBreakdownItem, UnitStatus, DailyClosing, Reservation, PaymentMethod, DailyTicketCounters, TicketPrices } from '../types';
+import { Category, Unit, Rental, CashMovement, CashShiftSummary, RentalCategoryBreakdownItem, UnitStatus, DailyClosing, Reservation, PaymentMethod, DailyTicketCounters, TicketPrices, QuickItemKey } from '../types';
 import { getSupabase, isSupabaseConfigured } from './supabaseClient';
-import { googleSheetsService } from './googleSheetsService';
+import { googleSheetsService, inferSheetNameFromText } from './googleSheetsService';
 import {
   STORAGE_KEY_CATEGORIES,
   STORAGE_KEY_UNITS,
@@ -9,13 +9,13 @@ import {
   STORAGE_KEY_CLOSINGS,
   STORAGE_KEY_RESERVATIONS,
   STORAGE_KEY_DELETED_CASH,
+  STORAGE_KEY_LAST_CLOSING_AT,
   STORAGE_KEY_TICKET_COUNTERS,
   STORAGE_KEY_TICKET_PRICES,
   DEFAULT_TICKET_PRICES,
   INITIAL_CATEGORIES,
   INITIAL_UNITS,
   INITIAL_RENTALS,
-  INITIAL_CASH,
 } from './seedData';
 
 class DataService {
@@ -101,6 +101,108 @@ class DataService {
       if (!localStorage.getItem(STORAGE_KEY_CLOSINGS)) {
         localStorage.setItem(STORAGE_KEY_CLOSINGS, JSON.stringify([]));
       }
+    }
+
+    this.ensureDefaultCatalogPresent();
+  }
+
+  /**
+   * Ensures newly added official categories (SUP, Sombrilla, Reposera) and their stock units
+   * exist alongside existing data without wiping active rentals or history, and ensures
+   * pricingMode / requiresDni metadata are populated on existing categories.
+   */
+  private ensureDefaultCatalogPresent(pushMissingToCloud = false): void {
+    try {
+      const rawCats = localStorage.getItem(STORAGE_KEY_CATEGORIES);
+      const cats: Category[] = rawCats ? JSON.parse(rawCats) : [];
+      const catIdMap = new Map(INITIAL_CATEGORIES.map((c) => [c.id, c]));
+      const existingCatIds = new Set(cats.map((c) => c.id));
+      let catsChanged = false;
+      const newCatsToPush: Category[] = [];
+
+      const mergedCats = cats.map((c) => {
+        const ref = catIdMap.get(c.id);
+        if (!ref) return c;
+        const needsPricingMode = ref.pricingMode && c.pricingMode !== ref.pricingMode;
+        const needsDni = ref.requiresDni !== undefined && c.requiresDni !== ref.requiresDni;
+        if (needsPricingMode || needsDni) {
+          catsChanged = true;
+          return {
+            ...c,
+            pricingMode: ref.pricingMode ?? c.pricingMode,
+            requiresDni: ref.requiresDni ?? c.requiresDni,
+          };
+        }
+        return c;
+      });
+
+      INITIAL_CATEGORIES.forEach((defaultCat) => {
+        if (!existingCatIds.has(defaultCat.id)) {
+          mergedCats.push(defaultCat);
+          newCatsToPush.push(defaultCat);
+          catsChanged = true;
+        }
+      });
+
+      if (catsChanged) {
+        localStorage.setItem(STORAGE_KEY_CATEGORIES, JSON.stringify(mergedCats));
+      }
+
+      // Add missing stock units ONLY for newly introduced catalog categories (SUP, Sombrilla, Reposera)
+      const newCategoryIds = new Set(['c-sup', 'c-sombrilla', 'c-reposera']);
+      const rawUnits = localStorage.getItem(STORAGE_KEY_UNITS);
+      const units: Unit[] = rawUnits ? JSON.parse(rawUnits) : [];
+      const existingUnitIds = new Set(units.map((u) => u.id));
+      const existingCategoryHasUnits = new Set(units.map((u) => u.categoryId));
+      const newUnitsToPush: Unit[] = [];
+      let unitsChanged = false;
+
+      INITIAL_UNITS.forEach((defaultUnit) => {
+        if (
+          newCategoryIds.has(defaultUnit.categoryId) &&
+          !existingUnitIds.has(defaultUnit.id) &&
+          !existingCategoryHasUnits.has(defaultUnit.categoryId)
+        ) {
+          units.push(defaultUnit);
+          newUnitsToPush.push(defaultUnit);
+          unitsChanged = true;
+        }
+      });
+
+      if (unitsChanged) {
+        localStorage.setItem(STORAGE_KEY_UNITS, JSON.stringify(units));
+      }
+
+      if (pushMissingToCloud && (newCatsToPush.length > 0 || newUnitsToPush.length > 0)) {
+        const supabase = getSupabase();
+        if (supabase) {
+          void (async () => {
+            try {
+              for (const cat of newCatsToPush) {
+                await supabase.from('categories').upsert({
+                  id: cat.id,
+                  name: cat.name,
+                  slug: cat.slug,
+                  icon: cat.icon,
+                  color: cat.color,
+                  default_rate_30m: cat.defaultRate30m,
+                  default_rate_60m: cat.defaultRate60m,
+                  penalty_rate_10min: cat.penaltyRate10Min,
+                  penalty_rate_per_min: cat.penaltyRatePerMin ?? 0,
+                  is_active: cat.isActive,
+                });
+              }
+              for (const unit of newUnitsToPush) {
+                await this.pushUnitToSupabase(unit);
+              }
+            } catch (e) {
+              console.warn('Supabase catalog merge sync warning:', e);
+            }
+          })();
+        }
+      }
+    } catch {
+      // ignore migration errors
     }
   }
 
@@ -320,7 +422,10 @@ class DataService {
     const units = this.getUnits();
 
     const id = 'r-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
-    const initialNotes = newRentalData.notes
+    const isDaily = Boolean(newRentalData.notes?.includes('[ALQUILER_DIA]'));
+    const initialNotes = isDaily
+      ? newRentalData.notes
+      : newRentalData.notes
       ? `[ESPERANDO_INICIO] ${newRentalData.notes}`
       : '[ESPERANDO_INICIO]';
     const rental: Rental = {
@@ -346,13 +451,14 @@ class DataService {
     // Register initial cash payment
     const rentalCategory = this.getCategories().find((c) => c.id === rental.categoryId);
     const rentalCategoryName = rentalCategory?.name || 'Alquiler';
+    const durationDesc = isDaily ? 'Día completo' : `${rental.durationMinutes}m`;
     this.addCashMovement({
       type: 'ingreso_alquiler',
       category: rentalCategoryName,
       amount: rental.basePrice,
       paymentMethod: rental.paymentMethod,
       rentalId: id,
-      description: `Alquiler ${this.getUnitCode(rental.unitId)} - ${rental.customerName} (${rental.durationMinutes}m)`,
+      description: `Alquiler ${this.getUnitCode(rental.unitId)} - ${rental.customerName} (${durationDesc})`,
       registeredBy: 'Operador',
     });
 
@@ -617,12 +723,18 @@ class DataService {
     const raw = localStorage.getItem(STORAGE_KEY_CASH);
     let movements: CashMovement[] = raw ? JSON.parse(raw) : [];
 
-    // AUTO-RECUPERACIÓN: Si hay alquileres vigentes del turno actual que por alguna razón no se guardaron en caja,
-    // vincularlos automáticamente (ignorando cancelados, tickets/reservas, eliminados o ya archivados en un cierre).
+    // Purgar únicamente movimientos fantasma legados (generados por la vieja auto-recuperación)
+    // Nunca auto-crear movimientos sintéticos desde rentals: todo movimiento se registra explícitamente al cobrar.
     const rentals = this.getRentals();
     const closings = this.getDailyClosings();
     const archivedRentalIds = new Set<string>();
     let latestClosingMs = 0;
+
+    const storedLastClose = localStorage.getItem(STORAGE_KEY_LAST_CLOSING_AT);
+    if (storedLastClose) {
+      const parsedMs = new Date(storedLastClose).getTime();
+      if (!Number.isNaN(parsedMs)) latestClosingMs = parsedMs;
+    }
 
     closings.forEach((c) => {
       const closedMs = new Date(c.closedAt).getTime();
@@ -640,89 +752,55 @@ class DataService {
     const deletedIds: Set<string> = new Set(deletedIdsRaw ? JSON.parse(deletedIdsRaw) : []);
     let hasChanges = false;
 
-    // Purgar movimientos auto-recuperados fantasma que pertenezcan a alquileres cancelados o ya cerrados
     const cleanedMovements = movements.filter((m) => {
-      if (!m.rentalId) return true;
-      const isAutoRecovered =
-        m.id === 'c-mv-' + m.rentalId || m.id === 'c-mv-penalty-' + m.rentalId;
-      if (!isAutoRecovered) return true;
+      if (deletedIds.has(m.id)) {
+        hasChanges = true;
+        return false;
+      }
 
-      const linkedRental = rentalsById.get(m.rentalId);
-      if (linkedRental?.status === 'cancelado') {
-        hasChanges = true;
-        return false;
+      // Si es un movimiento sintético legado (id === 'c-mv-' + rentalId), eliminarlo siempre si está cancelado,
+      // archivado, anterior al último cierre o huérfano.
+      if (m.rentalId) {
+        const isLegacyAutoRecovered =
+          m.id === 'c-mv-' + m.rentalId || m.id === 'c-mv-penalty-' + m.rentalId;
+        const linkedRental = rentalsById.get(m.rentalId);
+
+        if (isLegacyAutoRecovered) {
+          if (
+            !linkedRental ||
+            linkedRental.status === 'cancelado' ||
+            archivedRentalIds.has(m.rentalId)
+          ) {
+            hasChanges = true;
+            return false;
+          }
+          if (latestClosingMs > 0) {
+            const refTime = new Date(linkedRental.createdAt || m.createdAt).getTime();
+            if (!Number.isNaN(refTime) && refTime <= latestClosingMs) {
+              hasChanges = true;
+              return false;
+            }
+          }
+        }
       }
-      if (archivedRentalIds.has(m.rentalId)) {
-        hasChanges = true;
-        return false;
-      }
-      if (latestClosingMs > 0 && linkedRental?.createdAt) {
-        const createdMs = new Date(linkedRental.createdAt).getTime();
-        if (!Number.isNaN(createdMs) && createdMs <= latestClosingMs) {
+
+      if (latestClosingMs > 0 && m.createdAt) {
+        const mvMs = new Date(m.createdAt).getTime();
+        if (!Number.isNaN(mvMs) && mvMs <= latestClosingMs) {
           hasChanges = true;
           return false;
         }
       }
+
       return true;
-    });
-    movements = cleanedMovements;
-
-    const existingRentalIds = new Set(movements.filter((m) => m.rentalId).map((m) => m.rentalId));
-
-    rentals.forEach((r) => {
-      // Nunca generar ingresos en caja para alquileres cancelados
-      if (r.status === 'cancelado') return;
-      // Los tickets de parque y reservas despachadas ya registran su propio movimiento de caja
-      if (r.id.startsWith('r-ticket-') || r.notes?.includes('[TICKET_PARQUE]')) return;
-      if (r.notes?.includes('Despachado de reserva anticipada')) return;
-      // Nunca resucitar alquileres que ya fueron archivados o creados antes del último cierre de caja
-      if (archivedRentalIds.has(r.id)) return;
-      if (latestClosingMs > 0 && r.createdAt) {
-        const createdMs = new Date(r.createdAt).getTime();
-        if (!Number.isNaN(createdMs) && createdMs <= latestClosingMs) return;
-      }
-
-      const rentalMvId = 'c-mv-' + r.id;
-      if (!existingRentalIds.has(r.id) && !deletedIds.has(rentalMvId)) {
-        const item: CashMovement = {
-          id: rentalMvId,
-          type: 'ingreso_alquiler',
-          category: 'Alquiler',
-          amount: r.basePrice || r.totalPrice,
-          paymentMethod: r.paymentMethod,
-          rentalId: r.id,
-          description: `Alquiler ${this.getUnitCode(r.unitId)} - ${r.customerName} (${r.durationMinutes}m)`,
-          registeredBy: 'Operador',
-          createdAt: r.createdAt || new Date().toISOString(),
-        };
-        movements.push(item);
-        hasChanges = true;
-      }
-      if (r.penaltyPrice && r.penaltyPrice > 0) {
-        const penaltyId = 'c-mv-penalty-' + r.id;
-        if (!movements.some((m) => m.id === penaltyId) && !deletedIds.has(penaltyId)) {
-          movements.push({
-            id: penaltyId,
-            type: 'ingreso_recargo',
-            category: 'Recargo por mora',
-            amount: r.penaltyPrice,
-            paymentMethod: r.paymentMethod,
-            rentalId: r.id,
-            description: `Recargo demora ${this.getUnitCode(r.unitId)} - ${r.customerName}`,
-            registeredBy: 'Operador',
-            createdAt: r.actualEndTime || r.createdAt || new Date().toISOString(),
-          });
-          hasChanges = true;
-        }
-      }
     });
 
     if (hasChanges) {
-      movements.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      movements = cleanedMovements;
       localStorage.setItem(STORAGE_KEY_CASH, JSON.stringify(movements));
     }
 
-    return movements;
+    return cleanedMovements;
   }
 
   // Reservations
@@ -849,7 +927,7 @@ class DataService {
     const movements = currentMovements.filter((m) => m.id !== movementId);
     localStorage.setItem(STORAGE_KEY_CASH, JSON.stringify(movements));
 
-    // Record movement id (and linked auto-recovery id) as deleted so auto-recovery does not restore it
+    // Record movement id (and linked auto-recovery id) as deleted so sync does not restore it
     try {
       const deletedIdsRaw = localStorage.getItem(STORAGE_KEY_DELETED_CASH);
       const deletedIds: string[] = deletedIdsRaw ? JSON.parse(deletedIdsRaw) : [];
@@ -873,6 +951,38 @@ class DataService {
       }
     } catch {
       // ignore
+    }
+
+    // Borrar la fila correspondiente directamente del Excel (Google Sheets) sin dejarla como "eliminado"
+    if (target) {
+      if (target.rentalId) {
+        const rentals = this.getRentals();
+        const linkedRental = rentals.find((r) => r.id === target.rentalId);
+        const cat = linkedRental
+          ? this.getCategories().find((c) => c.id === linkedRental.categoryId)
+          : undefined;
+        const sheetHint = inferSheetNameFromText(`${target.category} ${target.description}`);
+        googleSheetsService.syncRentalDelete(target.rentalId, cat, sheetHint);
+
+        // Si el alquiler vinculado ya finalizó o estaba cancelado, eliminarlo también para que no quede huérfano
+        if (linkedRental && linkedRental.status !== 'activo') {
+          const remainingRentals = rentals.filter((r) => r.id !== linkedRental.id);
+          localStorage.setItem(STORAGE_KEY_RENTALS, JSON.stringify(remainingRentals));
+          const sb = getSupabase();
+          if (sb) {
+            void (async () => {
+              try {
+                await sb.from('rentals').delete().eq('id', linkedRental.id);
+              } catch {
+                // ignore
+              }
+            })();
+          }
+        }
+      } else if (target.type === 'ingreso_alquiler') {
+        // Tickets rápidos (Bungee / Palestra) y ventas rápidas (Agua Caliente / Bolsa Celular)
+        googleSheetsService.syncQuickSaleDelete(target.id);
+      }
     }
 
     const supabase = getSupabase();
@@ -965,10 +1075,11 @@ class DataService {
         existing.count += 1;
         existing.totalAmount += mv.amount;
       } else {
-        const fallbackId = 'cat-otros';
+        const label = mv.category && mv.category !== 'Alquiler' ? mv.category : 'Otros';
+        const fallbackId = 'cat-extra-' + label.toLowerCase().replace(/\s+/g, '-');
         const existing = breakdownMap.get(fallbackId) || {
           categoryId: fallbackId,
-          categoryName: mv.category && mv.category !== 'Alquiler' ? mv.category : 'Otros Alquileres',
+          categoryName: label,
           count: 0,
           totalAmount: 0,
           color: '#10b981',
@@ -1143,6 +1254,7 @@ class DataService {
 
       // 2. Limpiar actividades del día en local (caja a cero)
       localStorage.setItem(STORAGE_KEY_CASH, JSON.stringify([]));
+      localStorage.setItem(STORAGE_KEY_LAST_CLOSING_AT, closing.closedAt);
       localStorage.removeItem(STORAGE_KEY_DELETED_CASH);
       this.resetTicketCountersInternal();
 
@@ -1161,8 +1273,9 @@ class DataService {
             const mIds = movements.map((m) => m.id);
             await supabase.from('cash_movements').delete().in('id', mIds);
           }
-          // Borrar cualquier movimiento previo al cierre que haya quedado rezagado en la nube
-          await supabase.from('cash_movements').delete().lte('created_at', closing.closedAt);
+          // Borrar cualquier movimiento previo al cierre (con margen de 5 min por desfase horario entre tablet/servidor)
+          const safeUpperIso = new Date(now.getTime() + 5 * 60 * 1000).toISOString();
+          await supabase.from('cash_movements').delete().lte('created_at', safeUpperIso);
 
           if (nonActiveRentals.length > 0) {
             const rIds = nonActiveRentals.map((r) => r.id);
@@ -1438,8 +1551,24 @@ class DataService {
       if (cashRes.data && !cashRes.error) {
         const deletedIdsRaw = localStorage.getItem(STORAGE_KEY_DELETED_CASH);
         const deletedIds: Set<string> = new Set(deletedIdsRaw ? JSON.parse(deletedIdsRaw) : []);
+        const storedLastClose = localStorage.getItem(STORAGE_KEY_LAST_CLOSING_AT);
+        let latestCloseMs = storedLastClose ? new Date(storedLastClose).getTime() : 0;
+        if (closingsRes.data && !closingsRes.error) {
+          closingsRes.data.forEach((dc: any) => {
+            const ms = new Date(dc.closed_at).getTime();
+            if (!Number.isNaN(ms) && ms > latestCloseMs) latestCloseMs = ms;
+          });
+        }
+
         const remoteCash: CashMovement[] = cashRes.data
-          .filter((c: any) => !deletedIds.has(c.id))
+          .filter((c: any) => {
+            if (deletedIds.has(c.id)) return false;
+            if (latestCloseMs > 0 && c.created_at) {
+              const mvMs = new Date(c.created_at).getTime();
+              if (!Number.isNaN(mvMs) && mvMs <= latestCloseMs) return false;
+            }
+            return true;
+          })
           .map((c: any) => ({
             id: c.id,
             type: c.type,
@@ -1503,14 +1632,19 @@ class DataService {
             cashRate60m: cash60,
             digitalRate30m: dig30,
             digitalRate60m: dig60,
-            penaltyRate10Min: Number(cat.penalty_rate_10min) || defaultRef?.penaltyRate10Min || 6000,
+            penaltyRate10Min: Number(cat.penalty_rate_10min) || defaultRef?.penaltyRate10Min || 0,
             penaltyRatePerMin: cat.penalty_rate_per_min ? Number(cat.penalty_rate_per_min) : defaultRef?.penaltyRatePerMin,
+            pricingMode: defaultRef?.pricingMode,
+            requiresDni: defaultRef?.requiresDni,
             isActive: Boolean(cat.is_active),
           };
         });
         localStorage.setItem(STORAGE_KEY_CATEGORIES, JSON.stringify(remoteCategories));
         hasChanges = true;
       }
+
+      // Ensure new catalog categories (SUP, Sombrilla, Reposera) and units are preserved & synced
+      this.ensureDefaultCatalogPresent(true);
 
       this.lastSyncTime = new Date();
       if (hasChanges && !silent) {
@@ -1543,7 +1677,7 @@ class DataService {
     return this.getCategories().find((c) => c.id === categoryId);
   }
 
-  // Ticket Prices (Bungee & Palestra)
+  // Ticket & Quick-Sale Prices (Bungee, Palestra, Agua Caliente, Bolsa para Celular)
   public getTicketPrices(): TicketPrices {
     try {
       const raw = localStorage.getItem(STORAGE_KEY_TICKET_PRICES);
@@ -1552,6 +1686,8 @@ class DataService {
         return {
           bungee: Math.max(0, Number(parsed.bungee) || DEFAULT_TICKET_PRICES.bungee),
           palestra: Math.max(0, Number(parsed.palestra) || DEFAULT_TICKET_PRICES.palestra),
+          aguaCaliente: Math.max(0, Number(parsed.aguaCaliente) || DEFAULT_TICKET_PRICES.aguaCaliente),
+          bolsaCelular: Math.max(0, Number(parsed.bolsaCelular) || DEFAULT_TICKET_PRICES.bolsaCelular),
         };
       }
     } catch {
@@ -1564,13 +1700,15 @@ class DataService {
     const next: TicketPrices = {
       bungee: Math.max(0, Math.round(Number(prices.bungee) || 0)),
       palestra: Math.max(0, Math.round(Number(prices.palestra) || 0)),
+      aguaCaliente: Math.max(0, Math.round(Number(prices.aguaCaliente) || 0)),
+      bolsaCelular: Math.max(0, Math.round(Number(prices.bolsaCelular) || 0)),
     };
     localStorage.setItem(STORAGE_KEY_TICKET_PRICES, JSON.stringify(next));
     this.notify();
     return next;
   }
 
-  // Daily Ticket Counters (Bungee & Palestra) — synced with Cash Register & reset on closing
+  // Daily Counters (Bungee, Palestra, Agua Caliente, Bolsa para Celular) — synced with Cash Register & reset on closing
   public getTicketCounters(): DailyTicketCounters {
     try {
       const raw = localStorage.getItem(STORAGE_KEY_TICKET_COUNTERS);
@@ -1579,17 +1717,25 @@ class DataService {
         return {
           bungee: Math.max(0, Number(parsed.bungee) || 0),
           palestra: Math.max(0, Number(parsed.palestra) || 0),
+          aguaCaliente: Math.max(0, Number(parsed.aguaCaliente) || 0),
+          bolsaCelular: Math.max(0, Number(parsed.bolsaCelular) || 0),
           updatedAt: parsed.updatedAt || new Date().toISOString(),
         };
       }
     } catch {
       /* ignore parse errors */
     }
-    return { bungee: 0, palestra: 0, updatedAt: new Date().toISOString() };
+    return {
+      bungee: 0,
+      palestra: 0,
+      aguaCaliente: 0,
+      bolsaCelular: 0,
+      updatedAt: new Date().toISOString(),
+    };
   }
 
   public adjustTicketCounter(
-    type: 'bungee' | 'palestra',
+    type: QuickItemKey,
     delta: 1 | -1,
     paymentMethod: PaymentMethod = 'efectivo'
   ): DailyTicketCounters {
@@ -1597,9 +1743,41 @@ class DataService {
     const nextCount = Math.max(0, current[type] + delta);
     if (nextCount === current[type]) return current;
 
-    const categoryLabel = type === 'bungee' ? 'Bungee' : 'Palestra';
-    const categoryId = type === 'bungee' ? 'c-bungee' : 'c-palestra';
-    const unitId = type === 'bungee' ? 'u-bungee' : 'u-palestra';
+    const metaMap: Record<
+      QuickItemKey,
+      { label: string; sheetTipo: string; isParkTicket: boolean; categoryId: string; unitId: string }
+    > = {
+      bungee: {
+        label: 'Bungee',
+        sheetTipo: 'Bungee',
+        isParkTicket: true,
+        categoryId: 'c-bungee',
+        unitId: 'u-bungee',
+      },
+      palestra: {
+        label: 'Palestra',
+        sheetTipo: 'Palestra',
+        isParkTicket: true,
+        categoryId: 'c-palestra',
+        unitId: 'u-palestra',
+      },
+      aguaCaliente: {
+        label: 'Agua Caliente',
+        sheetTipo: 'Agua Caliente',
+        isParkTicket: false,
+        categoryId: 'c-agua-caliente',
+        unitId: 'u-agua-caliente',
+      },
+      bolsaCelular: {
+        label: 'Bolsa para Celular',
+        sheetTipo: 'Bolsa Celular',
+        isParkTicket: false,
+        categoryId: 'c-bolsa-celular',
+        unitId: 'u-bolsa-celular',
+      },
+    };
+
+    const meta = metaMap[type];
     const price = this.getTicketPrices()[type];
     const durationMinutes = 10;
 
@@ -1612,69 +1790,80 @@ class DataService {
 
     if (delta === 1) {
       const now = new Date();
-      const rentalId = `r-ticket-${type}-${now.getTime()}`;
-      const expectedEnd = new Date(now.getTime() + durationMinutes * 60 * 1000);
-      const ticketRental: Rental = {
-        id: rentalId,
-        unitId,
-        categoryId,
-        customerName: `Ticket ${categoryLabel} #${nextCount}`,
-        startTime: now.toISOString(),
-        durationMinutes,
-        expectedEndTime: expectedEnd.toISOString(),
-        status: 'activo',
-        docType: 'Otro',
-        docLocker: 'Ticket de Parque',
-        basePrice: price,
-        penaltyPrice: 0,
-        discount: 0,
-        totalPrice: price,
-        paymentMethod,
-        notes: '[ESPERANDO_INICIO] [TICKET_PARQUE]',
-        createdAt: now.toISOString(),
-      };
-
-      const rentals = this.getRentals();
-      rentals.unshift(ticketRental);
-      localStorage.setItem(STORAGE_KEY_RENTALS, JSON.stringify(rentals));
-      googleSheetsService.syncRentalCreate(ticketRental);
+      let createdMovement: CashMovement | undefined;
 
       if (price > 0) {
-        this.addCashMovement({
+        const descPrefix = meta.isParkTicket ? `Ticket ${meta.label}` : `Venta ${meta.label}`;
+        createdMovement = this.addCashMovement({
           type: 'ingreso_alquiler',
-          category: categoryLabel,
+          category: meta.label,
           amount: price,
           paymentMethod,
-          description: `Ticket ${categoryLabel} #${nextCount} ($${price.toLocaleString()})`,
+          description: `${descPrefix} #${nextCount} ($${price.toLocaleString()})`,
           registeredBy: 'Operador',
         });
+      }
+
+      if (meta.isParkTicket) {
+        const rentalId = createdMovement?.id || `r-ticket-${type}-${now.getTime()}`;
+        const expectedEnd = new Date(now.getTime() + durationMinutes * 60 * 1000);
+        const ticketRental: Rental = {
+          id: rentalId,
+          unitId: meta.unitId,
+          categoryId: meta.categoryId,
+          customerName: `Ticket ${meta.label} #${nextCount}`,
+          startTime: now.toISOString(),
+          durationMinutes,
+          expectedEndTime: expectedEnd.toISOString(),
+          status: 'activo',
+          docType: 'Otro',
+          docLocker: 'Ticket de Parque',
+          basePrice: price,
+          penaltyPrice: 0,
+          discount: 0,
+          totalPrice: price,
+          paymentMethod,
+          notes: '[ESPERANDO_INICIO] [TICKET_PARQUE]',
+          createdAt: now.toISOString(),
+        };
+
+        const rentals = this.getRentals();
+        rentals.unshift(ticketRental);
+        localStorage.setItem(STORAGE_KEY_RENTALS, JSON.stringify(rentals));
+        googleSheetsService.syncRentalCreate(ticketRental);
+        if (!createdMovement) this.notify();
       } else {
-        this.notify();
+        // Venta directa (Agua Caliente / Bolsa para Celular): NO crea tarjeta de alquiler ni reloj
+        const saleId = createdMovement?.id || `sale-${type}-${now.getTime()}`;
+        googleSheetsService.syncQuickSaleCreate({
+          id: saleId,
+          tipoLabel: meta.sheetTipo,
+          customerLabel: `${meta.label} #${nextCount}`,
+          amount: price,
+          paymentMethod,
+          createdAt: now.toISOString(),
+        });
+        if (!createdMovement) this.notify();
       }
     } else if (delta === -1) {
       const movements = this.getCashMovements();
       const targetMovement = movements.find(
-        (m) => m.type === 'ingreso_alquiler' && m.category === categoryLabel
+        (m) => m.type === 'ingreso_alquiler' && m.category === meta.label
       );
 
-      // Cancel the matching active ticket timer if present
-      const rentals = this.getRentals();
-      const targetRentalId =
-        targetMovement?.rentalId ||
-        rentals.find((r) => r.status === 'activo' && r.categoryId === categoryId)?.id;
+      if (meta.isParkTicket) {
+        const rentals = this.getRentals();
+        const targetRentalId =
+          targetMovement?.id ||
+          targetMovement?.rentalId ||
+          rentals.find((r) => r.status === 'activo' && r.categoryId === meta.categoryId)?.id;
 
-      if (targetRentalId) {
-        let canceledRental: Rental | undefined;
-        const updatedRentals = rentals.map((r) => {
-          if (r.id === targetRentalId) {
-            canceledRental = { ...r, status: 'cancelado' as const };
-            return canceledRental;
+        if (targetRentalId) {
+          const updatedRentals = rentals.filter((r) => r.id !== targetRentalId);
+          localStorage.setItem(STORAGE_KEY_RENTALS, JSON.stringify(updatedRentals));
+          if (!targetMovement) {
+            googleSheetsService.syncQuickSaleDelete(targetRentalId);
           }
-          return r;
-        });
-        localStorage.setItem(STORAGE_KEY_RENTALS, JSON.stringify(updatedRentals));
-        if (canceledRental) {
-          googleSheetsService.syncRentalCancel(canceledRental);
         }
       }
 
@@ -1694,6 +1883,8 @@ class DataService {
     const empty: DailyTicketCounters = {
       bungee: 0,
       palestra: 0,
+      aguaCaliente: 0,
+      bolsaCelular: 0,
       updatedAt: new Date().toISOString(),
     };
     localStorage.setItem(STORAGE_KEY_TICKET_COUNTERS, JSON.stringify(empty));

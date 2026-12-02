@@ -71,6 +71,41 @@ export function resolveSheetTarget(category?: Category, rental?: Rental): SheetT
     };
   }
 
+  if (id.includes('agua') || name.includes('agua caliente')) {
+    return {
+      sheetName: 'OTROS',
+      tipoLabel: 'Agua Caliente',
+    };
+  }
+
+  if (id.includes('bolsa') || name.includes('bolsa')) {
+    return {
+      sheetName: 'OTROS',
+      tipoLabel: 'Bolsa Celular',
+    };
+  }
+
+  if (slug.includes('sombrilla') || id.includes('sombrilla') || name.includes('sombrilla')) {
+    return {
+      sheetName: 'OTROS',
+      tipoLabel: 'Sombrilla (Día)',
+    };
+  }
+
+  if (slug.includes('reposera') || id.includes('reposera') || name.includes('reposera')) {
+    return {
+      sheetName: 'OTROS',
+      tipoLabel: 'Reposera (Día)',
+    };
+  }
+
+  if (slug === 'sup' || id === 'c-sup' || name === 'sup' || name.includes('stand up')) {
+    return {
+      sheetName: 'SUP',
+      tipoLabel: 'SUP',
+    };
+  }
+
   if (slug.includes('carrito') || id.includes('carrito') || name.includes('carrito')) {
     const isDoble = slug.includes('doble') || id.includes('doble') || name.includes('doble');
     return {
@@ -105,6 +140,16 @@ export function resolveSheetTarget(category?: Category, rental?: Rental): SheetT
     sheetName: 'OTROS',
     tipoLabel: category?.name || 'otro',
   };
+}
+
+export function inferSheetNameFromText(text?: string): string {
+  const norm = normalizeText(text);
+  if (norm.includes('carrito') || norm.includes('cs-') || norm.includes('cd-')) return 'CARROS';
+  if (norm.includes('karting') || norm.includes('k-')) return 'KARTING';
+  if (norm.includes('monopat') || norm.includes('mp-')) return 'MONOPATIN';
+  if (norm.includes('kayak') || norm.includes('ks-') || norm.includes('kd-') || norm.includes('ky-')) return 'KAYAK';
+  if (norm.includes('sup')) return 'SUP';
+  return 'OTROS';
 }
 
 function mapPaymentColumns(method: Rental['paymentMethod']): { ef: string; mp: string } {
@@ -210,9 +255,58 @@ export const googleSheetsService = {
     const target = resolveSheetTarget(category, rental);
 
     void sendToAppsScript({
-      action: 'cancel',
+      action: 'delete',
       rentalId: rental.id,
       sheetName: target.sheetName,
+    });
+  },
+
+  syncRentalDelete(rentalId: string, category?: Category, sheetNameHint?: string): void {
+    if (!isGoogleSheetsConfigured() || !rentalId) return;
+    const sheetName = category
+      ? resolveSheetTarget(category).sheetName
+      : sheetNameHint || 'OTROS';
+
+    void sendToAppsScript({
+      action: 'delete',
+      rentalId,
+      sheetName,
+    });
+  },
+
+  syncQuickSaleCreate(params: {
+    id: string;
+    tipoLabel: string;
+    customerLabel: string;
+    amount: number;
+    paymentMethod: Rental['paymentMethod'];
+    createdAt?: string;
+  }): void {
+    if (!isGoogleSheetsConfigured()) return;
+    const { ef, mp } = mapPaymentColumns(params.paymentMethod);
+    const iso = params.createdAt || new Date().toISOString();
+
+    void sendToAppsScript({
+      action: 'create',
+      rentalId: params.id,
+      sheetName: 'OTROS',
+      fecha: formatDateDDMM(iso),
+      nombre: params.customerLabel,
+      tipo: params.tipoLabel,
+      desde: formatTimeHHMM(iso),
+      hasta: formatTimeHHMM(iso),
+      monto: params.amount,
+      ef,
+      mp,
+    });
+  },
+
+  syncQuickSaleDelete(saleId: string): void {
+    if (!isGoogleSheetsConfigured() || !saleId) return;
+    void sendToAppsScript({
+      action: 'delete',
+      rentalId: saleId,
+      sheetName: 'OTROS',
     });
   },
 

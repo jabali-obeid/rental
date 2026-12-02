@@ -78,17 +78,14 @@ export const RaftingQrTab: React.FC<RaftingQrTabProps> = ({
 
         {!bridgeState.connected && (
           <div className="p-3.5 rounded-xl bg-white border border-black/[0.06] text-xs space-y-2">
-            <p className="font-extrabold text-[#92400E]">
-              ¿Cómo encender el servidor WhatsApp QR gratuito?
+            <p className="font-extrabold text-[#166534]">
+              💡 En tablet / celular PWA NO necesitás abrir CMD ni ningún servidor
             </p>
             <p className="text-[11px] text-eco-creamDark leading-relaxed">
-              En la carpeta del proyecto tenés listo el puente automático. Corré este comando en la terminal (o dejalo corriendo en una PC/servidor conectado a tu Supabase):
+              Usá directamente la pestaña <strong>Enviar Info</strong>: en 2 toques mandás el mensaje completo con ubicación y las 5 fotos desde el WhatsApp instalado en la tablet.
             </p>
-            <code className="block p-2.5 rounded-lg bg-eco-dark text-eco-gold font-mono text-[11px] select-all">
-              npm run whatsapp-bridge
-            </code>
-            <p className="text-[11px] text-eco-creamMuted">
-              Al encenderlo, el código QR aparece automáticamente acá arriba y cualquier celular en 4G conectado a tu Supabase podrá enviar toda la secuencia con 1 clic.
+            <p className="text-[11px] text-eco-creamMuted leading-relaxed">
+              <strong>Opcional (solo si querés envío en segundo plano):</strong> el puente automático nunca se abre en la tablet; se deja corriendo 24/7 en la nube (por ejemplo en Render o Railway usando la carpeta <code className="font-mono">whatsapp-bridge</code>) o en una PC de oficina conectada a tu mismo Supabase. Una vez encendido ahí, la tablet se conecta sola por internet.
             </p>
           </div>
         )}

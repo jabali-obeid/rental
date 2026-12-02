@@ -7,6 +7,7 @@ import { PinAuthLock } from './components/PinAuthLock';
 import { BottomNavigation, ActiveTab } from './components/BottomNavigation';
 import { FeedbackHost } from './components/FeedbackHost';
 import { TicketsDrawer } from './components/TicketsDrawer';
+import { SESSION_KEY_MAIN_PIN, SESSION_KEY_ADMIN_PIN } from './services/pinService';
 
 const InventoryModule = lazy(() =>
   import('./components/InventoryModule').then((m) => ({ default: m.InventoryModule }))
@@ -40,8 +41,31 @@ export function App() {
   const [, setVersion] = useState<number>(0);
   const [activeTab, setActiveTab] = useState<ActiveTab>('dashboard');
   const [isLocked, setIsLocked] = useState<boolean>(() => {
-    return sessionStorage.getItem('rentflow_pin_authorized') !== 'true';
+    return sessionStorage.getItem(SESSION_KEY_MAIN_PIN) !== 'true';
   });
+  const [isAdminUnlocked, setIsAdminUnlocked] = useState<boolean>(() => {
+    return sessionStorage.getItem(SESSION_KEY_ADMIN_PIN) === 'true';
+  });
+  const [pendingAdminTab, setPendingAdminTab] = useState<'cash' | 'stats' | null>(null);
+
+  const handleTabChange = useCallback(
+    (tab: ActiveTab) => {
+      if ((tab === 'cash' || tab === 'stats') && !isAdminUnlocked) {
+        setPendingAdminTab(tab);
+        return;
+      }
+      setActiveTab(tab);
+    },
+    [isAdminUnlocked]
+  );
+
+  const handleLockAdmin = useCallback(() => {
+    sessionStorage.removeItem(SESSION_KEY_ADMIN_PIN);
+    setIsAdminUnlocked(false);
+    if (activeTab === 'cash' || activeTab === 'stats') {
+      setActiveTab('dashboard');
+    }
+  }, [activeTab]);
 
   // Modals state
   const [isNewRentalOpen, setIsNewRentalOpen] = useState<boolean>(false);
@@ -101,7 +125,7 @@ export function App() {
           setIsRaftingOpen(true);
         }}
         activeTab={activeTab}
-        onChangeTab={setActiveTab}
+        onChangeTab={handleTabChange}
       />
 
       {/* Main Content Area (Expands comfortably on notebooks and widescreen displays) */}
@@ -128,15 +152,16 @@ export function App() {
             <InventoryModule units={units} categories={categories} />
           )}
 
-          {activeTab === 'cash' && (
-            <CashRegisterModule movements={cashMovements} />
+          {activeTab === 'cash' && isAdminUnlocked && (
+            <CashRegisterModule movements={cashMovements} onLockAdmin={handleLockAdmin} />
           )}
 
-          {activeTab === 'stats' && (
+          {activeTab === 'stats' && isAdminUnlocked && (
             <StatsReportsModule
               rentals={allRentals}
               categories={categories}
               units={units}
+              onLockAdmin={handleLockAdmin}
             />
           )}
         </Suspense>
@@ -145,7 +170,7 @@ export function App() {
       {/* Bottom Sticky Navigation */}
       <BottomNavigation
         activeTab={activeTab}
-        onChangeTab={setActiveTab}
+        onChangeTab={handleTabChange}
         activeRentalsCount={activeRentals.length}
       />
 
@@ -215,9 +240,24 @@ export function App() {
         />
       )}
 
-      {/* Screen Blur PIN Security Lock */}
+      {/* Screen Blur PIN Security Lock (Main App) */}
       {isLocked && (
-        <PinAuthLock onUnlock={() => setIsLocked(false)} />
+        <PinAuthLock mode="app" onUnlock={() => setIsLocked(false)} />
+      )}
+
+      {/* Secondary PIN Lock for Cash Register & Metrics */}
+      {!isLocked && pendingAdminTab && (
+        <PinAuthLock
+          mode="admin"
+          title={pendingAdminTab === 'cash' ? 'Acceso a Caja Diaria' : 'Acceso a Métricas'}
+          subtitle="Ingresá el PIN exclusivo de Caja y Métricas"
+          onUnlock={() => {
+            setIsAdminUnlocked(true);
+            setActiveTab(pendingAdminTab);
+            setPendingAdminTab(null);
+          }}
+          onCancel={() => setPendingAdminTab(null)}
+        />
       )}
 
       {/* Global Toast & Confirm/Prompt Host */}

@@ -3,6 +3,7 @@ import { CashMovement, PaymentMethod, DailyClosing } from '../types';
 import { dataService } from '../services/dataService';
 import { soundService } from '../services/sound';
 import { uiFeedback } from '../services/uiFeedback';
+import { updateAdminPin } from '../services/pinService';
 import { ClosingsHistoryTab } from './cash/ClosingsHistoryTab';
 import { ShiftClosingModal } from './cash/ShiftClosingModal';
 import { ClosingDetailModal } from './cash/ClosingDetailModal';
@@ -16,15 +17,17 @@ import {
   PlusCircle,
   History,
   Lock,
-  Calendar,
-  Trash2
+  Trash2,
+  KeyRound,
+  X
 } from 'lucide-react';
 
 interface Props {
   movements: CashMovement[];
+  onLockAdmin?: () => void;
 }
 
-export const CashRegisterModule: React.FC<Props> = ({ movements }) => {
+export const CashRegisterModule: React.FC<Props> = ({ movements, onLockAdmin }) => {
   const expenseAmountId = useId();
   const expenseDescId = useId();
 
@@ -41,6 +44,39 @@ export const CashRegisterModule: React.FC<Props> = ({ movements }) => {
 
   // Historical closing detail modal
   const [selectedClosing, setSelectedClosing] = useState<DailyClosing | null>(null);
+
+  // Admin PIN change panel (only visible inside unlocked Cash Register)
+  const [isChangePinOpen, setIsChangePinOpen] = useState<boolean>(false);
+  const [currentAdminPin, setCurrentAdminPin] = useState<string>('');
+  const [newAdminPin, setNewAdminPin] = useState<string>('');
+  const [confirmAdminPin, setConfirmAdminPin] = useState<string>('');
+  const [pinStatus, setPinStatus] = useState<{ type: 'ok' | 'error'; text: string } | null>(null);
+
+  const handleChangeAdminPin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPinStatus(null);
+    if (!/^\d{4}$/.test(newAdminPin)) {
+      setPinStatus({ type: 'error', text: 'El nuevo PIN debe tener exactamente 4 números.' });
+      return;
+    }
+    if (newAdminPin !== confirmAdminPin) {
+      setPinStatus({ type: 'error', text: 'Los dos campos del nuevo PIN no coinciden.' });
+      return;
+    }
+    const res = await updateAdminPin(currentAdminPin, newAdminPin);
+    if (res.ok) {
+      soundService.playSuccess();
+      setCurrentAdminPin('');
+      setNewAdminPin('');
+      setConfirmAdminPin('');
+      setIsChangePinOpen(false);
+      setPinStatus(null);
+      uiFeedback.toast('PIN de Caja y Métricas actualizado con éxito.', 'success');
+    } else {
+      soundService.playWarningBeep();
+      setPinStatus({ type: 'error', text: res.error || 'No se pudo cambiar el PIN.' });
+    }
+  };
 
   // New Expense form
   const [expenseDesc, setExpenseDesc] = useState<string>('');
@@ -301,21 +337,128 @@ export const CashRegisterModule: React.FC<Props> = ({ movements }) => {
           </button>
         </div>
 
-        {subTab === 'today' && (
-          <div className="flex items-center gap-2 px-1">
+        <div className="flex items-center gap-2 px-1">
+          {subTab === 'today' && (
             <button
               onClick={() => {
                 setCloseStep('summary');
                 setIsShiftClosingOpen(true);
               }}
-              className="w-full sm:w-auto px-4 py-2.5 rounded-full bg-eco-gold hover:bg-[#f0c62d] text-eco-dark font-extrabold text-xs shadow-sm flex items-center justify-center gap-2 active:scale-95 transition-all"
+              className="flex-1 sm:flex-initial px-4 py-2.5 rounded-full bg-eco-gold hover:bg-[#f0c62d] text-eco-dark font-extrabold text-xs shadow-sm flex items-center justify-center gap-2 active:scale-95 transition-all"
             >
               <Lock className="w-3.5 h-3.5" />
               <span>Arqueo y Cerrar Caja</span>
             </button>
-          </div>
-        )}
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              setPinStatus(null);
+              setIsChangePinOpen((v) => !v);
+            }}
+            title="Cambiar PIN de Caja y Métricas"
+            className={`px-3.5 py-2.5 rounded-full border font-bold text-xs flex items-center justify-center gap-1.5 active:scale-95 transition-all shrink-0 ${
+              isChangePinOpen
+                ? 'bg-eco-dark border-eco-dark text-white'
+                : 'bg-eco-surface hover:bg-[#EAE4D3] border-black/[0.08] text-eco-dark'
+            }`}
+          >
+            <KeyRound className={`w-3.5 h-3.5 ${isChangePinOpen ? 'text-eco-gold' : 'text-eco-dark'}`} />
+            <span>PIN</span>
+          </button>
+          {onLockAdmin && (
+            <button
+              type="button"
+              onClick={onLockAdmin}
+              title="Bloquear Caja y Métricas con PIN"
+              className="px-3.5 py-2.5 rounded-full bg-eco-surface hover:bg-[#EAE4D3] border border-black/[0.08] text-eco-dark font-bold text-xs flex items-center justify-center gap-1.5 active:scale-95 transition-all shrink-0"
+            >
+              <Lock className="w-3.5 h-3.5 text-eco-dark" />
+              <span>Bloquear</span>
+            </button>
+          )}
+        </div>
       </div>
+
+      {/* ADMIN PIN CHANGE PANEL (ONLY ACCESSIBLE AFTER UNLOCKING CAJA) */}
+      {isChangePinOpen && (
+        <form
+          onSubmit={handleChangeAdminPin}
+          className="p-4 sm:p-5 rounded-[28px] bg-white border border-black/[0.08] shadow-[0_8px_30px_rgb(0,0,0,0.06)] space-y-3 animate-in fade-in duration-200"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <KeyRound className="w-4 h-4 text-eco-dark" />
+              <div>
+                <h3 className="text-xs font-extrabold uppercase tracking-wider text-eco-dark">
+                  Cambiar PIN de Administración
+                </h3>
+                <p className="text-[11px] text-eco-creamMuted">
+                  Protege Caja, Métricas, descarga de Backup y Reinicio a Cero
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              aria-label="Cerrar panel de PIN"
+              onClick={() => setIsChangePinOpen(false)}
+              className="p-1.5 rounded-full text-eco-creamMuted hover:text-eco-dark hover:bg-eco-surface"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <input
+              type="password"
+              inputMode="numeric"
+              maxLength={4}
+              required
+              placeholder="PIN actual"
+              value={currentAdminPin}
+              onChange={(e) => setCurrentAdminPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
+              className="w-full px-3 py-2.5 rounded-xl bg-eco-surface border border-black/[0.08] text-xs font-mono font-bold text-center text-eco-dark focus:outline-none focus:border-eco-dark"
+            />
+            <input
+              type="password"
+              inputMode="numeric"
+              maxLength={4}
+              required
+              placeholder="Nuevo PIN (4 dígitos)"
+              value={newAdminPin}
+              onChange={(e) => setNewAdminPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
+              className="w-full px-3 py-2.5 rounded-xl bg-eco-surface border border-black/[0.08] text-xs font-mono font-bold text-center text-eco-dark focus:outline-none focus:border-eco-dark"
+            />
+            <input
+              type="password"
+              inputMode="numeric"
+              maxLength={4}
+              required
+              placeholder="Repetir nuevo PIN"
+              value={confirmAdminPin}
+              onChange={(e) => setConfirmAdminPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
+              className="w-full px-3 py-2.5 rounded-xl bg-eco-surface border border-black/[0.08] text-xs font-mono font-bold text-center text-eco-dark focus:outline-none focus:border-eco-dark"
+            />
+          </div>
+
+          {pinStatus && (
+            <p
+              className={`text-xs font-semibold ${
+                pinStatus.type === 'ok' ? 'text-emerald-700' : 'text-rose-600'
+              }`}
+            >
+              {pinStatus.text}
+            </p>
+          )}
+
+          <button
+            type="submit"
+            className="w-full py-2.5 px-4 rounded-full bg-eco-dark hover:bg-eco-forestLight text-white text-xs font-extrabold transition-all active:scale-[0.99]"
+          >
+            Guardar Nuevo PIN
+          </button>
+        </form>
+      )}
 
       {/* VIEW 1: TODAY'S ACTIVE CASH REGISTER */}
       {subTab === 'today' && (

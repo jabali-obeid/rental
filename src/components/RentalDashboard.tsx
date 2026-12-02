@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { Rental, Category, Unit } from '../types';
 import { RentalCard } from './RentalCard';
-import { isRentalWaitingStart } from '../hooks/useRentalTimer';
+import { isRentalWaitingStart, isDailyRental } from '../hooks/useRentalTimer';
 import { useSharedNow } from '../hooks/useSharedNow';
 import { IconSearch, IconPlus } from './EcoIcons';
 
@@ -30,6 +30,10 @@ export const RentalDashboard: React.FC<Props> = ({
   // Classify rentals for filtering
   const classifiedRentals = useMemo(() => {
     return rentals.map((r) => {
+      const cat = categories.find((c) => c.id === r.categoryId);
+      if (isDailyRental(r, cat)) {
+        return { rental: r, state: 'green' as const };
+      }
       if (isRentalWaitingStart(r)) {
         return { rental: r, state: 'waiting' as const };
       }
@@ -44,7 +48,7 @@ export const RentalDashboard: React.FC<Props> = ({
       }
       return { rental: r, state };
     });
-  }, [rentals, now]);
+  }, [rentals, categories, now]);
 
   const counts = useMemo(() => {
     return {

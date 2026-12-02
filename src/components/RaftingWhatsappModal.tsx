@@ -5,24 +5,18 @@ import {
   Phone,
   CheckCircle2,
   AlertCircle,
-  QrCode,
   Image as ImageIcon,
-  MessageSquare,
-  UserCheck,
   History,
   Settings2,
   Share2,
   ExternalLink,
   Copy,
   Check,
-  Plus,
-  Trash2,
-  ArrowUp,
-  ArrowDown,
-  RotateCcw,
   RefreshCw,
-  Wifi,
   Sparkles,
+  Download,
+  Cloud,
+  Tablet,
 } from 'lucide-react';
 import {
   raftingWhatsappService,
@@ -68,8 +62,12 @@ export const RaftingWhatsappModal: React.FC<Props> = ({
     raftingWhatsappService.getBridgeConfig()
   );
 
-  // Sending state
+  // Sending & tablet UX state
   const [isSending, setIsSending] = useState(false);
+  const [isSharingPhotos, setIsSharingPhotos] = useState(false);
+  const [step1Done, setStep1Done] = useState(false);
+  const [step2Done, setStep2Done] = useState(false);
+  const [showPhotoGallery, setShowPhotoGallery] = useState(false);
   const [progress, setProgress] = useState<SendProgressUpdate | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
@@ -78,12 +76,13 @@ export const RaftingWhatsappModal: React.FC<Props> = ({
 
   useEffect(() => {
     if (isOpen) {
+      setActiveTab(initialTab);
       setSteps(raftingWhatsappService.getSteps());
       setHistory(raftingWhatsappService.getHistory());
       setBridgeConfig(raftingWhatsappService.getBridgeConfig());
       raftingWhatsappService.checkBridgeNow();
     }
-  }, [isOpen]);
+  }, [isOpen, initialTab]);
 
   useEffect(() => {
     const unsubscribe = raftingWhatsappService.subscribeState((state) => {
@@ -96,9 +95,9 @@ export const RaftingWhatsappModal: React.FC<Props> = ({
 
   const formattedPhone = normalizeWhatsappPhone(phone);
   const enabledSteps = steps.filter((s) => s.enabled);
+  const imageSteps = enabledSteps.filter((s) => s.type === 'image' && s.imageUrl);
 
-  const handleAutoSend = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleAutoSend = async () => {
     setErrorMsg(null);
     setSuccessMsg(null);
 
@@ -127,6 +126,8 @@ export const RaftingWhatsappModal: React.FC<Props> = ({
       setHistory(raftingWhatsappService.getHistory());
       setPhone('');
       setClientLabel('');
+      setStep1Done(false);
+      setStep2Done(false);
     } catch (err: any) {
       setErrorMsg(err?.message || 'No se pudo completar el envío automático.');
     } finally {
@@ -135,11 +136,15 @@ export const RaftingWhatsappModal: React.FC<Props> = ({
   };
 
   /**
-   * Direct fallback 1: Opens WhatsApp with all text messages, Google Maps link, TripAdvisor and Pomelos contact pre-filled
+   * STEP 1 (Tablet PWA Native): Opens WhatsApp directly with all texts, Google Maps, TripAdvisor & Pomelos contact
    */
-  const handleDirectWhatsAppTexts = () => {
+  const handleDirectWhatsAppTexts = (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    setErrorMsg(null);
+    setSuccessMsg(null);
+
     if (!formattedPhone || formattedPhone.length < 10) {
-      setErrorMsg('Ingresá primero el número de teléfono del cliente arriba.');
+      setErrorMsg('Ingresá primero el número de WhatsApp del cliente (ej: 2944 556677).');
       return;
     }
     const text = raftingWhatsappService.buildCombinedFallbackText();
@@ -153,21 +158,29 @@ export const RaftingWhatsappModal: React.FC<Props> = ({
       status: 'success',
     });
     setHistory(raftingWhatsappService.getHistory());
+    setStep1Done(true);
+    soundService.playSuccess();
     window.open(url, '_blank', 'noopener,noreferrer');
   };
 
   /**
-   * Direct fallback 2: Uses mobile Web Share API to share all 5 road & rafting photos directly to WhatsApp
+   * STEP 2 (Tablet PWA Native): Uses Web Share API to share all road & rafting photos straight into the WhatsApp chat
    */
   const handleSharePhotosMobile = async () => {
+    if (imageSteps.length === 0) {
+      uiFeedback.toast('No hay fotos activas en la secuencia.', 'info');
+      return;
+    }
+    setIsSharingPhotos(true);
+    setErrorMsg(null);
     try {
-      const imageSteps = enabledSteps.filter((s) => s.type === 'image' && s.imageUrl);
       const files: File[] = [];
-
       for (let i = 0; i < imageSteps.length; i++) {
         const res = await fetch(imageSteps[i].imageUrl!);
         const blob = await res.blob();
-        files.push(new File([blob], `rafting-pomelos-${i + 1}.jpg`, { type: blob.type || 'image/jpeg' }));
+        files.push(
+          new File([blob], `rafting-pomelos-${i + 1}.jpg`, { type: blob.type || 'image/jpeg' })
+        );
       }
 
       if (navigator.canShare && navigator.canShare({ files })) {
@@ -176,23 +189,80 @@ export const RaftingWhatsappModal: React.FC<Props> = ({
           text: 'En el poste blanco y negro doblar a la izqr, son 200 metros',
           files,
         });
+        setStep2Done(true);
+        soundService.playSuccess();
       } else {
+        setShowPhotoGallery(true);
         uiFeedback.toast(
-          'Tu navegador actual no soporta compartir múltiples archivos directo. Usá el envío automático por QR o tocá cada foto abajo para abrirla.',
+          'Este navegador no permite compartir las 5 fotos juntas. Abrimos la galería abajo para compartirlas o descargarlas en 1 toque.',
           'info'
         );
       }
     } catch (err: any) {
       if (err?.name !== 'AbortError') {
-        uiFeedback.toast('Error al preparar las fotos para compartir.', 'error');
+        setShowPhotoGallery(true);
+        uiFeedback.toast('No se pudo abrir el menú de compartir. Usá la galería de fotos abajo.', 'info');
+      }
+    } finally {
+      setIsSharingPhotos(false);
+    }
+  };
+
+  const handleShareOrDownloadSinglePhoto = async (step: RaftingMessageStep, idx: number) => {
+    if (!step.imageUrl) return;
+    try {
+      const res = await fetch(step.imageUrl);
+      const blob = await res.blob();
+      const file = new File([blob], `rafting-pomelos-${idx + 1}.jpg`, {
+        type: blob.type || 'image/jpeg',
+      });
+
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({
+          title: step.title,
+          text: step.text || undefined,
+          files: [file],
+        });
+        return;
+      }
+
+      // Fallback download
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `rafting-pomelos-${idx + 1}.jpg`;
+      a.click();
+      URL.revokeObjectURL(url);
+      uiFeedback.toast(`Foto ${idx + 1} descargada en el dispositivo.`, 'success');
+    } catch (err: any) {
+      if (err?.name !== 'AbortError') {
+        uiFeedback.toast('No se pudo compartir la foto.', 'error');
       }
     }
+  };
+
+  const handleCopyAllText = () => {
+    const text = raftingWhatsappService.buildCombinedFallbackText();
+    navigator.clipboard.writeText(text);
+    setCopiedId('ALL');
+    soundService.playSuccess();
+    uiFeedback.toast('Todo el texto de Rafting copiado al portapapeles.', 'success');
+    setTimeout(() => setCopiedId(null), 2200);
   };
 
   const handleCopyText = (id: string, text: string) => {
     navigator.clipboard.writeText(text);
     setCopiedId(id);
     setTimeout(() => setCopiedId(null), 2000);
+  };
+
+  const handleSendSingleTextStep = (text: string) => {
+    if (!formattedPhone || formattedPhone.length < 10) {
+      setErrorMsg('Ingresá arriba el número de teléfono del cliente para abrir el chat.');
+      return;
+    }
+    const url = `https://wa.me/${formattedPhone}?text=${encodeURIComponent(text)}`;
+    window.open(url, '_blank', 'noopener,noreferrer');
   };
 
   // Step Editor handlers
@@ -283,6 +353,7 @@ export const RaftingWhatsappModal: React.FC<Props> = ({
     e.preventDefault();
     raftingWhatsappService.saveBridgeConfig(bridgeConfig);
     soundService.playSuccess();
+    uiFeedback.toast('Configuración de servidor guardada.', 'success');
   };
 
   const handleRefreshQr = async () => {
@@ -313,26 +384,17 @@ export const RaftingWhatsappModal: React.FC<Props> = ({
               <Send className="w-4 h-4 text-eco-gold stroke-[2.5]" />
             </div>
             <div className="min-w-0">
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 <h2 id={titleId} className="text-sm sm:text-base font-black tracking-tight text-eco-dark truncate">
-                  Envío Automático Rafting (Pomelos Tour)
+                  Info Rafting (Pomelos Tour)
                 </h2>
-                <span
-                  onClick={() => setActiveTab('qr')}
-                  className={`cursor-pointer inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold border transition-all ${bridgeState.whatsappReady
-                      ? 'bg-[#DCFCE7] text-[#166534] border-[#86EFAC]'
-                      : 'bg-[#FEF3C7] text-[#92400E] border-[#FDE68A]'
-                    }`}
-                >
-                  <span
-                    className={`w-1.5 h-1.5 rounded-full ${bridgeState.whatsappReady ? 'bg-eco-leaf' : 'bg-[#D97706]'
-                      }`}
-                  />
-                  <span>{bridgeState.whatsappReady ? 'QR Activo' : 'Conectar QR'}</span>
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold border bg-[#DCFCE7] text-[#166534] border-[#86EFAC]">
+                  <span className="w-1.5 h-1.5 rounded-full bg-eco-leaf" />
+                  <span>{bridgeState.whatsappReady ? 'Servidor Auto Activo' : 'Listo en Tablet'}</span>
                 </span>
               </div>
               <p className="text-[11px] text-eco-creamMuted truncate">
-                Manda ubicación, recordatorio, info, 5 fotos del camino y contacto con solo poner el número
+                Enviá ubicación, info completa y las {imageSteps.length} fotos directo desde la tablet sin abrir servidor
               </p>
             </div>
           </div>
@@ -350,66 +412,74 @@ export const RaftingWhatsappModal: React.FC<Props> = ({
         {/* Navigation Tabs */}
         <div className="grid grid-cols-4 gap-1 p-1.5 bg-eco-surface border-b border-black/[0.06]">
           <button
+            type="button"
             onClick={() => setActiveTab('send')}
-            className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-full text-xs font-extrabold transition-all ${activeTab === 'send'
+            className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-full text-xs font-extrabold transition-all ${
+              activeTab === 'send'
                 ? 'bg-eco-dark text-white shadow-sm'
                 : 'text-eco-creamDark hover:text-eco-dark'
-              }`}
+            }`}
           >
-            <Send className="w-3.5 h-3.5 text-eco-gold" />
+            <Tablet className="w-3.5 h-3.5 text-eco-gold" />
             <span>Enviar Info</span>
           </button>
 
           <button
+            type="button"
             onClick={() => setActiveTab('steps')}
-            className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-full text-xs font-extrabold transition-all ${activeTab === 'steps'
+            className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-full text-xs font-extrabold transition-all ${
+              activeTab === 'steps'
                 ? 'bg-eco-dark text-white shadow-sm'
                 : 'text-eco-creamDark hover:text-eco-dark'
-              }`}
+            }`}
           >
             <Settings2 className="w-3.5 h-3.5" />
             <span>Mensajes ({enabledSteps.length})</span>
           </button>
 
           <button
-            onClick={() => setActiveTab('qr')}
-            className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-full text-xs font-extrabold transition-all ${activeTab === 'qr'
-                ? 'bg-eco-dark text-white shadow-sm'
-                : 'text-eco-creamDark hover:text-eco-dark'
-              }`}
-          >
-            <QrCode className="w-3.5 h-3.5" />
-            <span>WhatsApp QR</span>
-          </button>
-
-          <button
+            type="button"
             onClick={() => setActiveTab('history')}
-            className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-full text-xs font-extrabold transition-all ${activeTab === 'history'
+            className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-full text-xs font-extrabold transition-all ${
+              activeTab === 'history'
                 ? 'bg-eco-dark text-white shadow-sm'
                 : 'text-eco-creamDark hover:text-eco-dark'
-              }`}
+            }`}
           >
             <History className="w-3.5 h-3.5" />
             <span>Historial ({history.length})</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('qr')}
+            className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-full text-xs font-extrabold transition-all ${
+              activeTab === 'qr'
+                ? 'bg-eco-dark text-white shadow-sm'
+                : 'text-eco-creamDark hover:text-eco-dark'
+            }`}
+          >
+            <Cloud className="w-3.5 h-3.5" />
+            <span>Avanzado</span>
           </button>
         </div>
 
         {/* Body Content */}
         <div className="p-4 sm:p-5 overflow-y-auto space-y-4 flex-1">
-          {/* TAB 1: SEND TO CLIENT */}
+          {/* TAB 1: SEND TO CLIENT (TABLET-FIRST, ZERO SERVER REQUIRED) */}
           {activeTab === 'send' && (
             <div className="space-y-4">
-              {/* Main Phone Form */}
-              <form onSubmit={handleAutoSend} className="space-y-3.5">
+              {/* Phone Form */}
+              <form onSubmit={handleDirectWhatsAppTexts} className="space-y-3.5">
                 <div className="p-4 rounded-2xl bg-eco-surface border border-black/[0.06] space-y-3">
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
                     <label className="text-xs font-extrabold uppercase tracking-wider text-eco-dark flex items-center gap-1.5">
                       <Phone className="w-3.5 h-3.5" />
-                      <span>Teléfono de WhatsApp del Cliente</span>
+                      <span>WhatsApp del Cliente</span>
                     </label>
                     {formattedPhone && (
                       <span className="text-[11px] font-mono text-[#166534] bg-[#DCFCE7] px-2.5 py-0.5 rounded-full border border-[#86EFAC] font-bold">
-                        Se enviará a: +{formattedPhone}
+                        +{formattedPhone}
                       </span>
                     )}
                   </div>
@@ -428,6 +498,8 @@ export const RaftingWhatsappModal: React.FC<Props> = ({
                           setPhone(e.target.value);
                           setErrorMsg(null);
                           setSuccessMsg(null);
+                          setStep1Done(false);
+                          setStep2Done(false);
                         }}
                         disabled={isSending}
                         className="w-full pl-20 pr-4 py-3.5 rounded-xl bg-white border-2 border-black/[0.08] focus:border-eco-dark text-base sm:text-lg font-extrabold text-eco-dark placeholder-eco-creamMuted/50 focus:outline-none transition-all font-mono"
@@ -436,20 +508,20 @@ export const RaftingWhatsappModal: React.FC<Props> = ({
 
                     <input
                       type="text"
-                      placeholder="Nombre / Nota (opcional)"
+                      placeholder="Nombre (opcional)"
                       value={clientLabel}
                       onChange={(e) => setClientLabel(e.target.value)}
                       disabled={isSending}
-                      className="sm:w-48 px-3.5 py-3 rounded-xl bg-white border border-black/[0.08] focus:border-eco-dark text-xs font-semibold text-eco-dark placeholder-eco-creamMuted focus:outline-none"
+                      className="sm:w-44 px-3.5 py-3 rounded-xl bg-white border border-black/[0.08] focus:border-eco-dark text-xs font-semibold text-eco-dark placeholder-eco-creamMuted focus:outline-none"
                     />
                   </div>
 
                   <p className="text-[11px] text-eco-creamMuted">
-                    Podés escribir solo característica + número (sin 0 ni 15) o pegar el número completo tal cual te aparece en WhatsApp.
+                    Escribí característica + número (sin 0 ni 15). Funciona directo con WhatsApp de tu tablet o celular, sin necesidad de abrir CMD ni servidores.
                   </p>
                 </div>
 
-                {/* Live Progress Bar while sending */}
+                {/* Live Progress Bar (only when optional cloud bridge is sending) */}
                 {isSending && progress && (
                   <div className="p-4 rounded-2xl bg-[#FEF3C7] border border-[#FDE68A] space-y-2.5">
                     <div className="flex items-center justify-between text-xs font-extrabold text-eco-dark">
@@ -484,72 +556,155 @@ export const RaftingWhatsappModal: React.FC<Props> = ({
                 {errorMsg && (
                   <div className="p-3.5 rounded-2xl bg-[#FEE2E2] border border-[#FCA5A5] text-[#991B1B] text-xs font-bold flex items-start gap-2.5">
                     <AlertCircle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
-                    <div className="space-y-1">
-                      <p>{errorMsg}</p>
-                      {!bridgeState.whatsappReady && (
-                        <button
-                          type="button"
-                          onClick={() => setActiveTab('qr')}
-                          className="underline text-eco-dark hover:opacity-80 font-extrabold"
-                        >
-                          Ir a pestaña WhatsApp QR para vincular o ver estado →
-                        </button>
-                      )}
-                    </div>
+                    <p>{errorMsg}</p>
                   </div>
                 )}
 
-                {/* Primary Automatic Send Button */}
-                <button
-                  type="submit"
-                  disabled={isSending || !phone.trim()}
-                  className="w-full py-4 px-5 rounded-full bg-eco-dark hover:bg-eco-forestLight disabled:opacity-40 text-white font-black text-sm sm:text-base tracking-wide shadow-lg flex items-center justify-center gap-2.5 active:scale-[0.99] transition-all"
-                >
-                  <Sparkles className="w-5 h-5 stroke-[2.5] text-eco-gold" />
-                  <span>
-                    {isSending
-                      ? `ENVIANDO SECUENCIA (${progress?.currentStep || 1}/${enabledSteps.length})...`
-                      : `ENVIAR PACK RAFTING AUTOMÁTICO (${enabledSteps.length} MENSAJES)`}
-                  </span>
-                </button>
+                {/* Bonus 1-Click Auto Send (ONLY shown when optional cloud/PC bridge is connected) */}
+                {bridgeState.whatsappReady && (
+                  <button
+                    type="button"
+                    onClick={handleAutoSend}
+                    disabled={isSending || !phone.trim()}
+                    className="w-full py-3.5 px-5 rounded-full bg-[#166534] hover:bg-[#14532D] disabled:opacity-40 text-white font-black text-xs sm:text-sm tracking-wide shadow-md flex items-center justify-center gap-2 active:scale-[0.99] transition-all"
+                  >
+                    <Sparkles className="w-4 h-4 text-eco-gold" />
+                    <span>
+                      {isSending
+                        ? `ENVIANDO AUTOMÁTICO (${progress?.currentStep || 1}/${enabledSteps.length})...`
+                        : `ENVÍO AUTOMÁTICO EN SEGUNDO PLANO (${enabledSteps.length} MENSAJES)`}
+                    </span>
+                  </button>
+                )}
+
+                {/* PRIMARY 2-STEP TABLET EXPRESS FLOW */}
+                <div className="p-4 rounded-2xl bg-[#FAF5E4] border border-black/[0.08] space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-black uppercase tracking-wider text-eco-dark">
+                      Envío Express en 2 Toques (Sin Servidor)
+                    </span>
+                    <span className="text-[10px] font-bold text-[#166534] bg-[#DCFCE7] px-2 py-0.5 rounded-full">
+                      100% Tablet PWA
+                    </span>
+                  </div>
+
+                  {/* STEP 1 BUTTON */}
+                  <button
+                    type="submit"
+                    className="w-full min-h-[54px] py-3.5 px-5 rounded-2xl bg-eco-dark hover:bg-eco-forestLight text-white font-black text-sm shadow-md flex items-center justify-between gap-3 active:scale-[0.99] transition-all"
+                  >
+                    <div className="flex items-center gap-3 text-left">
+                      <span
+                        className={`w-7 h-7 rounded-full font-black text-xs flex items-center justify-center shrink-0 ${
+                          step1Done ? 'bg-eco-leaf text-white' : 'bg-eco-gold text-eco-dark'
+                        }`}
+                      >
+                        {step1Done ? <Check className="w-4 h-4 stroke-[3]" /> : '1'}
+                      </span>
+                      <div>
+                        <div className="leading-tight">Abrir WhatsApp con Textos, Mapa y Contacto</div>
+                        <div className="text-[10px] font-medium text-white/70 mt-0.5">
+                          Abre el chat del cliente listo para tocar Enviar
+                        </div>
+                      </div>
+                    </div>
+                    <ExternalLink className="w-4 h-4 text-eco-gold shrink-0" />
+                  </button>
+
+                  {/* STEP 2 BUTTON */}
+                  <button
+                    type="button"
+                    disabled={isSharingPhotos}
+                    onClick={handleSharePhotosMobile}
+                    className="w-full min-h-[54px] py-3.5 px-5 rounded-2xl bg-eco-gold hover:bg-[#f0c62d] border border-black/[0.1] text-eco-dark font-black text-sm shadow-sm flex items-center justify-between gap-3 active:scale-[0.99] transition-all disabled:opacity-60"
+                  >
+                    <div className="flex items-center gap-3 text-left">
+                      <span
+                        className={`w-7 h-7 rounded-full font-black text-xs flex items-center justify-center shrink-0 ${
+                          step2Done ? 'bg-eco-leaf text-white' : 'bg-eco-dark text-eco-gold'
+                        }`}
+                      >
+                        {step2Done ? <Check className="w-4 h-4 stroke-[3]" /> : '2'}
+                      </span>
+                      <div>
+                        <div className="leading-tight">
+                          {isSharingPhotos
+                            ? `Preparando las ${imageSteps.length} fotos...`
+                            : `Compartir las ${imageSteps.length} Fotos del Camino a WhatsApp`}
+                        </div>
+                        <div className="text-[10px] font-semibold text-eco-dark/70 mt-0.5">
+                          Elegí el chat en WhatsApp y se mandan juntas con la indicación del poste
+                        </div>
+                      </div>
+                    </div>
+                    <Share2 className="w-4 h-4 text-eco-dark shrink-0" />
+                  </button>
+
+                  {/* Quick secondary actions */}
+                  <div className="grid grid-cols-2 gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={handleCopyAllText}
+                      className="py-2.5 px-3 rounded-full bg-white hover:bg-eco-surface border border-black/[0.08] text-eco-dark text-xs font-bold flex items-center justify-center gap-1.5 active:scale-95 transition-all"
+                    >
+                      {copiedId === 'ALL' ? (
+                        <Check className="w-3.5 h-3.5 text-eco-leaf" />
+                      ) : (
+                        <Copy className="w-3.5 h-3.5" />
+                      )}
+                      <span>{copiedId === 'ALL' ? '¡Texto Copiado!' : 'Copiar Todo el Texto'}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setShowPhotoGallery((v) => !v)}
+                      className="py-2.5 px-3 rounded-full bg-white hover:bg-eco-surface border border-black/[0.08] text-eco-dark text-xs font-bold flex items-center justify-center gap-1.5 active:scale-95 transition-all"
+                    >
+                      <ImageIcon className="w-3.5 h-3.5" />
+                      <span>{showPhotoGallery ? 'Ocultar Fotos' : `Ver Fotos (${imageSteps.length})`}</span>
+                    </button>
+                  </div>
+                </div>
               </form>
 
-              {/* Quick Direct / Fallback Tools (No server required) */}
-              <div className="p-3.5 rounded-2xl bg-eco-surface border border-black/[0.06] space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-eco-creamDark">
-                    Envío Directo desde el Celular (Sin Servidor QR)
-                  </span>
-                  <span className="text-[10px] text-[#166534] font-bold">
-                    100% disponible siempre
-                  </span>
+              {/* Expandable Quick Photo Gallery (Tap any photo to share or download) */}
+              {showPhotoGallery && imageSteps.length > 0 && (
+                <div className="p-3.5 rounded-2xl bg-eco-surface border border-black/[0.06] space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-extrabold text-eco-dark">
+                      Fotos del Camino y Río (tocá cualquiera para compartir o guardar)
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                    {imageSteps.map((step, idx) => (
+                      <button
+                        key={step.id}
+                        type="button"
+                        onClick={() => handleShareOrDownloadSinglePhoto(step, idx)}
+                        className="group relative rounded-2xl overflow-hidden bg-white border border-black/[0.08] text-left shadow-sm active:scale-95 transition-all"
+                      >
+                        <img
+                          src={step.imageUrl}
+                          alt={step.title}
+                          className="w-full h-24 object-cover"
+                        />
+                        <div className="p-2 flex items-center justify-between gap-1">
+                          <span className="text-[10px] font-bold text-eco-dark truncate">
+                            {step.title}
+                          </span>
+                          <Download className="w-3.5 h-3.5 text-eco-dark shrink-0 opacity-70 group-hover:opacity-100" />
+                        </div>
+                      </button>
+                    ))}
+                  </div>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={handleDirectWhatsAppTexts}
-                    className="py-2.5 px-3 rounded-full bg-eco-gold hover:bg-[#f0c62d] text-eco-dark text-xs font-extrabold flex items-center justify-center gap-2 transition-all active:scale-95"
-                  >
-                    <ExternalLink className="w-4 h-4 text-eco-dark" />
-                    <span>Abrir WhatsApp con Textos + Links</span>
-                  </button>
+              )}
 
-                  <button
-                    type="button"
-                    onClick={handleSharePhotosMobile}
-                    className="py-2.5 px-3 rounded-full bg-white hover:bg-[#EAE4D3] text-eco-dark text-xs font-bold flex items-center justify-center gap-2 border border-black/[0.08] transition-all active:scale-95"
-                  >
-                    <Share2 className="w-4 h-4 text-eco-dark" />
-                    <span>Compartir las 5 Fotos al Chat</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* Compact Preview of the 12 Messages */}
+              {/* Compact Preview of Individual Messages */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between px-1">
                   <h3 className="text-xs font-extrabold text-eco-creamMuted uppercase tracking-wider">
-                    Secuencia que recibe el cliente ({enabledSteps.length} pasos en orden)
+                    Contenido del Pack ({enabledSteps.length} elementos)
                   </h3>
                   <button
                     type="button"
@@ -560,7 +715,7 @@ export const RaftingWhatsappModal: React.FC<Props> = ({
                   </button>
                 </div>
 
-                <div className="grid grid-cols-1 gap-2 max-h-60 overflow-y-auto pr-1">
+                <div className="grid grid-cols-1 gap-2 max-h-56 overflow-y-auto pr-1">
                   {enabledSteps.map((step, idx) => (
                     <div
                       key={step.id}
@@ -581,27 +736,49 @@ export const RaftingWhatsappModal: React.FC<Props> = ({
                           <p className="font-bold text-eco-dark truncate">{step.title}</p>
                           <p className="text-[11px] text-eco-creamMuted truncate">
                             {step.type === 'text' && step.text}
-                            {step.type === 'image' && (step.text || 'Foto de referencia enviada al chat')}
+                            {step.type === 'image' && (step.text || 'Foto de referencia del camino')}
                             {step.type === 'contact' &&
                               `Contacto: ${step.contactName} (${step.contactPhone})`}
                           </p>
                         </div>
                       </div>
 
-                      {step.type === 'text' && step.text && (
-                        <button
-                          type="button"
-                          onClick={() => handleCopyText(step.id, step.text!)}
-                          className="p-1.5 rounded-full bg-white hover:bg-eco-gold text-eco-dark border border-black/[0.06] shrink-0"
-                          title="Copiar este mensaje"
-                        >
-                          {copiedId === step.id ? (
-                            <Check className="w-3.5 h-3.5 text-eco-leaf" />
-                          ) : (
-                            <Copy className="w-3.5 h-3.5" />
-                          )}
-                        </button>
-                      )}
+                      <div className="flex items-center gap-1 shrink-0">
+                        {step.type === 'text' && step.text && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => handleSendSingleTextStep(step.text!)}
+                              className="p-1.5 rounded-full bg-white hover:bg-eco-gold text-eco-dark border border-black/[0.06]"
+                              title="Enviar solo este mensaje por WhatsApp"
+                            >
+                              <Send className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleCopyText(step.id, step.text!)}
+                              className="p-1.5 rounded-full bg-white hover:bg-eco-gold text-eco-dark border border-black/[0.06]"
+                              title="Copiar este mensaje"
+                            >
+                              {copiedId === step.id ? (
+                                <Check className="w-3.5 h-3.5 text-eco-leaf" />
+                              ) : (
+                                <Copy className="w-3.5 h-3.5" />
+                              )}
+                            </button>
+                          </>
+                        )}
+                        {step.type === 'image' && step.imageUrl && (
+                          <button
+                            type="button"
+                            onClick={() => handleShareOrDownloadSinglePhoto(step, idx)}
+                            className="p-1.5 rounded-full bg-white hover:bg-eco-gold text-eco-dark border border-black/[0.06]"
+                            title="Compartir o descargar esta foto"
+                          >
+                            <Share2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -623,19 +800,7 @@ export const RaftingWhatsappModal: React.FC<Props> = ({
             />
           )}
 
-          {/* TAB 3: WHATSAPP QR CONNECTION */}
-          {activeTab === 'qr' && (
-            <RaftingQrTab
-              bridgeState={bridgeState}
-              bridgeConfig={bridgeConfig}
-              isCheckingQr={isCheckingQr}
-              onRefreshQr={handleRefreshQr}
-              onChangeBridgeConfig={setBridgeConfig}
-              onSaveBridgeSettings={handleSaveBridgeSettings}
-            />
-          )}
-
-          {/* TAB 4: SEND HISTORY */}
+          {/* TAB 3: SEND HISTORY */}
           {activeTab === 'history' && (
             <RaftingHistoryTab
               history={history}
@@ -646,8 +811,22 @@ export const RaftingWhatsappModal: React.FC<Props> = ({
               onResend={(item) => {
                 setPhone(item.formattedPhone);
                 setClientLabel(item.clientLabel || '');
+                setStep1Done(false);
+                setStep2Done(false);
                 setActiveTab('send');
               }}
+            />
+          )}
+
+          {/* TAB 4: OPTIONAL CLOUD / PC AUTOMATION BRIDGE */}
+          {activeTab === 'qr' && (
+            <RaftingQrTab
+              bridgeState={bridgeState}
+              bridgeConfig={bridgeConfig}
+              isCheckingQr={isCheckingQr}
+              onRefreshQr={handleRefreshQr}
+              onChangeBridgeConfig={setBridgeConfig}
+              onSaveBridgeSettings={handleSaveBridgeSettings}
             />
           )}
         </div>
@@ -655,4 +834,3 @@ export const RaftingWhatsappModal: React.FC<Props> = ({
     </div>
   );
 };
-

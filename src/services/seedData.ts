@@ -7,12 +7,15 @@ export const STORAGE_KEY_CASH = 'rentflow_data_cash';
 export const STORAGE_KEY_CLOSINGS = 'rentflow_data_daily_closings';
 export const STORAGE_KEY_RESERVATIONS = 'rentflow_data_reservations';
 export const STORAGE_KEY_DELETED_CASH = 'rentflow_data_deleted_cash_ids';
+export const STORAGE_KEY_LAST_CLOSING_AT = 'rentflow_data_last_closing_at';
 export const STORAGE_KEY_TICKET_COUNTERS = 'rentflow_data_ticket_counters';
 export const STORAGE_KEY_TICKET_PRICES = 'rentflow_data_ticket_prices';
 
 export const DEFAULT_TICKET_PRICES = {
   bungee: 8000,
   palestra: 8000,
+  aguaCaliente: 2000,
+  bolsaCelular: 10000,
 };
 
 // Seed Initial Data
@@ -87,14 +90,15 @@ export const INITIAL_CATEGORIES: Category[] = [
     slug: 'kayaks-simples',
     icon: 'Ship',
     color: '#06b6d4',
-    defaultRate30m: 10000,
+    defaultRate30m: 12500,
     defaultRate60m: 25000,
-    cashRate30m: 10000,
+    cashRate30m: 12500,
     cashRate60m: 25000,
-    digitalRate30m: 10000,
+    digitalRate30m: 12500,
     digitalRate60m: 25000,
     penaltyRate10Min: 4000,
     penaltyRatePerMin: 400,
+    pricingMode: 'hourly_linear',
     isActive: true,
   },
   {
@@ -103,14 +107,68 @@ export const INITIAL_CATEGORIES: Category[] = [
     slug: 'kayaks-dobles',
     icon: 'Ship',
     color: '#0284c7',
-    defaultRate30m: 20000,
+    defaultRate30m: 22500,
     defaultRate60m: 45000,
-    cashRate30m: 20000,
+    cashRate30m: 22500,
     cashRate60m: 45000,
-    digitalRate30m: 20000,
+    digitalRate30m: 22500,
     digitalRate60m: 45000,
     penaltyRate10Min: 7000,
     penaltyRatePerMin: 700,
+    pricingMode: 'hourly_linear',
+    isActive: true,
+  },
+  {
+    id: 'c-sup',
+    name: 'SUP',
+    slug: 'sup',
+    icon: 'Waves',
+    color: '#0ea5e9',
+    defaultRate30m: 12500,
+    defaultRate60m: 25000,
+    cashRate30m: 12500,
+    cashRate60m: 25000,
+    digitalRate30m: 12500,
+    digitalRate60m: 25000,
+    penaltyRate10Min: 4000,
+    penaltyRatePerMin: 400,
+    pricingMode: 'hourly_linear',
+    isActive: true,
+  },
+  {
+    id: 'c-sombrilla',
+    name: 'Sombrilla',
+    slug: 'sombrilla',
+    icon: 'Umbrella',
+    color: '#f59e0b',
+    defaultRate30m: 10000,
+    defaultRate60m: 10000,
+    cashRate30m: 10000,
+    cashRate60m: 10000,
+    digitalRate30m: 10000,
+    digitalRate60m: 10000,
+    penaltyRate10Min: 0,
+    penaltyRatePerMin: 0,
+    pricingMode: 'daily',
+    requiresDni: true,
+    isActive: true,
+  },
+  {
+    id: 'c-reposera',
+    name: 'Reposera',
+    slug: 'reposera',
+    icon: 'Armchair',
+    color: '#14b8a6',
+    defaultRate30m: 10000,
+    defaultRate60m: 10000,
+    cashRate30m: 10000,
+    cashRate60m: 10000,
+    digitalRate30m: 10000,
+    digitalRate60m: 10000,
+    penaltyRate10Min: 0,
+    penaltyRatePerMin: 0,
+    pricingMode: 'daily',
+    requiresDni: true,
     isActive: true,
   },
 ];
@@ -154,6 +212,28 @@ export const INITIAL_UNITS: Unit[] = [
   { id: 'u-kd2', categoryId: 'c-kayaks-dobles', codeNumber: 'KD-02', name: 'Kayak Doble 2', status: 'disponible', currentRentalId: null },
   { id: 'u-kd3', categoryId: 'c-kayaks-dobles', codeNumber: 'KD-03', name: 'Kayak Doble 3', status: 'disponible', currentRentalId: null },
   { id: 'u-kd4', categoryId: 'c-kayaks-dobles', codeNumber: 'KD-04', name: 'Kayak Doble 4', status: 'disponible', currentRentalId: null },
+
+  // SUP (4)
+  { id: 'u-sup1', categoryId: 'c-sup', codeNumber: 'SUP-01', name: 'SUP 1', status: 'disponible', currentRentalId: null },
+  { id: 'u-sup2', categoryId: 'c-sup', codeNumber: 'SUP-02', name: 'SUP 2', status: 'disponible', currentRentalId: null },
+  { id: 'u-sup3', categoryId: 'c-sup', codeNumber: 'SUP-03', name: 'SUP 3', status: 'disponible', currentRentalId: null },
+  { id: 'u-sup4', categoryId: 'c-sup', codeNumber: 'SUP-04', name: 'SUP 4', status: 'disponible', currentRentalId: null },
+
+  // Sombrillas (6)
+  { id: 'u-som1', categoryId: 'c-sombrilla', codeNumber: 'SOM-01', name: 'Sombrilla 1', status: 'disponible', currentRentalId: null },
+  { id: 'u-som2', categoryId: 'c-sombrilla', codeNumber: 'SOM-02', name: 'Sombrilla 2', status: 'disponible', currentRentalId: null },
+  { id: 'u-som3', categoryId: 'c-sombrilla', codeNumber: 'SOM-03', name: 'Sombrilla 3', status: 'disponible', currentRentalId: null },
+  { id: 'u-som4', categoryId: 'c-sombrilla', codeNumber: 'SOM-04', name: 'Sombrilla 4', status: 'disponible', currentRentalId: null },
+  { id: 'u-som5', categoryId: 'c-sombrilla', codeNumber: 'SOM-05', name: 'Sombrilla 5', status: 'disponible', currentRentalId: null },
+  { id: 'u-som6', categoryId: 'c-sombrilla', codeNumber: 'SOM-06', name: 'Sombrilla 6', status: 'disponible', currentRentalId: null },
+
+  // Reposeras (6)
+  { id: 'u-rep1', categoryId: 'c-reposera', codeNumber: 'REP-01', name: 'Reposera 1', status: 'disponible', currentRentalId: null },
+  { id: 'u-rep2', categoryId: 'c-reposera', codeNumber: 'REP-02', name: 'Reposera 2', status: 'disponible', currentRentalId: null },
+  { id: 'u-rep3', categoryId: 'c-reposera', codeNumber: 'REP-03', name: 'Reposera 3', status: 'disponible', currentRentalId: null },
+  { id: 'u-rep4', categoryId: 'c-reposera', codeNumber: 'REP-04', name: 'Reposera 4', status: 'disponible', currentRentalId: null },
+  { id: 'u-rep5', categoryId: 'c-reposera', codeNumber: 'REP-05', name: 'Reposera 5', status: 'disponible', currentRentalId: null },
+  { id: 'u-rep6', categoryId: 'c-reposera', codeNumber: 'REP-06', name: 'Reposera 6', status: 'disponible', currentRentalId: null },
 ];
 
 export const INITIAL_RENTALS: Rental[] = [];

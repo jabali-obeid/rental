@@ -171,8 +171,11 @@ VALUES
     ('c-carritos-dobles', 'Carritos Familiares Dobles (Grande)', 'carritos-dobles', 'Users', '#eab308', 24000.00, 42000.00, 8000.00, 800.00),
     ('c-kartings', 'Kartings a Pedal', 'kartings', 'Car', '#f97316', 16000.00, 28000.00, 5500.00, 550.00),
     ('c-monopatines', 'Monopatines Eléctricos', 'monopatines', 'Zap', '#8b5cf6', 20000.00, 36000.00, 7000.00, 700.00),
-    ('c-kayaks-simples', 'Kayaks Simples', 'kayaks-simples', 'Ship', '#06b6d4', 18000.00, 30000.00, 6000.00, 600.00),
-    ('c-kayaks-dobles', 'Kayaks Dobles', 'kayaks-dobles', 'Ship', '#0284c7', 35000.00, 60000.00, 10000.00, 1000.00)
+    ('c-kayaks-simples', 'Kayaks Simples', 'kayaks-simples', 'Ship', '#06b6d4', 12500.00, 25000.00, 4000.00, 400.00),
+    ('c-kayaks-dobles', 'Kayaks Dobles', 'kayaks-dobles', 'Ship', '#0284c7', 22500.00, 45000.00, 7000.00, 700.00),
+    ('c-sup', 'SUP', 'sup', 'Waves', '#0ea5e9', 12500.00, 25000.00, 4000.00, 400.00),
+    ('c-sombrilla', 'Sombrilla', 'sombrilla', 'Umbrella', '#f59e0b', 10000.00, 10000.00, 0.00, 0.00),
+    ('c-reposera', 'Reposera', 'reposera', 'Armchair', '#14b8a6', 10000.00, 10000.00, 0.00, 0.00)
 ON CONFLICT (id) DO UPDATE SET
     name = EXCLUDED.name,
     default_rate_30m = EXCLUDED.default_rate_30m,

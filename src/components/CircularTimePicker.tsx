@@ -121,7 +121,9 @@ export const CircularTimePicker: React.FC<CircularTimePickerProps> = ({
                   : 'bg-white border-black/[0.06] text-eco-creamDark hover:text-eco-dark'
               }`}
             >
-              {preset} min
+              {preset >= 60 && preset % 60 === 0
+                ? `${preset / 60} ${preset === 60 ? 'hora' : 'horas'}`
+                : `${preset} min`}
             </button>
           );
         })}
