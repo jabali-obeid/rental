@@ -5,7 +5,6 @@ import { soundService } from '../services/sound';
 import { dataService } from '../services/dataService';
 import { raftingWhatsappService } from '../services/raftingWhatsappService';
 import { PinAuthLock } from './PinAuthLock';
-import { isAdminPinCustomized, updateAdminPin } from '../services/pinService';
 import { useDialogA11y } from '../hooks/useDialogA11y';
 import { uiFeedback } from '../services/uiFeedback';
 import {
@@ -43,36 +42,6 @@ export const SettingsModal: React.FC<Props> = ({ isOpen, onClose, onOpenRaftingC
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
   const [activeTab, setActiveTab] = useState<'supabase' | 'audio' | 'data'>('supabase');
   const [pendingPinAction, setPendingPinAction] = useState<'backup' | 'reset' | null>(null);
-  const [currentAdminPin, setCurrentAdminPin] = useState('');
-  const [newAdminPin, setNewAdminPin] = useState('');
-  const [confirmAdminPin, setConfirmAdminPin] = useState('');
-  const [pinStatus, setPinStatus] = useState<{ type: 'ok' | 'error'; text: string } | null>(null);
-  const [adminPinCustomized, setAdminPinCustomized] = useState(() => isAdminPinCustomized());
-
-  const handleChangeAdminPin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setPinStatus(null);
-    if (!/^\d{4}$/.test(newAdminPin)) {
-      setPinStatus({ type: 'error', text: 'El nuevo PIN debe tener exactamente 4 números.' });
-      return;
-    }
-    if (newAdminPin !== confirmAdminPin) {
-      setPinStatus({ type: 'error', text: 'Los dos campos del nuevo PIN no coinciden.' });
-      return;
-    }
-    const res = await updateAdminPin(currentAdminPin, newAdminPin);
-    if (res.ok) {
-      soundService.playSuccess();
-      setAdminPinCustomized(true);
-      setCurrentAdminPin('');
-      setNewAdminPin('');
-      setConfirmAdminPin('');
-      setPinStatus({ type: 'ok', text: '¡PIN de Caja y Métricas actualizado con éxito!' });
-    } else {
-      soundService.playWarningBeep();
-      setPinStatus({ type: 'error', text: res.error || 'No se pudo cambiar el PIN.' });
-    }
-  };
 
   if (!isOpen) return null;
 
@@ -369,68 +338,6 @@ export const SettingsModal: React.FC<Props> = ({ isOpen, onClose, onOpenRaftingC
 
           {activeTab === 'data' && (
             <div className="space-y-3">
-              {/* Seguridad: PIN exclusivo para Caja y Métricas */}
-              <form
-                onSubmit={handleChangeAdminPin}
-                className="p-3.5 rounded-2xl bg-eco-surface border border-black/[0.06] space-y-2.5"
-              >
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2 font-bold text-xs text-eco-dark">
-                    <Lock className="w-4 h-4 text-eco-dark" />
-                    <span>PIN de Caja y Métricas</span>
-                  </div>
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white border border-black/10 text-eco-creamDark">
-                    {adminPinCustomized ? 'Personalizado' : 'Por defecto: 1234'}
-                  </span>
-                </div>
-                <p className="text-[11px] text-eco-creamMuted">
-                  Clave de 4 dígitos separada para proteger el acceso a Caja Diaria y Métricas.
-                </p>
-                <div className="grid grid-cols-3 gap-2">
-                  <input
-                    type="password"
-                    inputMode="numeric"
-                    maxLength={4}
-                    placeholder="PIN actual"
-                    value={currentAdminPin}
-                    onChange={(e) => setCurrentAdminPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
-                    className="w-full px-3 py-2 rounded-xl bg-white border border-black/10 text-xs font-mono font-bold text-center text-eco-dark focus:outline-none focus:border-eco-dark"
-                  />
-                  <input
-                    type="password"
-                    inputMode="numeric"
-                    maxLength={4}
-                    placeholder="Nuevo (4)"
-                    value={newAdminPin}
-                    onChange={(e) => setNewAdminPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
-                    className="w-full px-3 py-2 rounded-xl bg-white border border-black/10 text-xs font-mono font-bold text-center text-eco-dark focus:outline-none focus:border-eco-dark"
-                  />
-                  <input
-                    type="password"
-                    inputMode="numeric"
-                    maxLength={4}
-                    placeholder="Repetir"
-                    value={confirmAdminPin}
-                    onChange={(e) => setConfirmAdminPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
-                    className="w-full px-3 py-2 rounded-xl bg-white border border-black/10 text-xs font-mono font-bold text-center text-eco-dark focus:outline-none focus:border-eco-dark"
-                  />
-                </div>
-                <button
-                  type="submit"
-                  className="w-full py-2 px-3 rounded-xl bg-eco-dark text-white text-xs font-bold hover:bg-eco-forestLight transition-all"
-                >
-                  Cambiar PIN de Caja y Métricas
-                </button>
-                {pinStatus && (
-                  <p
-                    className={`text-[11px] font-semibold ${pinStatus.type === 'ok' ? 'text-emerald-700' : 'text-rose-600'
-                      }`}
-                  >
-                    {pinStatus.text}
-                  </p>
-                )}
-              </form>
-
               {/* Google Sheets Auto-Sync */}
               <div className="p-3.5 rounded-2xl bg-eco-surface border border-black/[0.06] space-y-2.5">
                 <div className="flex items-center justify-between">
