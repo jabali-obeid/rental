@@ -2,7 +2,7 @@ import { Category, Rental } from '../types';
 
 const STORAGE_KEY_GSHEETS_URL = 'rentflow_gsheets_webhook_url';
 const DEFAULT_GSHEETS_WEBHOOK_URL =
-  'https://script.google.com/macros/s/AKfycbzYPhZmCl-hRF7JfqisoeOqY1VcVOdgr1W4vwvE-Hr6wQGvq07M6j16KYF4XWTHZNdXxg/exec';
+  'https://script.google.com/macros/s/AKfycbzId2G20G0h5sZVOTSnpvALIZI9g6S4PO0wkaTr384H7TbheBjcri_zJ9WGs-cTP5MSBg/exec';
 
 export interface SheetTarget {
   sheetName: string;
