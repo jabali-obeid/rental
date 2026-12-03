@@ -78,10 +78,10 @@ export function resolveSheetTarget(category?: Category, rental?: Rental): SheetT
     };
   }
 
-  if (id.includes('bolsa') || name.includes('bolsa')) {
+  if (id.includes('bolsa') || name.includes('bolsa') || name.includes('funda')) {
     return {
       sheetName: 'OTROS',
-      tipoLabel: 'Bolsa Celular',
+      tipoLabel: 'Funda',
     };
   }
 

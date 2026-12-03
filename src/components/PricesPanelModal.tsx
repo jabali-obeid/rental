@@ -136,7 +136,7 @@ export const PricesPanelModal: React.FC<PricesPanelModalProps> = ({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {([
                 { key: 'aguaCaliente', label: 'Agua Caliente (Venta)' },
-                { key: 'bolsaCelular', label: 'Bolsa para Celular (Venta)' },
+                { key: 'bolsaCelular', label: 'Funda (Venta)' },
                 { key: 'bungee', label: 'Bungee (Ticket)' },
                 { key: 'palestra', label: 'Palestra (Ticket)' },
               ] as const).map(({ key, label }) => (

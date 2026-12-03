@@ -72,7 +72,7 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
   const handleQuickBolsaCelular = () => {
     dataService.adjustTicketCounter('bolsaCelular', 1, paymentMethod);
     soundService.playCashRegister();
-    uiFeedback.toast(`+1 Bolsa para Celular ($${prices.bolsaCelular.toLocaleString()}) sumada a caja.`, 'success');
+    uiFeedback.toast(`+1 Funda ($${prices.bolsaCelular.toLocaleString()}) sumada a caja.`, 'success');
   };
 
   return (
@@ -266,7 +266,7 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
               </div>
             </div>
 
-            {/* Bolsa para Celular ($10.000 - Venta no alquiler) */}
+            {/* Funda ($10.000 - Venta no alquiler) */}
             <div className="rounded-[24px] bg-white border border-black/[0.08] p-3.5 shadow-[0_8px_24px_rgb(0,0,0,0.04)] space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5 min-w-0">
@@ -275,7 +275,7 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
                   </div>
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
-                      <h3 className="text-sm font-black text-eco-dark leading-tight">Bolsa para Celular</h3>
+                      <h3 className="text-sm font-black text-eco-dark leading-tight">Funda</h3>
                       <span className="px-1.5 py-0.5 rounded-full bg-eco-surface text-[9px] font-bold uppercase text-eco-creamDark">
                         Venta
                       </span>
@@ -295,7 +295,7 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
                   type="button"
                   disabled={counters.bolsaCelular === 0}
                   onClick={() => dataService.adjustTicketCounter('bolsaCelular', -1)}
-                  aria-label="Restar 1 Bolsa para Celular"
+                  aria-label="Restar 1 Funda"
                   className="min-w-[48px] min-h-[46px] rounded-2xl bg-eco-surface hover:bg-[#EAE4D3] border border-black/[0.08] text-eco-dark font-black text-sm active:scale-95 transition-all flex items-center justify-center gap-1 disabled:opacity-35 disabled:pointer-events-none"
                 >
                   <IconMinus className="w-3.5 h-3.5" />
@@ -307,7 +307,7 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
                   className="flex-1 min-h-[46px] px-4 rounded-2xl bg-eco-dark hover:bg-eco-forestLight text-white font-black text-sm shadow-sm active:scale-95 transition-all flex items-center justify-center gap-1.5"
                 >
                   <IconPlus className="w-4 h-4 text-eco-gold" />
-                  <span>Vender Bolsa (${prices.bolsaCelular.toLocaleString()})</span>
+                  <span>Vender Funda (${prices.bolsaCelular.toLocaleString()})</span>
                 </button>
               </div>
             </div>

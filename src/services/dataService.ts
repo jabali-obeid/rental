@@ -1834,8 +1834,8 @@ class DataService {
         unitId: 'u-agua-caliente',
       },
       bolsaCelular: {
-        label: 'Bolsa para Celular',
-        sheetTipo: 'Bolsa Celular',
+        label: 'Funda',
+        sheetTipo: 'Funda',
         isParkTicket: false,
         categoryId: 'c-bolsa-celular',
         unitId: 'u-bolsa-celular',
@@ -1898,7 +1898,7 @@ class DataService {
         googleSheetsService.syncRentalCreate(ticketRental);
         if (!createdMovement) this.notify();
       } else {
-        // Venta directa (Agua Caliente / Bolsa para Celular): NO crea tarjeta de alquiler ni reloj
+        // Venta directa (Agua Caliente / Funda): NO crea tarjeta de alquiler ni reloj
         const saleId = createdMovement?.id || `sale-${type}-${now.getTime()}`;
         googleSheetsService.syncQuickSaleCreate({
           id: saleId,
@@ -1913,7 +1913,10 @@ class DataService {
     } else if (delta === -1) {
       const movements = this.getCashMovements();
       const targetMovement = movements.find(
-        (m) => m.type === 'ingreso_alquiler' && m.category === meta.label
+        (m) =>
+          m.type === 'ingreso_alquiler' &&
+          (m.category === meta.label ||
+            (type === 'bolsaCelular' && m.category === 'Bolsa para Celular'))
       );
 
       if (meta.isParkTicket) {
