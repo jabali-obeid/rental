@@ -9,6 +9,7 @@ import {
   STORAGE_KEY_CLOSINGS,
   STORAGE_KEY_RESERVATIONS,
   STORAGE_KEY_DELETED_CASH,
+  STORAGE_KEY_PENDING_CASH,
   STORAGE_KEY_LAST_CLOSING_AT,
   STORAGE_KEY_TICKET_COUNTERS,
   STORAGE_KEY_TICKET_PRICES,
@@ -452,17 +453,22 @@ class DataService {
     const rentalCategory = this.getCategories().find((c) => c.id === rental.categoryId);
     const rentalCategoryName = rentalCategory?.name || 'Alquiler';
     const durationDesc = isDaily ? 'Día completo' : `${rental.durationMinutes}m`;
-    this.addCashMovement({
-      type: 'ingreso_alquiler',
-      category: rentalCategoryName,
-      amount: rental.basePrice,
-      paymentMethod: rental.paymentMethod,
-      rentalId: id,
-      description: `Alquiler ${this.getUnitCode(rental.unitId)} - ${rental.customerName} (${durationDesc})`,
-      registeredBy: 'Operador',
-    });
+    const initialPayment = this.addCashMovement(
+      {
+        type: 'ingreso_alquiler',
+        category: rentalCategoryName,
+        amount: rental.basePrice,
+        paymentMethod: rental.paymentMethod,
+        rentalId: id,
+        description: `Alquiler ${this.getUnitCode(rental.unitId)} - ${rental.customerName} (${durationDesc})`,
+        registeredBy: 'Operador',
+      },
+      { deferPush: true }
+    );
 
-    this.pushRentalToSupabase(rental);
+    // El cobro referencia al alquiler (FK rental_id -> rentals.id): el alquiler tiene que existir
+    // en Supabase antes de subir el cobro, o Supabase lo rechaza y la caja lo pierde al sincronizar.
+    this.pushRentalToSupabase(rental).then(() => this.pushCashToSupabase(initialPayment));
     if (!options?.skipSheetsSync) {
       googleSheetsService.syncRentalCreate(rental, rentalCategory);
     }
@@ -907,7 +913,10 @@ class DataService {
     this.notify();
   }
 
-  public addCashMovement(data: Omit<CashMovement, 'id' | 'createdAt'>): CashMovement {
+  public addCashMovement(
+    data: Omit<CashMovement, 'id' | 'createdAt'>,
+    options?: { deferPush?: boolean }
+  ): CashMovement {
     const movements = this.getCashMovements();
     const item: CashMovement = {
       ...data,
@@ -916,9 +925,30 @@ class DataService {
     };
     movements.unshift(item);
     localStorage.setItem(STORAGE_KEY_CASH, JSON.stringify(movements));
-    this.pushCashToSupabase(item);
+    if (isSupabaseConfigured()) this.markCashPending(item.id);
+    if (!options?.deferPush) this.pushCashToSupabase(item);
     this.notify();
     return item;
+  }
+
+  // Movimientos guardados localmente cuya subida a Supabase todavía no se confirmó.
+  // La sincronización los conserva y reintenta en vez de borrarlos.
+  private getPendingCashIds(): Set<string> {
+    const raw = localStorage.getItem(STORAGE_KEY_PENDING_CASH);
+    return new Set(raw ? JSON.parse(raw) : []);
+  }
+
+  private markCashPending(id: string): void {
+    const ids = this.getPendingCashIds();
+    ids.add(id);
+    localStorage.setItem(STORAGE_KEY_PENDING_CASH, JSON.stringify([...ids]));
+  }
+
+  private clearCashPending(id: string): void {
+    const ids = this.getPendingCashIds();
+    if (ids.delete(id)) {
+      localStorage.setItem(STORAGE_KEY_PENDING_CASH, JSON.stringify([...ids]));
+    }
   }
 
   public async deleteCashMovement(movementId: string): Promise<void> {
@@ -1437,6 +1467,8 @@ class DataService {
       }, { onConflict: 'id' });
       if (error) {
         console.error('❌ Error de Supabase al guardar movimiento en cash_movements:', error);
+      } else {
+        this.clearCashPending(cash.id);
       }
     } catch (e) {
       console.warn('Supabase cash sync warning:', e);
@@ -1580,8 +1612,41 @@ class DataService {
             registeredBy: c.registered_by,
             createdAt: c.created_at,
           }));
-        localStorage.setItem(STORAGE_KEY_CASH, JSON.stringify(remoteCash));
+
+        // Conservar los cobros locales cuya subida a Supabase falló o sigue en curso,
+        // y reintentar subirlos (p. ej. si el alquiler todavía no existía en Supabase).
+        const pendingIds = this.getPendingCashIds();
+        const remoteCashIds = new Set(remoteCash.map((c) => c.id));
+        const unsyncedLocal: CashMovement[] = [];
+        if (pendingIds.size > 0) {
+          const rawLocalCash = localStorage.getItem(STORAGE_KEY_CASH);
+          const localCash: CashMovement[] = rawLocalCash ? JSON.parse(rawLocalCash) : [];
+          localCash.forEach((m) => {
+            if (!pendingIds.has(m.id)) return;
+            if (remoteCashIds.has(m.id) || deletedIds.has(m.id)) {
+              this.clearCashPending(m.id);
+              return;
+            }
+            const mvMs = new Date(m.createdAt).getTime();
+            if (latestCloseMs > 0 && !Number.isNaN(mvMs) && mvMs <= latestCloseMs) {
+              this.clearCashPending(m.id);
+              return;
+            }
+            unsyncedLocal.push(m);
+          });
+        }
+
+        const mergedCash = [...unsyncedLocal, ...remoteCash].sort(
+          (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+        );
+        localStorage.setItem(STORAGE_KEY_CASH, JSON.stringify(mergedCash));
         hasChanges = true;
+
+        if (unsyncedLocal.length > 0) {
+          setTimeout(() => {
+            unsyncedLocal.forEach((m) => this.pushCashToSupabase(m));
+          }, 0);
+        }
       }
 
       if (closingsRes.data && !closingsRes.error) {

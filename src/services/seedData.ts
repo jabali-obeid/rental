@@ -7,6 +7,7 @@ export const STORAGE_KEY_CASH = 'rentflow_data_cash';
 export const STORAGE_KEY_CLOSINGS = 'rentflow_data_daily_closings';
 export const STORAGE_KEY_RESERVATIONS = 'rentflow_data_reservations';
 export const STORAGE_KEY_DELETED_CASH = 'rentflow_data_deleted_cash_ids';
+export const STORAGE_KEY_PENDING_CASH = 'rentflow_data_pending_cash_ids';
 export const STORAGE_KEY_LAST_CLOSING_AT = 'rentflow_data_last_closing_at';
 export const STORAGE_KEY_TICKET_COUNTERS = 'rentflow_data_ticket_counters';
 export const STORAGE_KEY_TICKET_PRICES = 'rentflow_data_ticket_prices';
