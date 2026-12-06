@@ -1,6 +1,6 @@
 import React, { useId, useRef, useState } from 'react';
 import { IconTicket, IconClose, IconChevronLeft, IconPrice, IconMinus, IconPlus } from './EcoIcons';
-import { Flame, Smartphone } from 'lucide-react';
+import { Flame, Smartphone, Sailboat, Waves } from 'lucide-react';
 import { DailyTicketCounters, PaymentMethod, TicketPrices } from '../types';
 import { dataService } from '../services/dataService';
 import { soundService } from '../services/sound';
@@ -14,6 +14,14 @@ interface TicketsDrawerProps {
   onOpenPrices: () => void;
 }
 
+type ActivityLabel = 'Paseo en lancha' | 'Rafting';
+
+const PAYMENT_LABELS: Partial<Record<PaymentMethod, string>> = {
+  efectivo: 'Efectivo',
+  transferencia: 'Transferencia',
+  tarjeta: 'Tarjeta',
+};
+
 export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
   counters,
   prices,
@@ -22,7 +30,17 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
   const [isOpen, setIsOpen] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('efectivo');
   const titleId = useId();
-  const dialogRef = useDialogA11y(isOpen, () => setIsOpen(false));
+  // Cobro de actividad con monto libre (lancha / rafting): cuadro dentro del panel
+  const [activitySale, setActivitySale] = useState<ActivityLabel | null>(null);
+  const [activityAmount, setActivityAmount] = useState('');
+  const [activityError, setActivityError] = useState<string | null>(null);
+  const activityTitleId = useId();
+  const activityAmountId = useId();
+  const dialogRef = useDialogA11y(isOpen, () => {
+    // Escape cierra primero el cuadro del monto, después el panel
+    if (activitySale) closeActivitySale();
+    else setIsOpen(false);
+  });
   const swipeStartXRef = useRef<number | null>(null);
 
   const totalToday =
@@ -61,6 +79,33 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
 
   const handlePointerReset = () => {
     swipeStartXRef.current = null;
+  };
+
+  function closeActivitySale() {
+    setActivitySale(null);
+    setActivityAmount('');
+    setActivityError(null);
+  }
+
+  const openActivitySale = (label: ActivityLabel) => {
+    setActivitySale(label);
+    setActivityAmount('');
+    setActivityError(null);
+  };
+
+  const parsedActivityAmount = Number(activityAmount.replace(/\D/g, '')) || 0;
+
+  const handleSubmitActivitySale = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activitySale) return;
+    if (parsedActivityAmount <= 0) {
+      setActivityError('Escribí cuánto se pagó.');
+      return;
+    }
+    dataService.addActivitySale(activitySale, parsedActivityAmount, paymentMethod);
+    soundService.playCashRegister();
+    uiFeedback.toast(`${activitySale} ($${parsedActivityAmount.toLocaleString()}) sumado a caja.`, 'success');
+    closeActivitySale();
   };
 
   const handleQuickAguaCaliente = () => {
@@ -315,6 +360,36 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
             </div>
           </div>
 
+          {/* ACTIVIDADES CON MONTO LIBRE */}
+          <div className="space-y-2.5">
+            <div className="px-1 flex items-center justify-between">
+              <span className="text-xs font-black uppercase tracking-wider text-eco-creamMuted">
+                Actividades
+              </span>
+              <span className="text-xs font-semibold text-[#166534]">Ponés cuánto se pagó</span>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              {(
+                [
+                  { label: 'Paseo en lancha', Icon: Sailboat },
+                  { label: 'Rafting', Icon: Waves },
+                ] as const
+              ).map(({ label, Icon }) => (
+                <button
+                  key={label}
+                  type="button"
+                  onClick={() => openActivitySale(label)}
+                  className="min-h-[76px] px-3 py-3 rounded-[20px] bg-white hover:bg-eco-surface border border-black/[0.08] shadow-[0_8px_24px_rgb(0,0,0,0.04)] text-eco-dark flex flex-col items-start justify-between gap-2 text-left active:scale-[0.98] transition-all"
+                >
+                  <span className="w-8 h-8 rounded-xl bg-eco-dark text-eco-gold flex items-center justify-center">
+                    <Icon className="w-4 h-4" aria-hidden="true" />
+                  </span>
+                  <span className="text-sm font-black leading-tight">{label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
           {/* PARK TICKETS (WITH 10M TIMER) */}
           <div className="space-y-3 pt-1">
             <div className="px-1">
@@ -348,6 +423,94 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
             />
           </div>
         </div>
+
+        {/* Cuadro para el monto de la actividad (dentro del panel) */}
+        {activitySale && (
+          <div
+            className="absolute inset-0 z-10 flex items-end sm:items-center justify-center p-3 bg-black/35 backdrop-blur-sm animate-in fade-in duration-150"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) closeActivitySale();
+            }}
+          >
+            <form
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby={activityTitleId}
+              onSubmit={handleSubmitActivitySale}
+              className="w-full rounded-[24px] bg-white border border-black/[0.08] shadow-2xl p-4 space-y-3.5 mb-[env(safe-area-inset-bottom)]"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span className="w-9 h-9 rounded-xl bg-eco-dark text-eco-gold flex items-center justify-center shrink-0">
+                    {activitySale === 'Rafting' ? (
+                      <Waves className="w-4 h-4" aria-hidden="true" />
+                    ) : (
+                      <Sailboat className="w-4 h-4" aria-hidden="true" />
+                    )}
+                  </span>
+                  <h3 id={activityTitleId} className="text-base font-black tracking-tight truncate">
+                    {activitySale}
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Cerrar"
+                  onClick={closeActivitySale}
+                  className="w-10 h-10 rounded-full bg-eco-surface hover:bg-[#EAE4D3] text-eco-dark flex items-center justify-center shrink-0"
+                >
+                  <IconClose className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="space-y-1.5">
+                <label htmlFor={activityAmountId} className="block text-sm font-bold">
+                  ¿Cuánto se pagó?
+                </label>
+                <div className="relative">
+                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-lg font-extrabold text-eco-creamDark">
+                    $
+                  </span>
+                  <input
+                    id={activityAmountId}
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    autoFocus
+                    placeholder="0"
+                    value={parsedActivityAmount ? parsedActivityAmount.toLocaleString('es-AR') : ''}
+                    onChange={(e) => {
+                      setActivityAmount(e.target.value);
+                      setActivityError(null);
+                    }}
+                    className="w-full pl-9 pr-4 py-3.5 rounded-xl bg-white border-2 border-black/[0.1] focus:border-eco-dark text-xl font-extrabold font-mono tabular-nums placeholder:text-eco-creamMuted focus:outline-none"
+                  />
+                </div>
+                <p className="text-xs text-eco-creamDark">
+                  Se cobra en <strong>{PAYMENT_LABELS[paymentMethod] || paymentMethod}</strong> (lo cambiás arriba).
+                </p>
+              </div>
+
+              {activityError && (
+                <p
+                  role="alert"
+                  className="p-2.5 rounded-xl bg-[#FEE2E2] border border-[#FCA5A5] text-[#991B1B] text-sm font-bold"
+                >
+                  {activityError}
+                </p>
+              )}
+
+              <button
+                type="submit"
+                className="w-full min-h-[52px] px-4 rounded-2xl bg-eco-dark hover:bg-eco-forestLight text-white font-black text-sm shadow-md flex items-center justify-center gap-1.5 active:scale-[0.99] transition-all"
+              >
+                <IconPlus className="w-4 h-4 text-eco-gold" />
+                <span>
+                  Sumar a caja{parsedActivityAmount ? ` ($${parsedActivityAmount.toLocaleString('es-AR')})` : ''}
+                </span>
+              </button>
+            </form>
+          </div>
+        )}
       </div>
     </>
   );

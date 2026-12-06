@@ -1800,6 +1800,40 @@ class DataService {
     };
   }
 
+  /**
+   * Cobro de una actividad con monto libre (Paseo en lancha, Rafting).
+   * Va a la caja del día y a la pestaña OTROS del Excel; si se borra el
+   * movimiento de la caja, la fila del Excel se borra con él.
+   */
+  public addActivitySale(
+    label: 'Paseo en lancha' | 'Rafting',
+    amount: number,
+    paymentMethod: PaymentMethod = 'efectivo'
+  ): CashMovement | null {
+    const value = Math.round(Number(amount) || 0);
+    if (value <= 0) return null;
+
+    const movement = this.addCashMovement({
+      type: 'ingreso_alquiler',
+      category: label,
+      amount: value,
+      paymentMethod,
+      description: `${label} ($${value.toLocaleString('es-AR')})`,
+      registeredBy: 'Operador',
+    });
+
+    googleSheetsService.syncQuickSaleCreate({
+      id: movement.id,
+      tipoLabel: label,
+      customerLabel: label,
+      amount: value,
+      paymentMethod,
+      createdAt: movement.createdAt,
+    });
+
+    return movement;
+  }
+
   public adjustTicketCounter(
     type: QuickItemKey,
     delta: 1 | -1,
