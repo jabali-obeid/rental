@@ -1808,24 +1808,30 @@ class DataService {
   public addActivitySale(
     label: 'Paseo en lancha' | 'Rafting',
     amount: number,
-    paymentMethod: PaymentMethod = 'efectivo'
+    paymentMethod: PaymentMethod = 'efectivo',
+    extra?: { pax?: number; nombre?: string }
   ): CashMovement | null {
     const value = Math.round(Number(amount) || 0);
     if (value <= 0) return null;
+
+    const pax = extra?.pax && extra.pax > 0 ? Math.round(extra.pax) : 0;
+    const nombre = extra?.nombre?.trim() || '';
+    const who = nombre ? ` · ${nombre}${pax ? ` (${pax} pax)` : ''}` : pax ? ` (${pax} pax)` : '';
 
     const movement = this.addCashMovement({
       type: 'ingreso_alquiler',
       category: label,
       amount: value,
       paymentMethod,
-      description: `${label} ($${value.toLocaleString('es-AR')})`,
+      description: `${label}${who} ($${value.toLocaleString('es-AR')})`,
       registeredBy: 'Operador',
     });
 
     googleSheetsService.syncQuickSaleCreate({
       id: movement.id,
-      tipoLabel: label,
-      customerLabel: label,
+      // "Rafting x3": la planilla toma los pasajeros del "x3"
+      tipoLabel: pax ? `${label} x${pax}` : label,
+      customerLabel: nombre || label,
       amount: value,
       paymentMethod,
       createdAt: movement.createdAt,

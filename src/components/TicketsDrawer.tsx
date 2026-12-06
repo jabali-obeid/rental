@@ -36,6 +36,10 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
   const [activityError, setActivityError] = useState<string | null>(null);
   const activityTitleId = useId();
   const activityAmountId = useId();
+  // Rafting: cuántos pasajeros y el nombre de uno de ellos
+  const [raftingPax, setRaftingPax] = useState(1);
+  const [raftingName, setRaftingName] = useState('');
+  const raftingNameId = useId();
   const dialogRef = useDialogA11y(isOpen, () => {
     // Escape cierra primero el cuadro del monto, después el panel
     if (activitySale) closeActivitySale();
@@ -85,26 +89,42 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
     setActivitySale(null);
     setActivityAmount('');
     setActivityError(null);
+    setRaftingPax(1);
+    setRaftingName('');
   }
 
   const openActivitySale = (label: ActivityLabel) => {
+    closeActivitySale();
     setActivitySale(label);
-    setActivityAmount('');
-    setActivityError(null);
   };
 
   const parsedActivityAmount = Number(activityAmount.replace(/\D/g, '')) || 0;
+  const isRaftingSale = activitySale === 'Rafting';
 
   const handleSubmitActivitySale = (e: React.FormEvent) => {
     e.preventDefault();
     if (!activitySale) return;
+    const name = raftingName.trim();
+    if (isRaftingSale && !name) {
+      setActivityError('Escribí el nombre de uno de los pasajeros.');
+      return;
+    }
     if (parsedActivityAmount <= 0) {
       setActivityError('Escribí cuánto se pagó.');
       return;
     }
-    dataService.addActivitySale(activitySale, parsedActivityAmount, paymentMethod);
+    dataService.addActivitySale(
+      activitySale,
+      parsedActivityAmount,
+      paymentMethod,
+      isRaftingSale ? { pax: raftingPax, nombre: name } : undefined
+    );
     soundService.playCashRegister();
-    uiFeedback.toast(`${activitySale} ($${parsedActivityAmount.toLocaleString()}) sumado a caja.`, 'success');
+    const who = isRaftingSale ? ` · ${name} (${raftingPax} pax)` : '';
+    uiFeedback.toast(
+      `${activitySale}${who} ($${parsedActivityAmount.toLocaleString('es-AR')}) sumado a caja.`,
+      'success'
+    );
     closeActivitySale();
   };
 
@@ -462,6 +482,61 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
                 </button>
               </div>
 
+              {isRaftingSale && (
+                <div className="grid grid-cols-[auto_1fr] gap-3 items-end">
+                  <div className="space-y-1.5">
+                    <span id={`${raftingNameId}-pax`} className="block text-sm font-bold">
+                      Pasajeros
+                    </span>
+                    <div
+                      role="group"
+                      aria-labelledby={`${raftingNameId}-pax`}
+                      className="flex items-center rounded-xl border-2 border-black/[0.1] bg-white"
+                    >
+                      <button
+                        type="button"
+                        aria-label="Un pasajero menos"
+                        disabled={raftingPax <= 1}
+                        onClick={() => setRaftingPax((p) => Math.max(1, p - 1))}
+                        className="w-11 h-[50px] flex items-center justify-center text-eco-dark disabled:opacity-30"
+                      >
+                        <IconMinus className="w-4 h-4" />
+                      </button>
+                      <span className="w-8 text-center text-xl font-extrabold font-mono tabular-nums" aria-live="polite">
+                        {raftingPax}
+                      </span>
+                      <button
+                        type="button"
+                        aria-label="Un pasajero más"
+                        onClick={() => setRaftingPax((p) => Math.min(30, p + 1))}
+                        className="w-11 h-[50px] flex items-center justify-center text-eco-dark"
+                      >
+                        <IconPlus className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                  <div className="space-y-1.5 min-w-0">
+                    <label htmlFor={raftingNameId} className="block text-sm font-bold">
+                      Nombre de un pasajero
+                    </label>
+                    <input
+                      id={raftingNameId}
+                      type="text"
+                      autoComplete="off"
+                      autoCapitalize="words"
+                      autoFocus
+                      placeholder="Ej: Florencia"
+                      value={raftingName}
+                      onChange={(e) => {
+                        setRaftingName(e.target.value);
+                        setActivityError(null);
+                      }}
+                      className="w-full px-3.5 py-3 rounded-xl bg-white border-2 border-black/[0.1] focus:border-eco-dark text-base font-bold placeholder:text-eco-creamMuted placeholder:font-medium focus:outline-none"
+                    />
+                  </div>
+                </div>
+              )}
+
               <div className="space-y-1.5">
                 <label htmlFor={activityAmountId} className="block text-sm font-bold">
                   ¿Cuánto se pagó?
@@ -475,7 +550,7 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
                     type="text"
                     inputMode="numeric"
                     autoComplete="off"
-                    autoFocus
+                    autoFocus={!isRaftingSale}
                     placeholder="0"
                     value={parsedActivityAmount ? parsedActivityAmount.toLocaleString('es-AR') : ''}
                     onChange={(e) => {

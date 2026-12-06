@@ -259,7 +259,14 @@ const BOXES = [
     key: 'rafting', match: ['RAFTING'], sheet: 'RAFTING', title: null,
     headers: ['FECHA', 'NOMBRE', 'PAX', 'SEÑA', 'PAGO TOTAL', 'PAGARON ECO', 'MODO', 'PAGARON POMELO', 'FORMA', 'MARINA'],
     fill: function (d) {
-      return { 0: d.fecha, 3: d.monto, 5: d.monto, 6: d.ef ? 'efectivo' : (d.mp === 'tar' ? 'tarjeta' : 'mp') };
+      return {
+        0: d.fecha,
+        1: d.nombre === 'Rafting' ? '' : d.nombre,
+        2: d.cantidad,
+        3: d.monto,
+        5: d.monto,
+        6: d.ef ? 'efectivo' : (d.mp === 'tar' ? 'tarjeta' : 'mp'),
+      };
     },
   },
   {
