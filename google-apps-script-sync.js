@@ -243,7 +243,11 @@ const BOXES = [
   {
     key: 'bungee', match: ['BUNGEE', 'BUNGY'], sheet: 'BUNGY', title: null,
     headers: ['FECHA', 'BUNGY', 'NUMERO INICIO', 'ULTIMO NUMERO', 'CANT. BUNGY', 'EFECTIVO', '$ ef', 'MP/TARJ', '$ mp'],
-    fill: function (d) { return { 0: d.fecha, 1: d.nombre, 5: d.monto, 6: d.ef, 7: d.mp }; },
+    fill: function (d) {
+      // Cierre de caja: una fila con NUMERO INICIO, ULTIMO NUMERO y la cantidad del día
+      if (d.resumen) return { 0: d.fecha, 1: d.nombre, 2: d.numInicio, 3: d.numFin, 4: d.cant };
+      return { 0: d.fecha, 1: d.nombre, 5: d.monto, 6: d.ef, 7: d.mp };
+    },
   },
   {
     key: 'palestra', match: ['PALESTRA', 'MURO'], sheet: 'MURO', title: null,
@@ -340,6 +344,11 @@ function boxData(data) {
     // Rafting: total (precio por persona según traslado) y lo que resta pagar
     total: data.total === undefined || data.total === '' ? undefined : Number(data.total),
     resta: data.resta === undefined || data.resta === '' ? undefined : Number(data.resta),
+    // Cierre del día de bungee
+    resumen: data.resumen === true,
+    numInicio: data.numInicio === undefined || data.numInicio === '' ? undefined : Number(data.numInicio),
+    numFin: data.numFin === undefined || data.numFin === '' ? undefined : Number(data.numFin),
+    cant: data.cant === undefined || data.cant === '' ? undefined : Number(data.cant),
   };
 }
 
@@ -406,11 +415,14 @@ function nextBoxRow(loc, offsets) {
   const sheet = loc.sheet;
   const firstData = loc.headerRow + 1;
   const lastRow = Math.max(sheet.getLastRow(), firstData);
-  const values = sheet.getRange(firstData, loc.col, lastRow - firstData + 1, loc.width).getValues();
+  const range = sheet.getRange(firstData, loc.col, lastRow - firstData + 1, loc.width);
+  const values = range.getValues();
+  // Las celdas con fórmula (ej. CANT. BUNGY ya copiada hacia abajo) no cuentan como usadas
+  const formulas = range.getFormulas();
   let lastUsed = firstData - 1;
   for (let r = 0; r < values.length; r++) {
     for (let k = 0; k < offsets.length; k++) {
-      if (offsets[k] < loc.width && String(values[r][offsets[k]]).trim() !== '') {
+      if (offsets[k] < loc.width && !formulas[r][offsets[k]] && String(values[r][offsets[k]]).trim() !== '') {
         lastUsed = firstData + r;
         break;
       }
@@ -432,7 +444,7 @@ function writeToBox(ss, box, data, existingNote) {
     if (row - 1 > loc.headerRow && loc.sheet.getRange(row - 1, loc.col + o).getFormula()) return;
     const cell = loc.sheet.getRange(row, loc.col + o);
     cell.setValue(fields[o]);
-    if (typeof fields[o] === 'number' && fields[o] >= 100) cell.setNumberFormat('"$ "#,##0.00');
+    if (!data.resumen && typeof fields[o] === 'number' && fields[o] >= 100) cell.setNumberFormat('"$ "#,##0.00');
   });
 
   const id = existingNote || (data.rentalId ? ID_NOTE_PREFIX + data.rentalId : '');

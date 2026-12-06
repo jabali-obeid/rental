@@ -1,4 +1,4 @@
-import React, { useId, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { IconTicket, IconClose, IconChevronLeft, IconPrice, IconMinus, IconPlus } from './EcoIcons';
 import { Flame, Smartphone, Sailboat, Waves } from 'lucide-react';
 import { DailyTicketCounters, PaymentMethod, TicketPrices } from '../types';
@@ -53,6 +53,17 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
   const [raftingTraslado, setRaftingTraslado] = useState<boolean | null>(null);
   // Lancha: chiquitos pagan la mitad
   const [lanchaNinos, setLanchaNinos] = useState(0);
+  // Bungee: número del primer ticket físico de hoy
+  const [bungeeStart, setBungeeStart] = useState<string>(() => {
+    const n = dataService.getBungeeStartNumber();
+    return n ? String(n) : '';
+  });
+  const bungeeStartId = useId();
+  // Al cerrar caja el número se borra: reflejarlo en el campo
+  useEffect(() => {
+    const saved = dataService.getBungeeStartNumber();
+    setBungeeStart((cur) => (saved ? (cur === String(saved) ? cur : String(saved)) : ''));
+  }, [counters.updatedAt]);
   const raftingNameId = useId();
   const dialogRef = useDialogA11y(isOpen, () => {
     // Escape cierra primero el cuadro del monto, después el panel
@@ -464,6 +475,35 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
               }}
               onDecrement={() => dataService.adjustTicketCounter('bungee', -1)}
             />
+
+            {/* Números de ticket de bungee: al cerrar caja se anotan en BUNGY */}
+            <div className="-mt-1 rounded-[20px] bg-white border border-black/[0.08] px-3.5 py-3 flex items-center gap-3">
+              <label htmlFor={bungeeStartId} className="text-sm font-bold leading-tight flex-1 min-w-0">
+                Primer ticket de hoy
+                <span className="block text-xs font-medium text-eco-creamDark">
+                  {(() => {
+                    const start = Number(bungeeStart);
+                    if (!start) return 'Número del primer ticket de bungee';
+                    if (counters.bungee === 0) return `Próximo: N°${start}`;
+                    return `Último: N°${start + counters.bungee - 1} · próximo N°${start + counters.bungee}`;
+                  })()}
+                </span>
+              </label>
+              <input
+                id={bungeeStartId}
+                type="text"
+                inputMode="numeric"
+                autoComplete="off"
+                placeholder="Ej: 56"
+                value={bungeeStart}
+                onChange={(e) => {
+                  const digits = e.target.value.replace(/\D/g, '').slice(0, 7);
+                  setBungeeStart(digits);
+                  dataService.setBungeeStartNumber(digits ? Number(digits) : null);
+                }}
+                className="w-24 px-3 py-2.5 rounded-xl bg-eco-surface border-2 border-black/[0.08] focus:border-eco-dark focus:bg-white text-lg font-extrabold font-mono tabular-nums text-right placeholder:text-eco-creamMuted placeholder:font-medium placeholder:text-base focus:outline-none"
+              />
+            </div>
 
             <TicketCounterCard
               title="Palestra"

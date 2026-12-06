@@ -311,6 +311,29 @@ export const googleSheetsService = {
     });
   },
 
+  /** Fila de cierre del día en BUNGY: números de ticket y cantidad */
+  syncBungeeDayClose(params: {
+    id: string;
+    cantidad: number;
+    numeroInicio: number | null;
+    ultimoNumero: number | null;
+    createdAt: string;
+  }): void {
+    if (!isGoogleSheetsConfigured()) return;
+    void sendToAppsScript({
+      action: 'create',
+      rentalId: params.id,
+      sheetName: 'BUNGY',
+      tipo: 'Bungee',
+      resumen: true,
+      fecha: formatDateDDMM(params.createdAt),
+      nombre: `Cierre del día (${params.cantidad} ${params.cantidad === 1 ? 'bungee' : 'bungees'})`,
+      numInicio: params.numeroInicio ?? '',
+      numFin: params.ultimoNumero ?? '',
+      cant: params.cantidad,
+    });
+  },
+
   syncQuickSaleDelete(saleId: string): void {
     if (!isGoogleSheetsConfigured() || !saleId) return;
     void sendToAppsScript({
