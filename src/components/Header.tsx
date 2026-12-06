@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { MoreHorizontal } from 'lucide-react';
 import {
   IconSoundOn,
   IconSoundOff,
@@ -43,8 +44,33 @@ export const Header: React.FC<Props> = ({
     setSoundEnabled(next);
   };
 
+  // Menú "Más" del celular y la tablet: agrupa lo que no se usa a cada rato
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onDown = (e: PointerEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) setMenuOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMenuOpen(false);
+    };
+    document.addEventListener('pointerdown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [menuOpen]);
+  const runAndClose = (fn: () => void) => () => {
+    setMenuOpen(false);
+    fn();
+  };
+  const menuItem =
+    'w-full min-h-[48px] flex items-center gap-3 px-4 text-sm font-semibold text-eco-dark hover:bg-eco-surface text-left';
+
   return (
-    <header className="sticky top-0 z-30 bg-eco-cream/90 backdrop-blur-md border-b border-black/[0.05] pt-safe px-3 sm:px-6 py-2 sm:py-3.5 w-full max-w-full overflow-hidden">
+    <header className="sticky top-0 z-30 bg-eco-cream/90 backdrop-blur-md border-b border-black/[0.05] pt-safe px-3 sm:px-6 py-2 sm:py-3.5 w-full max-w-full">
       <div className="max-w-7xl mx-auto flex items-center justify-between gap-2 w-full min-w-0">
         {/* Brand Pill & Status */}
         <div className="flex items-center gap-1.5 min-w-0 shrink">
@@ -60,19 +86,19 @@ export const Header: React.FC<Props> = ({
                 <button
                   onClick={onOpenSettings}
                   title={isCloud ? "Enlace en la nube activo (Multi-dispositivo en tiempo real)" : "Modo Local (Haz clic para configurar Supabase y sincronizar otros dispositivos)"}
-                  className={`inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-full text-[9px] font-bold border transition-all shrink-0 ${
+                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold border transition-all shrink-0 ${
                     isCloud
                       ? 'bg-[#DCFCE7] text-[#166534] border-[#86EFAC]'
                       : 'bg-[#FEF3C7] text-[#92400E] border-[#FDE68A]'
                   }`}
                 >
                   <span className={`w-1.5 h-1.5 rounded-full ${isCloud ? 'bg-eco-leaf' : 'bg-[#D97706]'}`}></span>
-                  <span className="hidden xs:inline">{isCloud ? 'Nube' : 'Local'}</span>
+                  <span>{isCloud ? 'Nube' : 'Local'}</span>
                 </button>
               </div>
               <div className="flex items-center gap-1 sm:gap-1.5 mt-0.5">
                 <span className="w-1.5 h-1.5 rounded-full bg-eco-leaf shrink-0"></span>
-                <span className="text-[10px] font-medium text-eco-creamMuted truncate">
+                <span className="text-xs font-medium text-eco-creamDark truncate">
                   {activeCount} {activeCount === 1 ? 'activo' : 'activos'}
                 </span>
               </div>
@@ -85,6 +111,7 @@ export const Header: React.FC<Props> = ({
           <nav className="hidden lg:flex items-center gap-1 bg-white/95 p-1.5 rounded-full border border-black/[0.06] shadow-[0_2px_12px_rgb(0,0,0,0.03)]">
             <button
               onClick={() => onChangeTab('dashboard')}
+              aria-current={activeTab === 'dashboard' ? 'page' : undefined}
               className={`flex items-center gap-1.5 xl:gap-2 px-3 xl:px-4 py-2 rounded-full text-xs font-semibold transition-all ${
                 activeTab === 'dashboard'
                   ? 'bg-eco-dark text-white shadow-sm'
@@ -94,7 +121,7 @@ export const Header: React.FC<Props> = ({
               <IconClock className="w-3.5 h-3.5" />
               <span>Alquileres</span>
               {activeCount > 0 && (
-                <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${
+                <span className={`px-1.5 rounded-full text-xs font-black tabular-nums ${
                   activeTab === 'dashboard' ? 'bg-eco-gold text-eco-dark' : 'bg-eco-dark text-white'
                 }`}>
                   {activeCount}
@@ -104,6 +131,7 @@ export const Header: React.FC<Props> = ({
 
             <button
               onClick={() => onChangeTab('inventory')}
+              aria-current={activeTab === 'inventory' ? 'page' : undefined}
               className={`flex items-center gap-1.5 xl:gap-2 px-3 xl:px-4 py-2 rounded-full text-xs font-semibold transition-all ${
                 activeTab === 'inventory'
                   ? 'bg-eco-dark text-white shadow-sm'
@@ -116,6 +144,7 @@ export const Header: React.FC<Props> = ({
 
             <button
               onClick={() => onChangeTab('cash')}
+              aria-current={activeTab === 'cash' ? 'page' : undefined}
               className={`flex items-center gap-1.5 xl:gap-2 px-3 xl:px-4 py-2 rounded-full text-xs font-semibold transition-all ${
                 activeTab === 'cash'
                   ? 'bg-eco-dark text-white shadow-sm'
@@ -128,6 +157,7 @@ export const Header: React.FC<Props> = ({
 
             <button
               onClick={() => onChangeTab('stats')}
+              aria-current={activeTab === 'stats' ? 'page' : undefined}
               className={`flex items-center gap-1.5 xl:gap-2 px-3 xl:px-4 py-2 rounded-full text-xs font-semibold transition-all ${
                 activeTab === 'stats'
                   ? 'bg-eco-dark text-white shadow-sm'
@@ -140,65 +170,92 @@ export const Header: React.FC<Props> = ({
           </nav>
         )}
 
-        {/* Action Controls (Staffwyn Right Circular Buttons + Pill Actions) */}
+        {/* Acciones */}
         <div className="flex items-center gap-1 sm:gap-2 shrink-0">
-          {/* Quick Rafting Info WhatsApp Button */}
-          <button
-            type="button"
-            onClick={onOpenRafting}
-            title="Enviar Pack de Info Rafting (Pomelos Tour) por WhatsApp"
-            className="flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 min-h-[44px] rounded-full bg-eco-gold hover:bg-[#f0c62d] border border-black/[0.08] text-eco-dark font-extrabold text-[11px] sm:text-xs shadow-sm active:scale-95 transition-all shrink-0"
-          >
-            <IconSend className="w-3.5 h-3.5" />
-            <span className="hidden xs:inline">Info </span><span>Rafting</span>
-          </button>
+          {/* Escritorio: todo a la vista */}
+          <div className="hidden lg:flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onOpenRafting}
+              title="Enviar la info de Rafting por WhatsApp"
+              className="flex items-center gap-1.5 px-3.5 min-h-[44px] rounded-full bg-eco-gold hover:bg-[#f0c62d] border border-black/[0.08] text-eco-dark font-extrabold text-xs shadow-sm active:scale-95 transition-all"
+            >
+              <IconSend className="w-3.5 h-3.5" />
+              <span>Info Rafting</span>
+            </button>
+            <button
+              type="button"
+              onClick={onOpenPrices}
+              className="px-3.5 min-h-[44px] rounded-full border border-black/[0.08] bg-white text-eco-dark hover:bg-eco-surface flex items-center gap-1.5 shadow-sm active:scale-95 transition-all"
+            >
+              <IconPrice className="w-4 h-4" />
+              <span className="text-xs font-extrabold">Precios</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleToggleSound}
+              aria-pressed={soundEnabled}
+              aria-label="Alertas sonoras"
+              title={soundEnabled ? 'Alertas sonoras activas' : 'Alertas silenciadas'}
+              className={`w-11 h-11 rounded-full border flex items-center justify-center transition-all shadow-sm ${
+                soundEnabled
+                  ? 'bg-white border-black/[0.08] text-eco-dark hover:bg-eco-surface'
+                  : 'bg-white/60 border-black/[0.05] text-eco-creamDark'
+              }`}
+            >
+              {soundEnabled ? <IconSoundOn className="w-4 h-4" /> : <IconSoundOff className="w-4 h-4" />}
+            </button>
+            <button
+              type="button"
+              onClick={onOpenSettings}
+              aria-label="Configuración y base de datos"
+              className="w-11 h-11 rounded-full border border-black/[0.08] bg-white text-eco-dark hover:bg-eco-surface flex items-center justify-center transition-all shadow-sm"
+            >
+              <IconGear className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={onOpenNewRental}
+              className="flex items-center gap-1.5 px-4 min-h-[44px] rounded-full bg-eco-dark text-white font-bold text-sm shadow-md active:scale-95 transition-all hover:bg-eco-forestLight"
+            >
+              <IconPlus className="w-4 h-4 text-eco-gold" />
+              <span>Alquilar</span>
+            </button>
+          </div>
 
-          {/* Prices Panel Button */}
-          <button
-            type="button"
-            onClick={onOpenPrices}
-            aria-label="Panel de precios"
-            title="Cambiar precios de todos los productos"
-            className="w-11 h-11 sm:w-auto sm:px-3.5 rounded-full border border-black/[0.08] bg-white text-eco-dark hover:bg-eco-surface flex items-center justify-center gap-1.5 transition-all shadow-sm shrink-0 active:scale-95"
-          >
-            <IconPrice className="w-4 h-4" />
-            <span className="hidden sm:inline text-xs font-extrabold">Precios</span>
-          </button>
-
-          {/* Sound Toggle (Circular White Button) */}
-          <button
-            type="button"
-            onClick={handleToggleSound}
-            aria-label="Alternar alertas sonoras"
-            className={`w-11 h-11 rounded-full border flex items-center justify-center transition-all shadow-sm shrink-0 ${
-              soundEnabled
-                ? 'bg-white border-black/[0.08] text-eco-dark hover:bg-eco-surface'
-                : 'bg-white/60 border-black/[0.05] text-eco-creamMuted/50'
-            }`}
-            title={soundEnabled ? 'Alertas sonoras activas' : 'Alertas silenciadas'}
-          >
-            {soundEnabled ? <IconSoundOn className="w-4 h-4" /> : <IconSoundOff className="w-4 h-4" />}
-          </button>
-
-          {/* Settings Modal Button (Circular White Button) */}
-          <button
-            type="button"
-            onClick={onOpenSettings}
-            aria-label="Configuración y base de datos"
-            className="w-11 h-11 rounded-full border border-black/[0.08] bg-white text-eco-dark hover:bg-eco-surface flex items-center justify-center transition-all shadow-sm shrink-0"
-          >
-            <IconGear className="w-4 h-4" />
-          </button>
-
-          {/* Quick New Rental Button (Solid Charcoal Pill) */}
-          <button
-            type="button"
-            onClick={onOpenNewRental}
-            className="flex items-center gap-1 sm:gap-1.5 px-3 sm:px-4 min-h-[44px] rounded-full bg-eco-dark text-white font-bold text-xs sm:text-sm shadow-md active:scale-95 transition-all hover:bg-eco-forestLight shrink-0"
-          >
-            <IconPlus className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-eco-gold" />
-            <span>Alquilar</span>
-          </button>
+          {/* Celular y tablet: un solo menú (Alquilar vive abajo, en la barra) */}
+          <div ref={menuRef} className="relative lg:hidden">
+            <button
+              type="button"
+              aria-haspopup="menu"
+              aria-expanded={menuOpen}
+              onClick={() => setMenuOpen((v) => !v)}
+              className="min-h-[44px] px-3.5 rounded-full border border-black/[0.08] bg-white text-eco-dark hover:bg-eco-surface flex items-center gap-1.5 shadow-sm text-sm font-bold"
+            >
+              <MoreHorizontal className="w-5 h-5" aria-hidden="true" />
+              <span>Más</span>
+            </button>
+            {menuOpen && (
+              <div
+                role="menu"
+                className="absolute right-0 top-[calc(100%+8px)] w-64 rounded-2xl bg-white border border-black/[0.08] shadow-[0_12px_32px_rgb(0,0,0,0.14)] py-1.5 overflow-hidden"
+              >
+                <button type="button" role="menuitem" onClick={runAndClose(onOpenRafting)} className={menuItem}>
+                  <IconSend className="w-4 h-4" /> Info Rafting por WhatsApp
+                </button>
+                <button type="button" role="menuitem" onClick={runAndClose(onOpenPrices)} className={menuItem}>
+                  <IconPrice className="w-4 h-4" /> Precios
+                </button>
+                <button type="button" role="menuitemcheckbox" aria-checked={soundEnabled} onClick={handleToggleSound} className={menuItem}>
+                  {soundEnabled ? <IconSoundOn className="w-4 h-4" /> : <IconSoundOff className="w-4 h-4" />}
+                  {soundEnabled ? 'Alertas sonoras: activadas' : 'Alertas sonoras: silenciadas'}
+                </button>
+                <button type="button" role="menuitem" onClick={runAndClose(onOpenSettings)} className={menuItem}>
+                  <IconGear className="w-4 h-4" /> Configuración
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </div>
     </header>

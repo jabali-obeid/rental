@@ -45,7 +45,7 @@ export const RaftingQrTab: React.FC<RaftingQrTabProps> = ({
                   ? `¡WhatsApp Vinculado! (${bridgeState.whatsappNumber || 'Activo'})`
                   : bridgeState.statusText}
               </h3>
-              <p className="text-[11px] text-eco-creamMuted">
+              <p className="text-xs text-eco-creamMuted">
                 {bridgeState.whatsappReady
                   ? 'Todos los celulares pueden disparar los 12 mensajes en segundo plano.'
                   : 'Escaneá el código QR desde tu WhatsApp > Dispositivos vinculados.'}
@@ -70,7 +70,7 @@ export const RaftingQrTab: React.FC<RaftingQrTabProps> = ({
               alt="Código QR de WhatsApp"
               className="w-56 h-56 object-contain"
             />
-            <span className="text-[11px] font-extrabold text-eco-dark text-center">
+            <span className="text-xs font-extrabold text-eco-dark text-center">
               Abrí WhatsApp en tu teléfono → Dispositivos vinculados → Vincular un dispositivo
             </span>
           </div>
@@ -81,10 +81,10 @@ export const RaftingQrTab: React.FC<RaftingQrTabProps> = ({
             <p className="font-extrabold text-[#166534]">
               💡 En tablet / celular PWA NO necesitás abrir CMD ni ningún servidor
             </p>
-            <p className="text-[11px] text-eco-creamDark leading-relaxed">
+            <p className="text-xs text-eco-creamDark leading-relaxed">
               Usá directamente la pestaña <strong>Enviar Info</strong>: en 2 toques mandás el mensaje completo con ubicación y las 5 fotos desde el WhatsApp instalado en la tablet.
             </p>
-            <p className="text-[11px] text-eco-creamMuted leading-relaxed">
+            <p className="text-xs text-eco-creamMuted leading-relaxed">
               <strong>Opcional (solo si querés envío en segundo plano):</strong> el puente automático nunca se abre en la tablet; se deja corriendo 24/7 en la nube (por ejemplo en Render o Railway usando la carpeta <code className="font-mono">whatsapp-bridge</code>) o en una PC de oficina conectada a tu mismo Supabase. Una vez encendido ahí, la tablet se conecta sola por internet.
             </p>
           </div>
@@ -95,7 +95,7 @@ export const RaftingQrTab: React.FC<RaftingQrTabProps> = ({
             <button
               type="button"
               onClick={() => raftingWhatsappService.requestLogoutOrNewQr()}
-              className="text-[11px] text-[#991B1B] hover:underline font-bold"
+              className="text-xs text-[#991B1B] hover:underline font-bold"
             >
               Cerrar sesión de este número / Cambiar WhatsApp
             </button>
@@ -139,7 +139,7 @@ export const RaftingQrTab: React.FC<RaftingQrTabProps> = ({
         {bridgeConfig.provider === 'bridge' ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="text-[11px] font-bold text-eco-creamDark block mb-1">
+              <label className="text-xs font-bold text-eco-creamDark block mb-1">
                 URL del Servidor QR (Local o Nube)
               </label>
               <input
@@ -153,7 +153,7 @@ export const RaftingQrTab: React.FC<RaftingQrTabProps> = ({
               />
             </div>
             <div>
-              <label className="text-[11px] font-bold text-eco-creamDark block mb-1">
+              <label className="text-xs font-bold text-eco-creamDark block mb-1">
                 Pausa entre cada mensaje (ms)
               </label>
               <input
@@ -175,7 +175,7 @@ export const RaftingQrTab: React.FC<RaftingQrTabProps> = ({
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             <div>
-              <label className="text-[11px] font-bold text-eco-creamDark block mb-1">
+              <label className="text-xs font-bold text-eco-creamDark block mb-1">
                 Evolution API URL
               </label>
               <input
@@ -189,7 +189,7 @@ export const RaftingQrTab: React.FC<RaftingQrTabProps> = ({
               />
             </div>
             <div>
-              <label className="text-[11px] font-bold text-eco-creamDark block mb-1">
+              <label className="text-xs font-bold text-eco-creamDark block mb-1">
                 API Key
               </label>
               <input
@@ -203,7 +203,7 @@ export const RaftingQrTab: React.FC<RaftingQrTabProps> = ({
               />
             </div>
             <div>
-              <label className="text-[11px] font-bold text-eco-creamDark block mb-1">
+              <label className="text-xs font-bold text-eco-creamDark block mb-1">
                 Nombre de Instancia
               </label>
               <input

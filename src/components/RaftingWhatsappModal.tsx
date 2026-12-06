@@ -388,12 +388,12 @@ export const RaftingWhatsappModal: React.FC<Props> = ({
                 <h2 id={titleId} className="text-sm sm:text-base font-black tracking-tight text-eco-dark truncate">
                   Info Rafting (Pomelos Tour)
                 </h2>
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold border bg-[#DCFCE7] text-[#166534] border-[#86EFAC]">
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold border bg-[#DCFCE7] text-[#166534] border-[#86EFAC]">
                   <span className="w-1.5 h-1.5 rounded-full bg-eco-leaf" />
                   <span>{bridgeState.whatsappReady ? 'Servidor Auto Activo' : 'Listo en Tablet'}</span>
                 </span>
               </div>
-              <p className="text-[11px] text-eco-creamMuted truncate">
+              <p className="text-xs text-eco-creamMuted truncate">
                 Enviá ubicación, info completa y las {imageSteps.length} fotos directo desde la tablet sin abrir servidor
               </p>
             </div>
@@ -478,7 +478,7 @@ export const RaftingWhatsappModal: React.FC<Props> = ({
                       <span>WhatsApp del Cliente</span>
                     </label>
                     {formattedPhone && (
-                      <span className="text-[11px] font-mono text-[#166534] bg-[#DCFCE7] px-2.5 py-0.5 rounded-full border border-[#86EFAC] font-bold">
+                      <span className="text-xs font-mono text-[#166534] bg-[#DCFCE7] px-2.5 py-0.5 rounded-full border border-[#86EFAC] font-bold">
                         +{formattedPhone}
                       </span>
                     )}
@@ -516,7 +516,7 @@ export const RaftingWhatsappModal: React.FC<Props> = ({
                     />
                   </div>
 
-                  <p className="text-[11px] text-eco-creamMuted">
+                  <p className="text-xs text-eco-creamMuted">
                     Escribí característica + número (sin 0 ni 15). Funciona directo con WhatsApp de tu tablet o celular, sin necesidad de abrir CMD ni servidores.
                   </p>
                 </div>
@@ -583,7 +583,7 @@ export const RaftingWhatsappModal: React.FC<Props> = ({
                     <span className="text-xs font-black uppercase tracking-wider text-eco-dark">
                       Envío Express en 2 Toques (Sin Servidor)
                     </span>
-                    <span className="text-[10px] font-bold text-[#166534] bg-[#DCFCE7] px-2 py-0.5 rounded-full">
+                    <span className="text-xs font-bold text-[#166534] bg-[#DCFCE7] px-2 py-0.5 rounded-full">
                       100% Tablet PWA
                     </span>
                   </div>
@@ -603,7 +603,7 @@ export const RaftingWhatsappModal: React.FC<Props> = ({
                       </span>
                       <div>
                         <div className="leading-tight">Abrir WhatsApp con Textos, Mapa y Contacto</div>
-                        <div className="text-[10px] font-medium text-white/70 mt-0.5">
+                        <div className="text-xs font-medium text-white/70 mt-0.5">
                           Abre el chat del cliente listo para tocar Enviar
                         </div>
                       </div>
@@ -632,7 +632,7 @@ export const RaftingWhatsappModal: React.FC<Props> = ({
                             ? `Preparando las ${imageSteps.length} fotos...`
                             : `Compartir las ${imageSteps.length} Fotos del Camino a WhatsApp`}
                         </div>
-                        <div className="text-[10px] font-semibold text-eco-dark/70 mt-0.5">
+                        <div className="text-xs font-semibold text-eco-dark/70 mt-0.5">
                           Elegí el chat en WhatsApp y se mandan juntas con la indicación del poste
                         </div>
                       </div>
@@ -689,7 +689,7 @@ export const RaftingWhatsappModal: React.FC<Props> = ({
                           className="w-full h-24 object-cover"
                         />
                         <div className="p-2 flex items-center justify-between gap-1">
-                          <span className="text-[10px] font-bold text-eco-dark truncate">
+                          <span className="text-xs font-bold text-eco-dark truncate">
                             {step.title}
                           </span>
                           <Download className="w-3.5 h-3.5 text-eco-dark shrink-0 opacity-70 group-hover:opacity-100" />
@@ -709,7 +709,7 @@ export const RaftingWhatsappModal: React.FC<Props> = ({
                   <button
                     type="button"
                     onClick={() => setActiveTab('steps')}
-                    className="text-[11px] font-bold text-eco-dark hover:underline"
+                    className="text-xs font-bold text-eco-dark hover:underline"
                   >
                     Editar mensajes o fotos →
                   </button>
@@ -722,7 +722,7 @@ export const RaftingWhatsappModal: React.FC<Props> = ({
                       className="p-2.5 rounded-2xl bg-eco-surface border border-black/[0.05] flex items-center justify-between gap-2.5 text-xs"
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
-                        <span className="w-6 h-6 rounded-full bg-eco-dark text-eco-gold font-black text-[11px] flex items-center justify-center shrink-0">
+                        <span className="w-6 h-6 rounded-full bg-eco-dark text-eco-gold font-black text-xs flex items-center justify-center shrink-0">
                           {idx + 1}
                         </span>
                         {step.type === 'image' && step.imageUrl && (
@@ -734,7 +734,7 @@ export const RaftingWhatsappModal: React.FC<Props> = ({
                         )}
                         <div className="min-w-0">
                           <p className="font-bold text-eco-dark truncate">{step.title}</p>
-                          <p className="text-[11px] text-eco-creamMuted truncate">
+                          <p className="text-xs text-eco-creamMuted truncate">
                             {step.type === 'text' && step.text}
                             {step.type === 'image' && (step.text || 'Foto de referencia del camino')}
                             {step.type === 'contact' &&

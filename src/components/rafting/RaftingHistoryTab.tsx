@@ -22,7 +22,7 @@ export const RaftingHistoryTab: React.FC<RaftingHistoryTabProps> = ({
           <button
             type="button"
             onClick={onClearHistory}
-            className="text-[11px] text-[#991B1B] hover:underline font-bold"
+            className="text-xs text-[#991B1B] hover:underline font-bold"
           >
             Limpiar historial
           </button>
@@ -46,12 +46,12 @@ export const RaftingHistoryTab: React.FC<RaftingHistoryTabProps> = ({
                     +{item.formattedPhone}
                   </span>
                   {item.clientLabel && (
-                    <span className="px-2.5 py-0.5 rounded-full bg-eco-gold text-eco-dark text-[10px] font-bold">
+                    <span className="px-2.5 py-0.5 rounded-full bg-eco-gold text-eco-dark text-xs font-bold">
                       {item.clientLabel}
                     </span>
                   )}
                 </div>
-                <p className="text-[11px] text-eco-creamMuted mt-0.5">
+                <p className="text-xs text-eco-creamMuted mt-0.5">
                   {new Date(item.sentAt).toLocaleString('es-AR', {
                     day: '2-digit',
                     month: '2-digit',
@@ -71,7 +71,7 @@ export const RaftingHistoryTab: React.FC<RaftingHistoryTabProps> = ({
               <button
                 type="button"
                 onClick={() => onResend(item)}
-                className="px-3.5 py-1.5 rounded-full bg-eco-dark hover:bg-eco-forestLight text-white text-[11px] font-bold shrink-0"
+                className="px-3.5 py-1.5 rounded-full bg-eco-dark hover:bg-eco-forestLight text-white text-xs font-bold shrink-0"
               >
                 Reenviar
               </button>

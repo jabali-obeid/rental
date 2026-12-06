@@ -27,7 +27,7 @@ export const ClosingsHistoryTab: React.FC<ClosingsHistoryTabProps> = ({
           <History className="w-4 h-4 text-eco-dark" />
           <span>Cierres de Caja Guardados ({closings.length})</span>
         </h3>
-        <span className="text-[11px] text-eco-creamMuted">Persistidos en la nube Supabase</span>
+        <span className="text-xs text-eco-creamMuted">Persistidos en la nube Supabase</span>
       </div>
 
       {closings.length === 0 ? (
@@ -58,7 +58,7 @@ export const ClosingsHistoryTab: React.FC<ClosingsHistoryTabProps> = ({
                 <div className="flex items-start justify-between gap-3 pb-3 border-b border-black/[0.06]">
                   <div>
                     <div className="flex items-center gap-2">
-                      <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-eco-gold text-eco-dark">
+                      <span className="px-2.5 py-0.5 rounded-full text-xs font-black uppercase tracking-wider bg-eco-gold text-eco-dark">
                         Cierre de Caja
                       </span>
                       <span className="text-xs text-eco-creamMuted flex items-center gap-1">
@@ -69,7 +69,7 @@ export const ClosingsHistoryTab: React.FC<ClosingsHistoryTabProps> = ({
                     <h4 className="text-sm font-extrabold text-eco-dark mt-1 capitalize">
                       {c.dateLabel}
                     </h4>
-                    <div className="text-[11px] text-eco-creamMuted flex items-center gap-1.5 mt-0.5">
+                    <div className="text-xs text-eco-creamMuted flex items-center gap-1.5 mt-0.5">
                       <UserCheck className="w-3 h-3 text-eco-leaf" />
                       <span>Cerrado por: <strong className="text-eco-dark">{c.closedBy}</strong></span>
                       <span>•</span>
@@ -78,7 +78,7 @@ export const ClosingsHistoryTab: React.FC<ClosingsHistoryTabProps> = ({
                   </div>
 
                   <div className="text-right">
-                    <span className="text-[10px] uppercase font-bold text-eco-creamMuted block">Balance Neto</span>
+                    <span className="text-xs uppercase font-bold text-eco-creamMuted block">Balance Neto</span>
                     <div className="text-lg font-black text-[#166534] font-mono">
                       ${c.balanceNeto.toLocaleString()}
                     </div>
@@ -87,14 +87,14 @@ export const ClosingsHistoryTab: React.FC<ClosingsHistoryTabProps> = ({
 
                 {/* RENTAL BREAKDOWN BY CATEGORY */}
                 <div className="p-3 rounded-2xl bg-eco-surface border border-black/[0.05] space-y-1.5">
-                  <span className="text-[10px] uppercase font-bold text-eco-creamMuted block tracking-wider">
+                  <span className="text-xs uppercase font-bold text-eco-creamMuted block tracking-wider">
                     Detalle de Alquileres por Vehículo ({c.totalRentals})
                   </span>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 text-xs">
                     {closingBreakdown.map((item) => (
                       <div
                         key={item.categoryId}
-                        className="flex items-center justify-between text-[11px] py-0.5 border-b border-black/[0.04] last:border-b-0"
+                        className="flex items-center justify-between text-xs py-0.5 border-b border-black/[0.04] last:border-b-0"
                       >
                         <span className="text-eco-creamDark truncate pr-2">
                           Alquileres de {item.categoryName}:
@@ -114,19 +114,19 @@ export const ClosingsHistoryTab: React.FC<ClosingsHistoryTabProps> = ({
                 {/* METHOD BREAKDOWN PILLS */}
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs font-mono">
                   <div className="p-2.5 rounded-2xl bg-eco-surface border border-black/[0.05]">
-                    <span className="text-[10px] text-[#166534] block uppercase font-sans font-bold">Efectivo</span>
+                    <span className="text-xs text-[#166534] block uppercase font-sans font-bold">Efectivo</span>
                     <span className="font-bold text-eco-dark">${c.totalEfectivo.toLocaleString()}</span>
                   </div>
                   <div className="p-2.5 rounded-2xl bg-eco-surface border border-black/[0.05]">
-                    <span className="text-[10px] text-eco-creamDark block uppercase font-sans font-bold">Transferencias</span>
+                    <span className="text-xs text-eco-creamDark block uppercase font-sans font-bold">Transferencias</span>
                     <span className="font-bold text-eco-dark">${c.totalTransferencia.toLocaleString()}</span>
                   </div>
                   <div className="p-2.5 rounded-2xl bg-eco-surface border border-black/[0.05]">
-                    <span className="text-[10px] text-eco-creamDark block uppercase font-sans font-bold">Tarjetas</span>
+                    <span className="text-xs text-eco-creamDark block uppercase font-sans font-bold">Tarjetas</span>
                     <span className="font-bold text-eco-dark">${c.totalTarjeta.toLocaleString()}</span>
                   </div>
                   <div className="p-2.5 rounded-2xl bg-[#FEE2E2]/60 border border-[#FCA5A5]">
-                    <span className="text-[10px] text-[#991B1B] block uppercase font-sans font-bold">Gastos</span>
+                    <span className="text-xs text-[#991B1B] block uppercase font-sans font-bold">Gastos</span>
                     <span className="font-bold text-[#991B1B]">-${c.totalEgresos.toLocaleString()}</span>
                   </div>
                 </div>

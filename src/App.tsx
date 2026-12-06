@@ -172,6 +172,7 @@ export function App() {
         activeTab={activeTab}
         onChangeTab={handleTabChange}
         activeRentalsCount={activeRentals.length}
+        onOpenNewRental={() => setIsNewRentalOpen(true)}
       />
 
       {/* Lazy-loaded Modals (chunks fetched only when opened) */}

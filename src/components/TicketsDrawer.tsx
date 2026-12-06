@@ -88,15 +88,17 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
           onPointerCancel={handlePointerReset}
           aria-label="Abrir menú rápido de ventas y tickets"
           style={{ touchAction: 'pan-y' }}
-          className="fixed right-0 top-1/2 -translate-y-1/2 z-30 flex flex-col items-center gap-1.5 py-3 pl-2.5 pr-2 rounded-l-2xl bg-eco-dark text-white border border-r-0 border-black/15 shadow-[-6px_4px_20px_rgb(0,0,0,0.16)] hover:bg-eco-forestLight active:scale-95 transition-all"
+          // Celular/tablet: píldora abajo a la derecha, sobre la barra, para no tapar las tarjetas.
+          // Escritorio: pestaña en el borde derecho.
+          className="fixed z-30 bg-eco-dark text-white border border-black/15 hover:bg-eco-forestLight active:scale-95 transition-all flex items-center gap-1.5 right-3 bottom-[calc(84px+env(safe-area-inset-bottom))] min-h-[44px] px-3.5 rounded-full shadow-[0_6px_18px_rgb(0,0,0,0.22)] lg:right-0 lg:bottom-auto lg:top-1/2 lg:-translate-y-1/2 lg:flex-col lg:min-h-0 lg:py-3 lg:pl-2.5 lg:pr-2 lg:rounded-none lg:rounded-l-2xl lg:border-r-0"
         >
-          <IconChevronLeft className="w-4 h-4 text-eco-gold" />
+          <IconChevronLeft className="w-4 h-4 text-eco-gold hidden lg:block" />
           <IconTicket className="w-4 h-4 text-eco-gold" />
-          <span className="text-[10px] font-black tracking-wider uppercase [writing-mode:vertical-rl] rotate-180">
+          <span className="text-xs font-black tracking-wider uppercase lg:[writing-mode:vertical-rl] lg:rotate-180">
             Tickets
           </span>
           {totalToday > 0 && (
-            <span className="px-1.5 py-0.5 rounded-full bg-eco-gold text-eco-dark text-[10px] font-black tabular-nums leading-none">
+            <span className="px-1.5 py-0.5 rounded-full bg-eco-gold text-eco-dark text-xs font-black tabular-nums leading-none">
               {totalToday}
             </span>
           )}
@@ -139,11 +141,11 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
                 <h2 id={titleId} className="text-base font-black tracking-tight text-eco-dark truncate">
                   Ventas y Tickets
                 </h2>
-                <span className="px-2 py-0.5 rounded-full bg-eco-gold text-eco-dark text-[11px] font-black tabular-nums">
+                <span className="px-2 py-0.5 rounded-full bg-eco-gold text-eco-dark text-xs font-black tabular-nums">
                   {totalToday}
                 </span>
               </div>
-              <p className="text-[11px] text-eco-creamMuted truncate">
+              <p className="text-xs text-eco-creamMuted truncate">
                 Caja hoy: <strong className="text-[#166534] font-mono">${totalRevenueToday.toLocaleString()}</strong>
               </p>
             </div>
@@ -181,7 +183,7 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
             <button
               type="button"
               onClick={() => setPaymentMethod('efectivo')}
-              className={`min-h-[38px] rounded-full text-[11px] font-bold flex items-center justify-center gap-1 transition-all ${
+              className={`min-h-[38px] rounded-full text-xs font-bold flex items-center justify-center gap-1 transition-all ${
                 paymentMethod === 'efectivo'
                   ? 'bg-eco-dark text-white shadow-sm'
                   : 'text-eco-creamDark hover:text-eco-dark'
@@ -192,7 +194,7 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
             <button
               type="button"
               onClick={() => setPaymentMethod('transferencia')}
-              className={`min-h-[38px] rounded-full text-[11px] font-bold flex items-center justify-center gap-1 transition-all ${
+              className={`min-h-[38px] rounded-full text-xs font-bold flex items-center justify-center gap-1 transition-all ${
                 paymentMethod === 'transferencia'
                   ? 'bg-eco-dark text-white shadow-sm'
                   : 'text-eco-creamDark hover:text-eco-dark'
@@ -203,7 +205,7 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
             <button
               type="button"
               onClick={() => setPaymentMethod('tarjeta')}
-              className={`min-h-[38px] rounded-full text-[11px] font-bold flex items-center justify-center gap-1 transition-all ${
+              className={`min-h-[38px] rounded-full text-xs font-bold flex items-center justify-center gap-1 transition-all ${
                 paymentMethod === 'tarjeta'
                   ? 'bg-eco-dark text-white shadow-sm'
                   : 'text-eco-creamDark hover:text-eco-dark'
@@ -219,10 +221,10 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
           {/* QUICK DIRECT SALES (NOT RENTALS) */}
           <div className="space-y-2.5">
             <div className="px-1 flex items-center justify-between">
-              <span className="text-[11px] font-black uppercase tracking-wider text-eco-creamMuted">
+              <span className="text-xs font-black uppercase tracking-wider text-eco-creamMuted">
                 Ventas Rápidas (No Alquiler)
               </span>
-              <span className="text-[10px] font-semibold text-[#166534]">Directo a Caja</span>
+              <span className="text-xs font-semibold text-[#166534]">Directo a Caja</span>
             </div>
 
             {/* Agua Caliente +1 ($2.000) */}
@@ -234,7 +236,7 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
                   </div>
                   <div className="min-w-0">
                     <h3 className="text-sm font-black text-eco-dark leading-tight">Agua Caliente</h3>
-                    <p className="text-[11px] text-eco-creamMuted">
+                    <p className="text-xs text-eco-creamMuted">
                       ${prices.aguaCaliente.toLocaleString()} c/u · Hoy: <strong>{counters.aguaCaliente}</strong>{' '}
                       <span className="text-[#166534] font-mono font-bold">
                         (${(counters.aguaCaliente * prices.aguaCaliente).toLocaleString()})
@@ -276,11 +278,11 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
                       <h3 className="text-sm font-black text-eco-dark leading-tight">Funda</h3>
-                      <span className="px-1.5 py-0.5 rounded-full bg-eco-surface text-[9px] font-bold uppercase text-eco-creamDark">
+                      <span className="px-1.5 py-0.5 rounded-full bg-eco-surface text-xs font-bold uppercase text-eco-creamDark">
                         Venta
                       </span>
                     </div>
-                    <p className="text-[11px] text-eco-creamMuted">
+                    <p className="text-xs text-eco-creamMuted">
                       ${prices.bolsaCelular.toLocaleString()} c/u · Hoy: <strong>{counters.bolsaCelular}</strong>{' '}
                       <span className="text-[#166534] font-mono font-bold">
                         (${(counters.bolsaCelular * prices.bolsaCelular).toLocaleString()})
@@ -316,7 +318,7 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
           {/* PARK TICKETS (WITH 10M TIMER) */}
           <div className="space-y-3 pt-1">
             <div className="px-1">
-              <span className="text-[11px] font-black uppercase tracking-wider text-eco-creamMuted">
+              <span className="text-xs font-black uppercase tracking-wider text-eco-creamMuted">
                 Tickets de Parque (10 min)
               </span>
             </div>

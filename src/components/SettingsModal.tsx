@@ -152,7 +152,7 @@ export const SettingsModal: React.FC<Props> = ({ isOpen, onClose, onOpenRaftingC
             </div>
             <div>
               <h3 id={titleId} className="text-sm font-extrabold text-eco-dark">Configuración - Eco Aventura</h3>
-              <p className="text-[11px] text-eco-creamMuted">Multi-dispositivo, sonido y base de datos</p>
+              <p className="text-xs text-eco-creamMuted">Multi-dispositivo, sonido y base de datos</p>
             </div>
           </div>
           <button
@@ -220,14 +220,14 @@ export const SettingsModal: React.FC<Props> = ({ isOpen, onClose, onOpenRaftingC
                     <button
                       onClick={handleManualSync}
                       disabled={isSyncing}
-                      className="px-2.5 py-1 rounded-full bg-white hover:bg-eco-dark hover:text-white text-eco-dark border border-black/10 text-[10px] font-bold flex items-center gap-1 active:scale-95 transition-all"
+                      className="px-2.5 py-1 rounded-full bg-white hover:bg-eco-dark hover:text-white text-eco-dark border border-black/10 text-xs font-bold flex items-center gap-1 active:scale-95 transition-all"
                     >
                       <RefreshCw className={`w-3 h-3 ${isSyncing ? 'animate-spin' : ''}`} />
                       <span>{isSyncing ? 'Sincronizando...' : 'Sincronizar ahora'}</span>
                     </button>
                   )}
                 </div>
-                <p className="text-[11px] opacity-90 leading-relaxed">
+                <p className="text-xs opacity-90 leading-relaxed">
                   {isConnected
                     ? 'Todos los celulares y computadoras conectados a esta misma base de datos verán los alquileres, flota y caja en tiempo real.'
                     : 'Para que dos o más dispositivos sincronicen en simultáneo, ingresa las credenciales de tu proyecto Supabase a continuación.'}
@@ -241,7 +241,7 @@ export const SettingsModal: React.FC<Props> = ({ isOpen, onClose, onOpenRaftingC
                     <Smartphone className="w-4 h-4 text-eco-dark" />
                     <span>Conectar otro celular al instante (Sin escribir claves)</span>
                   </div>
-                  <p className="text-[11px] text-eco-creamMuted">
+                  <p className="text-xs text-eco-creamMuted">
                     Copia este enlace y ábrelo o envíalo por WhatsApp al otro teléfono. Se configurará y sincronizará en tiempo real de forma 100% automática:
                   </p>
                   <button
@@ -309,7 +309,7 @@ export const SettingsModal: React.FC<Props> = ({ isOpen, onClose, onOpenRaftingC
                   <Volume2 className="w-4 h-4 text-eco-dark" />
                   <span>Sintetizador Web Audio API</span>
                 </div>
-                <p className="text-[11px] text-eco-creamMuted">
+                <p className="text-xs text-eco-creamMuted">
                   Las alertas y alarmas se generan por hardware directamente en el altavoz del celular, garantizando funcionamiento instantáneo en playa o parque sin conexión.
                 </p>
               </div>
@@ -346,7 +346,7 @@ export const SettingsModal: React.FC<Props> = ({ isOpen, onClose, onOpenRaftingC
                     <span>Sincronización Google Sheets (Excel)</span>
                   </div>
                   <span
-                    className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${isGoogleSheetsConfigured()
+                    className={`text-xs font-bold px-2 py-0.5 rounded-full ${isGoogleSheetsConfigured()
                       ? 'bg-emerald-100 text-emerald-800'
                       : 'bg-zinc-200 text-zinc-600'
                       }`}
@@ -354,7 +354,7 @@ export const SettingsModal: React.FC<Props> = ({ isOpen, onClose, onOpenRaftingC
                     {isGoogleSheetsConfigured() ? 'Activo' : 'Sin configurar'}
                   </span>
                 </div>
-                <p className="text-[11px] text-eco-creamMuted">
+                <p className="text-xs text-eco-creamMuted">
                   Escribe cada alquiler en su pestaña (CARROS, KARTING, MONOPATIN, KAYAK) y lo pinta de rosa al devolverlo.
                 </p>
                 <input
@@ -384,12 +384,12 @@ export const SettingsModal: React.FC<Props> = ({ isOpen, onClose, onOpenRaftingC
                   </button>
                 </div>
                 {sheetsStatus && (
-                  <p className="text-[11px] font-semibold text-emerald-700">{sheetsStatus}</p>
+                  <p className="text-xs font-semibold text-emerald-700">{sheetsStatus}</p>
                 )}
               </div>
 
               <div className="p-3 rounded-2xl bg-eco-surface border border-black/[0.06] text-xs text-eco-creamMuted">
-                <p className="text-[11px]">
+                <p className="text-xs">
                   Herramientas de respaldo local y restauración para la flota de Eco Aventura.
                 </p>
               </div>
@@ -403,7 +403,7 @@ export const SettingsModal: React.FC<Props> = ({ isOpen, onClose, onOpenRaftingC
                   <Download className="w-4 h-4 text-eco-dark" />
                   <span>Descargar Backup JSON Completo</span>
                 </div>
-                <span className="inline-flex items-center gap-1 text-[10px] text-eco-creamMuted font-semibold">
+                <span className="inline-flex items-center gap-1 text-xs text-eco-creamMuted font-semibold">
                   <Lock className="w-3 h-3" />
                   <span>Requiere PIN</span>
                 </span>
@@ -422,7 +422,7 @@ export const SettingsModal: React.FC<Props> = ({ isOpen, onClose, onOpenRaftingC
                     <Send className="w-4 h-4 text-eco-dark" />
                     <span>Plantillas de Rafting (Pomelos) y WhatsApp QR</span>
                   </div>
-                  <span className="text-[10px] font-extrabold text-eco-dark">Editar 12 mensajes / QR</span>
+                  <span className="text-xs font-extrabold text-eco-dark">Editar 12 mensajes / QR</span>
                 </button>
               )}
 
@@ -435,7 +435,7 @@ export const SettingsModal: React.FC<Props> = ({ isOpen, onClose, onOpenRaftingC
                   <RefreshCw className="w-4 h-4 text-[#D97706]" />
                   <span>Reiniciar Operación a Cero (0km)</span>
                 </div>
-                <span className="inline-flex items-center gap-1 text-[10px] text-[#92400E] font-semibold">
+                <span className="inline-flex items-center gap-1 text-xs text-[#92400E] font-semibold">
                   <Lock className="w-3 h-3" />
                   <span>Requiere PIN</span>
                 </span>

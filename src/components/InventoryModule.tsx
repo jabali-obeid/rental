@@ -128,19 +128,19 @@ export const InventoryModule: React.FC<Props> = ({ units, categories }) => {
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <div className="p-4 rounded-[24px] bg-white border border-black/[0.05] shadow-[0_8px_30px_rgb(0,0,0,0.04)] text-center">
           <div className="text-2xl font-bold text-eco-dark">{counts.disponible}</div>
-          <div className="text-[10px] font-bold text-[#166534] uppercase tracking-wider mt-0.5">Disponibles</div>
+          <div className="text-xs font-bold text-[#166534] uppercase tracking-wider mt-0.5">Disponibles</div>
         </div>
         <div className="p-4 rounded-[24px] bg-white border border-black/[0.05] shadow-[0_8px_30px_rgb(0,0,0,0.04)] text-center">
           <div className="text-2xl font-bold text-eco-dark">{counts.alquilado}</div>
-          <div className="text-[10px] font-bold text-[#92400E] uppercase tracking-wider mt-0.5">Alquilados</div>
+          <div className="text-xs font-bold text-[#92400E] uppercase tracking-wider mt-0.5">Alquilados</div>
         </div>
         <div className="p-4 rounded-[24px] bg-white border border-black/[0.05] shadow-[0_8px_30px_rgb(0,0,0,0.04)] text-center">
           <div className="text-2xl font-bold text-[#D97706]">{counts.mantenimiento}</div>
-          <div className="text-[10px] font-bold text-[#92400E] uppercase tracking-wider mt-0.5">Taller</div>
+          <div className="text-xs font-bold text-[#92400E] uppercase tracking-wider mt-0.5">Taller</div>
         </div>
         <div className="p-4 rounded-[24px] bg-eco-dark text-white shadow-[0_8px_30px_rgb(0,0,0,0.06)] text-center">
           <div className="text-2xl font-bold text-eco-gold">{counts.total}</div>
-          <div className="text-[10px] font-bold text-white/75 uppercase tracking-wider mt-0.5">Total Flota</div>
+          <div className="text-xs font-bold text-white/75 uppercase tracking-wider mt-0.5">Total Flota</div>
         </div>
       </div>
 
@@ -231,13 +231,13 @@ export const InventoryModule: React.FC<Props> = ({ units, categories }) => {
                 <div>
                   <div className="flex items-center gap-2">
                     <h4 className="text-sm font-bold text-eco-dark leading-tight">{u.name}</h4>
-                    <span className="text-[10px] px-2.5 py-0.5 rounded-full font-semibold bg-eco-surface text-eco-creamDark border border-black/[0.06]">
+                    <span className="text-xs px-2.5 py-0.5 rounded-full font-semibold bg-eco-surface text-eco-creamDark border border-black/[0.06]">
                       {category?.name}
                     </span>
                   </div>
 
                   {u.notes && (
-                    <p className="text-[11px] text-[#92400E] mt-0.5 flex items-center gap-1">
+                    <p className="text-xs text-[#92400E] mt-0.5 flex items-center gap-1">
                       <Wrench className="w-3 h-3" />
                       <span>{u.notes}</span>
                     </p>
@@ -464,7 +464,7 @@ export const InventoryModule: React.FC<Props> = ({ units, categories }) => {
                         <span className="font-extrabold">{c.name}</span>
                       </span>
                       {isDaily && (
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-eco-gold text-eco-dark">
+                        <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-eco-gold text-eco-dark">
                           Por Día
                         </span>
                       )}
@@ -473,7 +473,7 @@ export const InventoryModule: React.FC<Props> = ({ units, categories }) => {
                     {isDaily ? (
                       <div className="grid grid-cols-2 gap-2 text-xs">
                         <div>
-                          <label className="text-[10px] text-[#166534] font-bold block mb-0.5">Efectivo por día ($)</label>
+                          <label className="text-xs text-[#166534] font-bold block mb-0.5">Efectivo por día ($)</label>
                           <input
                             type="number"
                             step="100"
@@ -490,7 +490,7 @@ export const InventoryModule: React.FC<Props> = ({ units, categories }) => {
                           />
                         </div>
                         <div>
-                          <label className="text-[10px] text-eco-creamDark font-bold block mb-0.5">Digital por día ($)</label>
+                          <label className="text-xs text-eco-creamDark font-bold block mb-0.5">Digital por día ($)</label>
                           <input
                             type="number"
                             step="100"
@@ -511,12 +511,12 @@ export const InventoryModule: React.FC<Props> = ({ units, categories }) => {
                       <>
                     {/* Precios Efectivo */}
                     <div className="space-y-1">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-[#166534] flex items-center gap-1">
+                      <span className="text-xs font-bold uppercase tracking-wider text-[#166534] flex items-center gap-1">
                         💵 Tarifas en Efectivo:
                       </span>
                       <div className="grid grid-cols-2 gap-2 text-xs">
                         <div>
-                          <label className="text-[10px] text-eco-creamMuted block mb-0.5">Efectivo 30 min ($)</label>
+                          <label className="text-xs text-eco-creamMuted block mb-0.5">Efectivo 30 min ($)</label>
                           <input
                             type="number"
                             step="100"
@@ -532,7 +532,7 @@ export const InventoryModule: React.FC<Props> = ({ units, categories }) => {
                           />
                         </div>
                         <div>
-                          <label className="text-[10px] text-eco-creamMuted block mb-0.5">Efectivo 1 hora ($)</label>
+                          <label className="text-xs text-eco-creamMuted block mb-0.5">Efectivo 1 hora ($)</label>
                           <input
                             type="number"
                             step="100"
@@ -552,12 +552,12 @@ export const InventoryModule: React.FC<Props> = ({ units, categories }) => {
 
                     {/* Precios Transferencia / Tarjeta */}
                     <div className="space-y-1 pt-2 border-t border-black/[0.06]">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-eco-creamDark flex items-center gap-1">
+                      <span className="text-xs font-bold uppercase tracking-wider text-eco-creamDark flex items-center gap-1">
                         📲 Tarifas Transferencia / Tarjeta:
                       </span>
                       <div className="grid grid-cols-2 gap-2 text-xs">
                         <div>
-                          <label className="text-[10px] text-eco-creamMuted block mb-0.5">Digital 30 min ($)</label>
+                          <label className="text-xs text-eco-creamMuted block mb-0.5">Digital 30 min ($)</label>
                           <input
                             type="number"
                             step="100"
@@ -573,7 +573,7 @@ export const InventoryModule: React.FC<Props> = ({ units, categories }) => {
                           />
                         </div>
                         <div>
-                          <label className="text-[10px] text-eco-creamMuted block mb-0.5">Digital 1 hora ($)</label>
+                          <label className="text-xs text-eco-creamMuted block mb-0.5">Digital 1 hora ($)</label>
                           <input
                             type="number"
                             step="100"
@@ -593,7 +593,7 @@ export const InventoryModule: React.FC<Props> = ({ units, categories }) => {
 
                     {/* Recargo por mora */}
                     <div className="pt-2 border-t border-black/[0.06]">
-                      <label className="text-[10px] text-[#991B1B] font-bold block mb-0.5">⏱️ Recargo por Mora c/10 min ($)</label>
+                      <label className="text-xs text-[#991B1B] font-bold block mb-0.5">⏱️ Recargo por Mora c/10 min ($)</label>
                       <input
                         type="number"
                         step="500"

@@ -12,7 +12,7 @@
 | `eco.card` | `#FFFFFF` | Superficie principal de tarjetas y modales |
 | `eco.surface` | `#F6F3EA` | Superficies secundarias, inputs, chips inactivos y bloques de resumen |
 | `eco.dark` | `#1C1C1C` | Texto principal, botones primarios, pills activos, badges de unidad |
-| `eco.creamMuted` | `#71706B` | Texto secundario, etiquetas y placeholders |
+| `eco.creamMuted` | `#63625D` | Texto secundario, etiquetas y placeholders |
 | `eco.creamDark` | `#52514E` | Texto de apoyo con mayor contraste |
 | `eco.gold` | `#F7D147` | Acento principal de marca, alertas de garantía, botón *Reservar* / *Info Rafting* |
 | `eco.leaf` | `#16A34A` | Estado activo / disponible / en tiempo |
@@ -21,18 +21,24 @@
 - **WAITING (`LISTO PARA INICIAR`):** Borde y badge `#F7D147`, caja de tiempo `#F9E27D/55`.
 - **GREEN (`EN TIEMPO`):** Badge `#DCFCE7` / `#166534`, caja de tiempo `#1C1C1C` texto blanco.
 - **YELLOW (`POR VENCER`, ≤ 5 min):** Borde `#F7D147`, badge `#FEF3C7` / `#92400E`.
-- **RED (`TIEMPO CUMPLIDO`):** Borde y anillo `rose-500`, badge `#FEE2E2` / `#991B1B`, botón finalizar `rose-600` (sin rebotes ni animaciones competidoras).
+- **RED (`EN MORA`):** Borde y anillo `rose-500`, badge `#FEE2E2` / `#991B1B`, botón "Finalizar y cobrar mora" `rose-700` a todo el ancho; "Reservar" pasa a botón de texto secundario.
+- Cada estado lleva además un ícono en el badge (pausa, check, temporizador, alerta): el color nunca es la única señal.
+- **Orden de la lista:** en mora, por iniciar, por vencer, en tiempo; dentro de cada grupo, el que vence antes va primero.
 
 ## Typography
-- **Font Family:** `Plus Jakarta Sans` (con fallback `sans-serif`).
+- **Texto:** `Hanken Grotesk` (`font-sans`). **Títulos h1–h3:** `Fraunces` (`font-display`).
+- **Tamaño mínimo:** 12 px (`text-xs`). Nada de `text-[9px]`, `text-[10px]` ni `text-[11px]`: la app se usa al sol, en celular.
+- **Placeholders:** color `eco.creamMuted`, peso normal, para que no parezcan datos cargados.
 - **Tabular Data:** Usar `font-mono` o `tabular-nums` en cronómetros, montos y porcentajes para evitar saltos de layout al actualizar cada segundo.
 
 ## Layout & Surfaces
 - **Cards & Modals:** `rounded-[28px]`, borde `border-black/[0.06]` o `border-black/[0.08]`, sombra suave `shadow-[0_8px_30px_rgb(0,0,0,0.04)]`.
 - **Pills & Buttons:** `rounded-full`, feedback táctil `active:scale-95` o `active:scale-[0.98]`.
-- **Modals & Feedback:** Todos los diálogos implementan `role="dialog"` / `role="alertdialog"`, `aria-modal="true"`, cierre con `Escape` (`useEscapeKey`), cierre por backdrop y notificaciones no bloqueantes vía `uiFeedback` (`FeedbackHost`).
+- **Modals & Feedback:** Todos los diálogos implementan `role="dialog"` / `role="alertdialog"`, `aria-modal="true"`, cierre con `Escape` (`useEscapeKey`) y notificaciones no bloqueantes vía `uiFeedback` (`FeedbackHost`).
 
 ## Motion & Accessibility
+- Los diálogos donde se carga plata (finalizar alquiler, cierre de caja) no se cierran al tocar el fondo: solo con la X o `Escape`.
+- Foco visible global: contorno `#1C1C1C` con halo `#F7D147` (`:focus-visible` en `src/index.css`).
 - Respetar `@media (prefers-reduced-motion: reduce)` en `src/index.css`.
 - Evitar `animate-bounce` y animaciones simultáneas en un mismo elemento.
 - Permitir zoom en móviles (`viewport` sin `user-scalable=no`).

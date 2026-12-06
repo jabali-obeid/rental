@@ -4,8 +4,9 @@ import { dataService } from '../services/dataService';
 import { soundService } from '../services/sound';
 import { uiFeedback } from '../services/uiFeedback';
 import { updateAdminPin } from '../services/pinService';
+import { isRentalWaitingStart } from '../hooks/useRentalTimer';
 import { ClosingsHistoryTab } from './cash/ClosingsHistoryTab';
-import { ShiftClosingModal } from './cash/ShiftClosingModal';
+import { ShiftClosingModal, cashDifferenceLabel } from './cash/ShiftClosingModal';
 import { ClosingDetailModal } from './cash/ClosingDetailModal';
 import {
   Banknote,
@@ -37,7 +38,10 @@ export const CashRegisterModule: React.FC<Props> = ({ movements, onLockAdmin }) 
   const [filterType, setFilterType] = useState<'all' | 'ingresos' | 'egresos'>('all');
   const [isShiftClosingOpen, setIsShiftClosingOpen] = useState<boolean>(false);
   const [closeStep, setCloseStep] = useState<'summary' | 'confirm'>('summary');
-  const [operatorName, setOperatorName] = useState<string>('Operador Eco Aventura');
+  const [operatorName, setOperatorName] = useState<string>(
+    () => localStorage.getItem('rentflow_last_operator') || ''
+  );
+  const [countedCash, setCountedCash] = useState<string>('');
   const [closingNotes, setClosingNotes] = useState<string>('');
   const [isProcessingClose, setIsProcessingClose] = useState<boolean>(false);
   const [copied, setCopied] = useState<boolean>(false);
@@ -85,6 +89,10 @@ export const CashRegisterModule: React.FC<Props> = ({ movements, onLockAdmin }) 
   const [expensePaymentMethod, setExpensePaymentMethod] = useState<PaymentMethod>('efectivo');
 
   const summary = dataService.getCashShiftSummary();
+  const activeRentals = dataService.getRentals().filter((r) => r.status === 'activo');
+  const overdueRentals = activeRentals.filter(
+    (r) => !isRentalWaitingStart(r) && new Date(r.expectedEndTime).getTime() < Date.now()
+  ).length;
   const closings = dataService.getDailyClosings();
 
   const handleRegisterExpense = (e: React.FormEvent) => {
@@ -202,11 +210,18 @@ export const CashRegisterModule: React.FC<Props> = ({ movements, onLockAdmin }) 
   const handleConfirmCloseCash = async () => {
     setIsProcessingClose(true);
     try {
-      const closed = await dataService.closeDailyCash(operatorName.trim(), closingNotes.trim());
+      const counted = Number(countedCash) || 0;
+      const diff = counted - summary.totalEfectivo;
+      const countLine = `Arqueo: efectivo contado $${counted.toLocaleString('es-AR')} (debía haber $${summary.totalEfectivo.toLocaleString('es-AR')}). ${cashDifferenceLabel(diff)}.`;
+      const notes = [countLine, closingNotes.trim()].filter(Boolean).join('\n');
+      const name = operatorName.trim();
+      const closed = await dataService.closeDailyCash(name, notes);
+      localStorage.setItem('rentflow_last_operator', name);
       soundService.playCashRegister();
       setIsShiftClosingOpen(false);
       setCloseStep('summary');
       setClosingNotes('');
+      setCountedCash('');
       // Switch to history tab to show the recorded closing
       setSubTab('history');
       setSelectedClosing(closed);
@@ -312,7 +327,7 @@ export const CashRegisterModule: React.FC<Props> = ({ movements, onLockAdmin }) 
           >
             <Banknote className={`w-4 h-4 ${subTab === 'today' ? 'text-eco-gold' : 'text-eco-dark'}`} />
             <span>Caja del Día Actual</span>
-            <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${
+            <span className={`px-2 py-0.5 rounded-full text-xs font-mono font-bold ${
               subTab === 'today' ? 'bg-eco-gold text-eco-dark' : 'bg-eco-surface text-eco-dark'
             }`}>
               ${summary.balanceNeto.toLocaleString()}
@@ -329,7 +344,7 @@ export const CashRegisterModule: React.FC<Props> = ({ movements, onLockAdmin }) 
           >
             <History className={`w-4 h-4 ${subTab === 'history' ? 'text-eco-gold' : 'text-eco-creamDark'}`} />
             <span>Historial de Cierres</span>
-            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+            <span className={`px-2 py-0.5 rounded-full text-xs font-bold ${
               subTab === 'history' ? 'bg-eco-gold text-eco-dark' : 'bg-eco-surface text-eco-creamDark'
             }`}>
               {closings.length}
@@ -338,18 +353,6 @@ export const CashRegisterModule: React.FC<Props> = ({ movements, onLockAdmin }) 
         </div>
 
         <div className="flex items-center gap-2 px-1">
-          {subTab === 'today' && (
-            <button
-              onClick={() => {
-                setCloseStep('summary');
-                setIsShiftClosingOpen(true);
-              }}
-              className="flex-1 sm:flex-initial px-4 py-2.5 rounded-full bg-eco-gold hover:bg-[#f0c62d] text-eco-dark font-extrabold text-xs shadow-sm flex items-center justify-center gap-2 active:scale-95 transition-all"
-            >
-              <Lock className="w-3.5 h-3.5" />
-              <span>Arqueo y Cerrar Caja</span>
-            </button>
-          )}
           <button
             type="button"
             onClick={() => {
@@ -393,7 +396,7 @@ export const CashRegisterModule: React.FC<Props> = ({ movements, onLockAdmin }) 
                 <h3 className="text-xs font-extrabold uppercase tracking-wider text-eco-dark">
                   Cambiar PIN de Administración
                 </h3>
-                <p className="text-[11px] text-eco-creamMuted">
+                <p className="text-xs text-eco-creamMuted">
                   Protege Caja, Métricas, descarga de Backup y Reinicio a Cero
                 </p>
               </div>
@@ -468,49 +471,49 @@ export const CashRegisterModule: React.FC<Props> = ({ movements, onLockAdmin }) 
             {/* Efectivo en mano */}
             <div className="p-4 rounded-[24px] bg-white border border-black/[0.05] shadow-[0_8px_30px_rgb(0,0,0,0.04)] flex flex-col justify-between">
               <div className="flex items-center justify-between text-eco-creamMuted mb-1">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-[#166534]">Efectivo</span>
+                <span className="text-xs font-bold uppercase tracking-wider text-[#166534]">Efectivo</span>
                 <Banknote className="w-4 h-4 text-eco-leaf" />
               </div>
               <div className="text-xl font-black text-eco-dark tracking-tight">
                 ${summary.totalEfectivo.toLocaleString()}
               </div>
-              <div className="text-[10px] text-eco-creamMuted mt-1">Caja física disponible</div>
+              <div className="text-xs text-eco-creamMuted mt-1">Caja física disponible</div>
             </div>
 
             {/* Transferencias */}
             <div className="p-4 rounded-[24px] bg-white border border-black/[0.05] shadow-[0_8px_30px_rgb(0,0,0,0.04)] flex flex-col justify-between">
               <div className="flex items-center justify-between text-eco-creamMuted mb-1">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-eco-dark">Transfer.</span>
+                <span className="text-xs font-bold uppercase tracking-wider text-eco-dark">Transfer.</span>
                 <Smartphone className="w-4 h-4 text-eco-dark" />
               </div>
               <div className="text-xl font-black text-eco-dark tracking-tight">
                 ${summary.totalTransferencia.toLocaleString()}
               </div>
-              <div className="text-[10px] text-eco-creamMuted mt-1">Bancos / MP</div>
+              <div className="text-xs text-eco-creamMuted mt-1">Bancos / MP</div>
             </div>
 
             {/* Tarjetas */}
             <div className="p-4 rounded-[24px] bg-white border border-black/[0.05] shadow-[0_8px_30px_rgb(0,0,0,0.04)] flex flex-col justify-between">
               <div className="flex items-center justify-between text-eco-creamMuted mb-1">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-eco-dark">Tarjetas</span>
+                <span className="text-xs font-bold uppercase tracking-wider text-eco-dark">Tarjetas</span>
                 <CreditCard className="w-4 h-4 text-eco-dark" />
               </div>
               <div className="text-xl font-black text-eco-dark tracking-tight">
                 ${summary.totalTarjeta.toLocaleString()}
               </div>
-              <div className="text-[10px] text-eco-creamMuted mt-1">POS / Terminal</div>
+              <div className="text-xs text-eco-creamMuted mt-1">POS / Terminal</div>
             </div>
 
             {/* Egresos */}
             <div className="p-4 rounded-[24px] bg-white border border-black/[0.05] shadow-[0_8px_30px_rgb(0,0,0,0.04)] flex flex-col justify-between">
               <div className="flex items-center justify-between text-eco-creamMuted mb-1">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-[#991B1B]">Gastos</span>
+                <span className="text-xs font-bold uppercase tracking-wider text-[#991B1B]">Gastos</span>
                 <TrendingDown className="w-4 h-4 text-rose-600" />
               </div>
               <div className="text-xl font-black text-[#991B1B] tracking-tight">
-                -${summary.totalEgresos.toLocaleString()}
+                {summary.totalEgresos > 0 ? `−$${summary.totalEgresos.toLocaleString('es-AR')}` : '$0'}
               </div>
-              <div className="text-[10px] text-eco-creamMuted mt-1">Egresos registrados</div>
+              <div className="text-xs text-eco-creamMuted mt-1">Egresos registrados</div>
             </div>
           </div>
 
@@ -526,26 +529,16 @@ export const CashRegisterModule: React.FC<Props> = ({ movements, onLockAdmin }) 
             </div>
 
             <div className="flex items-center gap-2">
+
               <button
                 onClick={() => {
                   setCloseStep('summary');
                   setIsShiftClosingOpen(true);
                 }}
-                className="px-4 py-2.5 rounded-full bg-white/10 border border-white/15 text-white font-bold text-xs hover:bg-white/20 active:scale-95 transition-all flex items-center gap-1.5"
-              >
-                <Receipt className="w-4 h-4 text-eco-gold" />
-                <span>Ver Arqueo</span>
-              </button>
-
-              <button
-                onClick={() => {
-                  setCloseStep('confirm');
-                  setIsShiftClosingOpen(true);
-                }}
                 className="px-4 py-2.5 rounded-full bg-eco-gold hover:bg-[#f0c62d] text-eco-dark font-black text-xs active:scale-95 transition-all flex items-center gap-1.5 shadow"
               >
                 <Lock className="w-4 h-4" />
-                <span>Cerrar Turno</span>
+                <span>Arqueo y cierre</span>
               </button>
             </div>
           </div>
@@ -557,7 +550,7 @@ export const CashRegisterModule: React.FC<Props> = ({ movements, onLockAdmin }) 
                 <TrendingDown className="w-4 h-4" />
                 <span>Registrar Egreso / Gasto Menor</span>
               </h3>
-              <span className="text-[10px] text-eco-creamMuted">Resta de la caja diaria</span>
+              <span className="text-xs text-eco-creamMuted">Resta de la caja diaria</span>
             </div>
 
             <div className="flex flex-wrap gap-1.5">
@@ -640,7 +633,7 @@ export const CashRegisterModule: React.FC<Props> = ({ movements, onLockAdmin }) 
               <div className="flex items-center gap-1 bg-eco-surface p-1 rounded-full">
                 <button
                   onClick={() => setFilterType('all')}
-                  className={`px-3 py-1 rounded-full text-[11px] font-bold transition-all ${
+                  className={`px-3 py-1 rounded-full text-xs font-bold transition-all ${
                     filterType === 'all' ? 'bg-eco-dark text-white' : 'text-eco-creamMuted'
                   }`}
                 >
@@ -648,7 +641,7 @@ export const CashRegisterModule: React.FC<Props> = ({ movements, onLockAdmin }) 
                 </button>
                 <button
                   onClick={() => setFilterType('ingresos')}
-                  className={`px-3 py-1 rounded-full text-[11px] font-bold transition-all ${
+                  className={`px-3 py-1 rounded-full text-xs font-bold transition-all ${
                     filterType === 'ingresos' ? 'bg-[#DCFCE7] text-[#166534]' : 'text-eco-creamMuted'
                   }`}
                 >
@@ -656,7 +649,7 @@ export const CashRegisterModule: React.FC<Props> = ({ movements, onLockAdmin }) 
                 </button>
                 <button
                   onClick={() => setFilterType('egresos')}
-                  className={`px-3 py-1 rounded-full text-[11px] font-bold transition-all ${
+                  className={`px-3 py-1 rounded-full text-xs font-bold transition-all ${
                     filterType === 'egresos' ? 'bg-[#FEE2E2] text-[#991B1B]' : 'text-eco-creamMuted'
                   }`}
                 >
@@ -669,7 +662,7 @@ export const CashRegisterModule: React.FC<Props> = ({ movements, onLockAdmin }) 
               <div className="p-8 text-center rounded-2xl bg-eco-surface border border-black/[0.04] space-y-2">
                 <Receipt className="w-8 h-8 text-eco-creamMuted mx-auto" />
                 <p className="text-xs font-semibold text-eco-dark">Caja limpia a $0. No hay movimientos activos en este turno.</p>
-                <p className="text-[11px] text-eco-creamMuted">Los alquileres y egresos que registres hoy aparecerán aquí.</p>
+                <p className="text-xs text-eco-creamMuted">Los alquileres y egresos que registres hoy aparecerán aquí.</p>
               </div>
             ) : (
               <div className="divide-y divide-black/[0.06]">
@@ -700,7 +693,7 @@ export const CashRegisterModule: React.FC<Props> = ({ movements, onLockAdmin }) 
                           <div className="text-xs font-bold text-eco-dark leading-tight">
                             {mv.description}
                           </div>
-                          <div className="flex items-center gap-2 mt-0.5 text-[10px] text-eco-creamMuted">
+                          <div className="flex items-center gap-2 mt-0.5 text-xs text-eco-creamMuted">
                             <span>{timeStr}</span>
                             <span>•</span>
                             <span className="capitalize">{mv.category}</span>
@@ -765,6 +758,10 @@ export const CashRegisterModule: React.FC<Props> = ({ movements, onLockAdmin }) 
         closeStep={closeStep}
         onChangeStep={setCloseStep}
         summary={summary}
+        countedCash={countedCash}
+        onChangeCountedCash={setCountedCash}
+        activeRentals={activeRentals.length}
+        overdueRentals={overdueRentals}
         operatorName={operatorName}
         onChangeOperatorName={setOperatorName}
         closingNotes={closingNotes}

@@ -4,7 +4,6 @@ import { dataService } from '../services/dataService';
 import { soundService } from '../services/sound';
 import { calculateRentalPenalty, isDailyRental } from '../hooks/useRentalTimer';
 import { useDialogA11y } from '../hooks/useDialogA11y';
-import confetti from 'canvas-confetti';
 import {
   X,
   AlertTriangle,
@@ -12,9 +11,8 @@ import {
   Banknote,
   Smartphone,
   CheckCircle2,
-  FileText,
+  Check,
   Clock,
-  Sparkles
 } from 'lucide-react';
 
 interface Props {
@@ -24,6 +22,19 @@ interface Props {
   isOpen: boolean;
   onClose: () => void;
 }
+
+const PAYMENT_LABEL: Record<PaymentMethod, string> = {
+  efectivo: 'Efectivo',
+  transferencia: 'Transferencia',
+  tarjeta: 'Tarjeta',
+  mixto: 'Mixto',
+};
+
+const PAYMENT_OPTIONS: { id: PaymentMethod; label: string; Icon: typeof Banknote }[] = [
+  { id: 'efectivo', label: 'Efectivo', Icon: Banknote },
+  { id: 'transferencia', label: 'Transferencia', Icon: Smartphone },
+  { id: 'tarjeta', label: 'Tarjeta', Icon: CreditCard },
+];
 
 export const FinishRentalModal: React.FC<Props> = ({
   rental,
@@ -35,7 +46,15 @@ export const FinishRentalModal: React.FC<Props> = ({
   const titleId = useId();
   const dialogRef = useDialogA11y(isOpen && Boolean(rental), onClose);
 
-  const now = Date.now();
+  // Reloj propio: la demora sigue corriendo mientras el diálogo está abierto
+  const [now, setNow] = useState<number>(() => Date.now());
+  useEffect(() => {
+    if (!isOpen) return;
+    setNow(Date.now());
+    const id = window.setInterval(() => setNow(Date.now()), 15000);
+    return () => window.clearInterval(id);
+  }, [isOpen]);
+
   const expectedEnd = rental ? new Date(rental.expectedEndTime).getTime() : now;
   const diffMs = expectedEnd - now;
   const isDaily = rental ? isDailyRental(rental, category) : false;
@@ -47,49 +66,43 @@ export const FinishRentalModal: React.FC<Props> = ({
       : { suggestedPenalty: 0, penaltyLabel: '' };
 
   const [penaltyPrice, setPenaltyPrice] = useState<number>(defaultPenalty);
+  const [penaltyEdited, setPenaltyEdited] = useState<boolean>(false);
   const [applyPenalty, setApplyPenalty] = useState<boolean>(false);
   const [discount, setDiscount] = useState<number>(0);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(rental?.paymentMethod || 'efectivo');
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
 
+  // Al abrir otro alquiler, todo vuelve a cero: el recargo solo se cobra si se lo agrega a mano
   useEffect(() => {
     if (!rental) return;
-    setPenaltyPrice(defaultPenalty);
-    setDiscount(0);
-    setPaymentMethod(rental.paymentMethod || 'efectivo');
-  }, [rental, defaultPenalty]);
-
-  // El recargo solo se cobra si se lo agrega a mano con el botón
-  useEffect(() => {
     setApplyPenalty(false);
+    setPenaltyEdited(false);
+    setDiscount(0);
+    setPaymentMethod(rental.paymentMethod === 'mixto' ? 'efectivo' : rental.paymentMethod || 'efectivo');
   }, [rental?.id]);
+
+  // El sugerido acompaña al reloj hasta que alguien escribe un monto propio
+  useEffect(() => {
+    if (!penaltyEdited) setPenaltyPrice(defaultPenalty);
+  }, [defaultPenalty, penaltyEdited]);
 
   if (!isOpen || !rental) return null;
 
   const appliedPenalty = applyPenalty ? penaltyPrice : 0;
-  const finalTotal = Math.max(0, rental.basePrice + appliedPenalty - discount);
+  const appliedDiscount = applyPenalty ? Math.min(discount, penaltyPrice) : 0;
+  const dueNow = Math.max(0, appliedPenalty - appliedDiscount);
+  const basePaymentLabel = PAYMENT_LABEL[rental.paymentMethod] || 'Efectivo';
 
   const handleConfirmFinish = () => {
     setIsSubmitting(true);
     try {
       dataService.finishRental(rental.id, {
-        penaltyPrice: appliedPenalty,
-        discount,
-        totalFinalPrice: finalTotal,
+        penaltyPrice: dueNow,
+        discount: appliedDiscount,
+        totalFinalPrice: rental.basePrice + dueNow,
         paymentMethod,
       });
-
       soundService.playCashRegister();
-      try {
-        confetti({
-          particleCount: 60,
-          spread: 70,
-          origin: { y: 0.7 },
-        });
-      } catch {
-        /* ignore */
-      }
-
       onClose();
     } finally {
       setIsSubmitting(false);
@@ -101,9 +114,6 @@ export const FinishRentalModal: React.FC<Props> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/40 backdrop-blur-sm animate-in fade-in duration-200"
     >
       <div
@@ -111,14 +121,14 @@ export const FinishRentalModal: React.FC<Props> = ({
         tabIndex={-1}
         className="w-full max-w-lg max-h-[92vh] overflow-y-auto rounded-t-[28px] sm:rounded-[28px] bg-white border border-black/[0.08] shadow-2xl flex flex-col text-eco-dark focus:outline-none"
       >
-        {/* Modal Top Header */}
+        {/* Header */}
         <div className="sticky top-0 bg-eco-cream/95 backdrop-blur-md px-5 py-4 border-b border-black/[0.06] flex items-center justify-between z-10">
           <div>
             <div className="flex items-center gap-2">
               <span className="px-2.5 py-0.5 rounded-full bg-eco-dark text-white font-mono font-bold text-xs">
                 {unit?.codeNumber || 'Unidad'}
               </span>
-              <h2 id={titleId} className="text-base font-extrabold text-eco-dark">Finalizar Alquiler</h2>
+              <h2 id={titleId} className="text-base font-extrabold text-eco-dark">Finalizar alquiler</h2>
             </div>
             <p className="text-xs text-eco-creamMuted mt-0.5">
               Cliente: <span className="text-eco-dark font-semibold">{rental.customerName}</span>
@@ -128,227 +138,201 @@ export const FinishRentalModal: React.FC<Props> = ({
             type="button"
             aria-label="Cerrar"
             onClick={onClose}
-            className="p-2 rounded-full text-eco-creamMuted hover:text-eco-dark hover:bg-white active:scale-95 transition-all"
+            className="p-2.5 rounded-full text-eco-creamMuted hover:text-eco-dark hover:bg-white active:scale-95 transition-all"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         <div className="p-5 space-y-4">
-          {/* CRITICAL ALERT BANNER: GUARANTEE RETURN */}
-          <div className="relative overflow-hidden rounded-2xl bg-eco-gold border border-black/10 p-4 shadow-md">
+          {/* Garantía: lo primero que se ve */}
+          <div className="rounded-2xl bg-eco-gold border border-black/10 p-4">
             <div className="flex items-start gap-3">
-              <div className="p-2.5 rounded-xl bg-eco-dark text-eco-gold shrink-0 mt-0.5 font-black">
-                <AlertTriangle className="w-6 h-6 stroke-[2.5]" />
+              <div className="p-2.5 rounded-xl bg-eco-dark text-eco-gold shrink-0">
+                <AlertTriangle className="w-6 h-6 stroke-[2.5]" aria-hidden="true" />
               </div>
-              <div className="space-y-1">
+              <div className="space-y-1.5 min-w-0">
                 <h3 className="text-sm font-black uppercase tracking-wide text-eco-dark">
-                  RECORDAR DEVOLVER GARANTÍA
+                  Devolver la garantía
                 </h3>
-                <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
-                  <span className="px-3 py-1 rounded-full bg-white text-eco-dark font-bold border border-black/10">
-                    {rental.customerName}
-                  </span>
-                  <span className="px-3 py-1 rounded-full bg-eco-dark text-white font-bold flex items-center gap-1.5">
-                    <span>Dejó:</span>
-                    <span className="text-eco-gold">{rental.docLocker || 'Sin especificar'}</span>
-                  </span>
-                </div>
+                <p className="text-sm text-eco-dark">
+                  <span className="font-semibold">{rental.customerName}</span> dejó:{' '}
+                  <span className="font-black">{rental.docLocker || 'sin especificar'}</span>
+                </p>
               </div>
             </div>
           </div>
 
-          {/* Time & Late Surcharge Notice */}
-          {isOverdue && (
-            <div
-              className={`rounded-2xl border p-3.5 flex items-center justify-between ${
-                defaultPenalty > 0
-                  ? 'bg-[#FEE2E2] border-[#FCA5A5]'
-                  : 'bg-[#FEF3C7] border-[#FDE68A]'
-              }`}
-            >
-              <div className="flex items-center gap-2.5">
-                <Clock className={`w-5 h-5 ${defaultPenalty > 0 ? 'text-rose-600' : 'text-amber-600'}`} />
-                <div>
-                  <div className={`text-xs font-bold ${defaultPenalty > 0 ? 'text-[#991B1B]' : 'text-[#92400E]'}`}>
-                    Demora de {overdueMinutes} min ({penaltyLabel})
-                  </div>
-                  <div className="text-[11px] text-eco-creamDark">
-                    {defaultPenalty > 0
-                      ? 'Redondeado a billetes argentinos en circulación'
-                      : 'Dentro de los primeros 10 min de flexibilidad sin cargo'}
-                  </div>
-                </div>
-              </div>
-              <div className="text-right">
-                <span className="text-xs text-[#991B1B] block font-semibold">Mora sugerida</span>
-                <span className="text-base font-extrabold text-eco-dark">
-                  +${defaultPenalty.toLocaleString()}
+          {/* Liquidación */}
+          <section aria-labelledby={`${titleId}-liq`} className="rounded-2xl bg-eco-surface border border-black/[0.06] p-4 space-y-3">
+            <h3 id={`${titleId}-liq`} className="text-xs font-bold uppercase tracking-wider text-eco-creamDark">
+              Liquidación
+            </h3>
+
+            <div className="flex items-center justify-between gap-3 text-sm text-eco-creamDark">
+              <span>
+                Ya cobrado al iniciar
+                <span className="block text-xs">
+                  {isDaily ? 'Día completo' : `${rental.durationMinutes} min`} · {basePaymentLabel}
                 </span>
-              </div>
-            </div>
-          )}
-
-          {/* Price Breakdown & Editable Adjustments */}
-          <div className="rounded-2xl bg-eco-surface border border-black/[0.06] p-4 space-y-3">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-eco-creamMuted">
-              Liquidación del Servicio
-            </h4>
-
-            {/* Base Price */}
-            <div className="flex items-center justify-between text-sm">
-              <span className="text-eco-creamDark">
-                {isDaily ? 'Tarifa por día completo:' : `Tarifa base pactada (${rental.durationMinutes} min):`}
               </span>
-              <span className="font-semibold text-eco-dark">${rental.basePrice.toLocaleString()}</span>
+              <span className="font-semibold tabular-nums">${rental.basePrice.toLocaleString('es-AR')}</span>
             </div>
 
-            {/* Penalty adjustment */}
-            <div className="flex items-center justify-between gap-3 text-sm">
-              <button
-                type="button"
-                aria-pressed={applyPenalty}
-                onClick={() => setApplyPenalty((v) => !v)}
-                className={`flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-bold transition-colors active:scale-95 ${
-                  applyPenalty
-                    ? 'bg-[#991B1B] border-[#991B1B] text-white'
-                    : 'bg-white border-[#FCA5A5] text-[#991B1B] hover:bg-[#FEE2E2]'
-                }`}
-              >
-                <span
-                  aria-hidden="true"
-                  className={`flex h-4 w-4 items-center justify-center rounded border ${
-                    applyPenalty ? 'bg-white border-white text-[#991B1B]' : 'border-[#991B1B]'
-                  }`}
-                >
-                  {applyPenalty && <CheckCircle2 className="h-3.5 w-3.5" />}
-                </span>
-                <span>{applyPenalty ? 'Recargo por mora agregado' : 'Agregar recargo por mora'}</span>
-              </button>
-              {applyPenalty ? (
-                <div className="flex items-center gap-1.5 w-32">
-                  <span className="text-[#991B1B] font-bold">$</span>
-                  <input
-                    id="penalty-input"
-                    type="number"
-                    min="0"
-                    step="100"
-                    aria-label="Monto del recargo por mora"
-                    value={penaltyPrice}
-                    onChange={(e) => setPenaltyPrice(Math.max(0, Number(e.target.value) || 0))}
-                    className="w-full bg-white border border-black/[0.08] rounded-xl px-2.5 py-1 text-right text-eco-dark font-bold focus:outline-none focus:border-rose-500 text-sm"
-                  />
+            {isOverdue ? (
+              <div className="pt-3 border-t border-black/[0.06] space-y-3">
+                <div className="flex items-center gap-2 text-sm font-bold text-[#991B1B]">
+                  <Clock className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>
+                    Devolvió {overdueMinutes} min tarde
+                    {penaltyLabel ? <span className="font-medium"> · {penaltyLabel}</span> : null}
+                  </span>
                 </div>
+
+                {defaultPenalty > 0 || applyPenalty ? (
+                  <button
+                    type="button"
+                    aria-pressed={applyPenalty}
+                    onClick={() => setApplyPenalty((v) => !v)}
+                    className={`w-full min-h-[52px] flex items-center gap-3 rounded-xl border px-3.5 py-2 text-sm font-bold transition-colors active:scale-[0.99] ${
+                      applyPenalty
+                        ? 'bg-[#991B1B] border-[#991B1B] text-white'
+                        : 'bg-white border-[#FCA5A5] text-[#991B1B] hover:bg-[#FEE2E2]'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <span
+                        aria-hidden="true"
+                        className={`flex h-5 w-5 items-center justify-center rounded-md border-2 ${
+                          applyPenalty ? 'bg-white border-white text-[#991B1B]' : 'border-[#991B1B]'
+                        }`}
+                      >
+                        {applyPenalty && <Check className="h-3.5 w-3.5 stroke-[3]" />}
+                      </span>
+                      <span className="text-left leading-tight">
+                        {applyPenalty ? 'Recargo por mora agregado' : 'Agregar recargo por mora'}
+                        {!applyPenalty && (
+                          <span className="block text-xs font-semibold tabular-nums">
+                            Sugerido: ${defaultPenalty.toLocaleString('es-AR')}
+                          </span>
+                        )}
+                      </span>
+                    </span>
+                  </button>
+                ) : (
+                  <p className="text-xs text-[#92400E]">Dentro de los primeros 10 min de tolerancia: no corresponde recargo.</p>
+                )}
+
+                {applyPenalty && (
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between gap-3 text-sm">
+                      <label htmlFor="penalty-input" className="text-[#991B1B] font-medium">
+                        Monto del recargo
+                        <span className="block text-xs text-eco-creamDark font-normal">Redondeado a billetes en circulación</span>
+                      </label>
+                      <div className="flex items-center gap-1.5 w-32 shrink-0">
+                        <span className="text-[#991B1B] font-bold">$</span>
+                        <input
+                          id="penalty-input"
+                          type="number"
+                          inputMode="numeric"
+                          min="0"
+                          step="100"
+                          value={penaltyPrice}
+                          onChange={(e) => {
+                            setPenaltyEdited(true);
+                            setPenaltyPrice(Math.max(0, Number(e.target.value) || 0));
+                          }}
+                          className="w-full bg-white border border-black/[0.12] rounded-xl px-2.5 py-2 text-right text-eco-dark font-bold tabular-nums focus:outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-200 text-sm"
+                        />
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between gap-3 text-sm">
+                      <label htmlFor="discount-input" className="text-eco-creamDark">Descuento sobre la mora</label>
+                      <div className="flex items-center gap-1.5 w-32 shrink-0">
+                        <span className="text-eco-creamDark font-bold whitespace-nowrap">−$</span>
+                        <input
+                          id="discount-input"
+                          type="number"
+                          inputMode="numeric"
+                          min="0"
+                          max={penaltyPrice}
+                          step="100"
+                          value={discount}
+                          onChange={(e) => setDiscount(Math.max(0, Number(e.target.value) || 0))}
+                          className="w-full bg-white border border-black/[0.12] rounded-xl px-2.5 py-2 text-right text-[#166534] font-bold tabular-nums focus:outline-none focus:border-eco-dark focus:ring-2 focus:ring-black/10 text-sm"
+                        />
+                      </div>
+                    </div>
+                    {discount > penaltyPrice && (
+                      <p className="text-xs text-[#92400E]">El descuento no puede superar la mora: se aplica ${penaltyPrice.toLocaleString('es-AR')}.</p>
+                    )}
+
+                    {dueNow > 0 && (
+                      <fieldset className="space-y-2">
+                        <legend className="text-xs font-bold uppercase tracking-wider text-eco-creamDark mb-2">
+                          ¿Cómo paga la mora?
+                        </legend>
+                        <div className="grid grid-cols-3 gap-2">
+                          {PAYMENT_OPTIONS.map(({ id, label, Icon }) => {
+                            const active = paymentMethod === id;
+                            return (
+                              <button
+                                key={id}
+                                type="button"
+                                aria-pressed={active}
+                                onClick={() => setPaymentMethod(id)}
+                                className={`min-h-[56px] flex flex-col items-center justify-center gap-1 p-2.5 rounded-xl border text-xs font-bold transition-colors ${
+                                  active
+                                    ? 'bg-eco-dark border-eco-dark text-white'
+                                    : 'bg-white border-black/[0.08] text-eco-creamDark hover:text-eco-dark'
+                                }`}
+                              >
+                                <Icon className={`w-5 h-5 ${active ? 'text-eco-gold' : ''}`} aria-hidden="true" />
+                                {label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </fieldset>
+                    )}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <p className="pt-3 border-t border-black/[0.06] text-sm text-[#166534] font-semibold flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
+                {isDaily ? 'Alquiler por día: sin mora.' : 'Devolvió a tiempo: sin mora.'}
+              </p>
+            )}
+
+            <div className="pt-3 border-t border-black/[0.08] flex items-baseline justify-between gap-3">
+              <span className="text-sm font-bold text-eco-dark uppercase tracking-wider">A cobrar ahora</span>
+              {dueNow > 0 ? (
+                <span className="text-3xl font-black text-eco-dark tracking-tight tabular-nums">
+                  ${dueNow.toLocaleString('es-AR')}
+                </span>
               ) : (
-                <span className="text-eco-creamMuted text-xs font-semibold">No se suma</span>
+                <span className="text-lg font-black text-[#166534]">Nada</span>
               )}
             </div>
-
-            {/* Discount */}
-            <div className="flex items-center justify-between gap-3 text-sm">
-              <label htmlFor="discount-input" className="text-eco-creamDark">Descuento o bonificación:</label>
-              <div className="flex items-center gap-1.5 w-32">
-                <span className="text-eco-creamDark font-bold">-$</span>
-                <input
-                  id="discount-input"
-                  type="number"
-                  min="0"
-                  step="100"
-                  value={discount}
-                  onChange={(e) => setDiscount(Math.max(0, Number(e.target.value) || 0))}
-                  className="w-full bg-white border border-black/[0.08] rounded-xl px-2.5 py-1 text-right text-[#166534] font-bold focus:outline-none focus:border-eco-dark text-sm"
-                />
-              </div>
-            </div>
-
-            <div className="pt-2 border-t border-black/[0.06] flex items-baseline justify-between">
-              <span className="text-sm font-bold text-eco-dark uppercase tracking-wider">
-                Total a Cobrar:
-              </span>
-              <div className="flex items-baseline gap-1">
-                <span className="text-xs text-[#166534] font-bold">$</span>
-                <span className="text-2xl font-black text-eco-dark tracking-tight">
-                  {finalTotal.toLocaleString()}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Smooth Sliding Payment Method Selector (Only when there is a surcharge / mora) */}
-          <div
-            className={`transition-all duration-500 ease-out overflow-hidden ${
-              appliedPenalty > 0
-                ? 'max-h-72 opacity-100 translate-y-0 pt-1 pointer-events-auto'
-                : 'max-h-0 opacity-0 -translate-y-4 pointer-events-none'
-            }`}
-          >
-            <div className="p-3.5 rounded-2xl bg-[#FEF3C7] border border-[#FDE68A] space-y-2.5">
-              <div className="flex items-center justify-between">
-                <label className="text-xs font-bold uppercase tracking-wider text-[#92400E] flex items-center gap-1.5">
-                  <Banknote className="w-4 h-4 text-[#92400E]" />
-                  <span>Método de Pago para la Mora (${appliedPenalty.toLocaleString()})</span>
-                </label>
-                <span className="text-[10px] text-[#92400E] font-mono font-bold">A Cobrar</span>
-              </div>
-
-              <div className="grid grid-cols-3 gap-2">
-                <button
-                  type="button"
-                  onClick={() => setPaymentMethod('efectivo')}
-                  className={`flex flex-col items-center justify-center p-3 rounded-xl border text-xs font-bold transition-all ${
-                    paymentMethod === 'efectivo'
-                      ? 'bg-eco-dark border-eco-dark text-white'
-                      : 'bg-white border-black/[0.06] text-eco-creamDark hover:text-eco-dark'
-                  }`}
-                >
-                  <Banknote className={`w-5 h-5 mb-1 ${paymentMethod === 'efectivo' ? 'text-eco-gold' : 'text-eco-leaf'}`} />
-                  <span>Efectivo</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setPaymentMethod('transferencia')}
-                  className={`flex flex-col items-center justify-center p-3 rounded-xl border text-xs font-bold transition-all ${
-                    paymentMethod === 'transferencia'
-                      ? 'bg-eco-dark border-eco-dark text-white'
-                      : 'bg-white border-black/[0.06] text-eco-creamDark hover:text-eco-dark'
-                  }`}
-                >
-                  <Smartphone className={`w-5 h-5 mb-1 ${paymentMethod === 'transferencia' ? 'text-eco-gold' : 'text-eco-dark'}`} />
-                  <span>Transferencia</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setPaymentMethod('tarjeta')}
-                  className={`flex flex-col items-center justify-center p-3 rounded-xl border text-xs font-bold transition-all ${
-                    paymentMethod === 'tarjeta'
-                      ? 'bg-eco-dark border-eco-dark text-white'
-                      : 'bg-white border-black/[0.06] text-eco-creamDark hover:text-eco-dark'
-                  }`}
-                >
-                  <CreditCard className={`w-5 h-5 mb-1 ${paymentMethod === 'tarjeta' ? 'text-eco-gold' : 'text-eco-dark'}`} />
-                  <span>Tarjeta</span>
-                </button>
-              </div>
-            </div>
-          </div>
+          </section>
         </div>
 
-        {/* Modal Bottom Fixed Confirmation */}
+        {/* Confirmación */}
         <div className="p-4 bg-eco-cream border-t border-black/[0.06] sticky bottom-0">
           <button
+            type="button"
             onClick={handleConfirmFinish}
             disabled={isSubmitting}
-            className="w-full py-4 px-5 rounded-full bg-eco-dark hover:bg-eco-forestLight text-white font-black text-sm sm:text-base shadow-lg active:scale-98 transition-all flex items-center justify-center gap-2"
+            className="w-full min-h-[56px] py-4 px-5 rounded-full bg-eco-dark hover:bg-eco-forestLight text-white font-black text-sm sm:text-base shadow-lg active:scale-[0.98] transition-all flex items-center justify-center gap-2 disabled:opacity-60"
           >
-            <CheckCircle2 className="w-5 h-5 stroke-[2.5] text-eco-gold" />
+            <CheckCircle2 className="w-5 h-5 stroke-[2.5] text-eco-gold" aria-hidden="true" />
             <span>
-              {appliedPenalty > 0
-                ? `COBRAR MORA ($${appliedPenalty.toLocaleString()}) Y LIBERAR`
-                : 'CONFIRMAR DEVOLUCIÓN Y LIBERAR UNIDAD'}
+              {dueNow > 0
+                ? `COBRAR $${dueNow.toLocaleString('es-AR')} DE MORA Y LIBERAR`
+                : 'CONFIRMAR DEVOLUCIÓN Y LIBERAR'}
             </span>
-            <Sparkles className="w-4 h-4 text-eco-gold" />
           </button>
         </div>
       </div>

@@ -49,7 +49,7 @@ export const ClosingDetailModal: React.FC<ClosingDetailModalProps> = ({
               <h3 id={titleId} className="text-sm font-extrabold text-eco-dark">
                 Detalle de Cierre - {closing.dateLabel}
               </h3>
-              <p className="text-[11px] text-eco-creamMuted">
+              <p className="text-xs text-eco-creamMuted">
                 Operador: {closing.closedBy} • Balance: ${closing.balanceNeto.toLocaleString()}
               </p>
             </div>
@@ -68,19 +68,19 @@ export const ClosingDetailModal: React.FC<ClosingDetailModalProps> = ({
         <div className="p-4 overflow-y-auto space-y-4">
           <div className="p-3.5 rounded-2xl bg-eco-surface border border-black/[0.05] grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs font-mono">
             <div>
-              <span className="text-[10px] text-[#166534] font-sans font-bold block">EFECTIVO</span>
+              <span className="text-xs text-[#166534] font-sans font-bold block">EFECTIVO</span>
               <span className="text-eco-dark font-bold">${closing.totalEfectivo.toLocaleString()}</span>
             </div>
             <div>
-              <span className="text-[10px] text-eco-creamDark font-sans font-bold block">TRANSFERENCIAS</span>
+              <span className="text-xs text-eco-creamDark font-sans font-bold block">TRANSFERENCIAS</span>
               <span className="text-eco-dark font-bold">${closing.totalTransferencia.toLocaleString()}</span>
             </div>
             <div>
-              <span className="text-[10px] text-eco-creamDark font-sans font-bold block">TARJETAS</span>
+              <span className="text-xs text-eco-creamDark font-sans font-bold block">TARJETAS</span>
               <span className="text-eco-dark font-bold">${closing.totalTarjeta.toLocaleString()}</span>
             </div>
             <div>
-              <span className="text-[10px] text-[#991B1B] font-sans font-bold block">GASTOS</span>
+              <span className="text-xs text-[#991B1B] font-sans font-bold block">GASTOS</span>
               <span className="text-[#991B1B] font-bold">-${closing.totalEgresos.toLocaleString()}</span>
             </div>
           </div>
@@ -103,7 +103,7 @@ export const ClosingDetailModal: React.FC<ClosingDetailModalProps> = ({
                 .map((item) => (
                   <div
                     key={item.categoryId}
-                    className="flex items-center justify-between text-[11px] py-0.5"
+                    className="flex items-center justify-between text-xs py-0.5"
                   >
                     <span className="text-eco-creamDark truncate pr-2">
                       Alquileres de {item.categoryName}:
@@ -137,7 +137,7 @@ export const ClosingDetailModal: React.FC<ClosingDetailModalProps> = ({
                   >
                     <div>
                       <div className="font-semibold text-eco-dark">{mv.description}</div>
-                      <div className="text-[10px] text-eco-creamMuted flex items-center gap-1.5">
+                      <div className="text-xs text-eco-creamMuted flex items-center gap-1.5">
                         <span>{timeStr}</span>
                         <span>•</span>
                         <span className="uppercase">{mv.paymentMethod}</span>

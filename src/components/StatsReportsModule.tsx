@@ -167,46 +167,46 @@ export const StatsReportsModule: React.FC<Props> = ({ rentals, categories, units
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="p-5 rounded-[28px] bg-eco-dark text-white shadow-[0_8px_30px_rgb(0,0,0,0.06)]">
           <div className="flex items-center justify-between text-white/70 mb-1">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-eco-gold">Facturación Total</span>
+            <span className="text-xs font-bold uppercase tracking-wider text-eco-gold">Facturación Total</span>
             <DollarSign className="w-4 h-4 text-eco-gold" />
           </div>
           <div className="text-2xl font-black text-white">
             ${stats.totalRevenue.toLocaleString()}
           </div>
-          <div className="text-[10px] text-white/60 mt-1">Acumulado Eco Aventura</div>
+          <div className="text-xs text-white/60 mt-1">Acumulado Eco Aventura</div>
         </div>
 
         <div className="p-5 rounded-[28px] bg-white border border-black/[0.05] shadow-[0_8px_30px_rgb(0,0,0,0.04)]">
           <div className="flex items-center justify-between text-eco-creamMuted mb-1">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-eco-dark">Ticket Promedio</span>
+            <span className="text-xs font-bold uppercase tracking-wider text-eco-dark">Ticket Promedio</span>
             <TrendingUp className="w-4 h-4 text-eco-dark" />
           </div>
           <div className="text-2xl font-black text-eco-dark">
             ${stats.averageTicket.toLocaleString()}
           </div>
-          <div className="text-[10px] text-eco-creamMuted mt-1">Por cada salida</div>
+          <div className="text-xs text-eco-creamMuted mt-1">Por cada salida</div>
         </div>
 
         <div className="p-5 rounded-[28px] bg-white border border-black/[0.05] shadow-[0_8px_30px_rgb(0,0,0,0.04)]">
           <div className="flex items-center justify-between text-eco-creamMuted mb-1">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-eco-dark">Total Alquileres</span>
+            <span className="text-xs font-bold uppercase tracking-wider text-eco-dark">Total Alquileres</span>
             <BarChart3 className="w-4 h-4 text-eco-dark" />
           </div>
           <div className="text-2xl font-black text-eco-dark">
             {stats.totalCount}
           </div>
-          <div className="text-[10px] text-eco-creamMuted mt-1">Servicios despachados</div>
+          <div className="text-xs text-eco-creamMuted mt-1">Servicios despachados</div>
         </div>
 
         <div className="p-5 rounded-[28px] bg-eco-gold text-eco-dark shadow-[0_8px_30px_rgb(0,0,0,0.04)]">
           <div className="flex items-center justify-between text-eco-dark/80 mb-1">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-eco-dark">Ocupación Flota</span>
+            <span className="text-xs font-bold uppercase tracking-wider text-eco-dark">Ocupación Flota</span>
             <Flame className="w-4 h-4 text-eco-dark" />
           </div>
           <div className="text-2xl font-black text-eco-dark">
             {stats.occupancyPercent}%
           </div>
-          <div className="text-[10px] text-eco-dark/75 mt-1">En pista en este instante</div>
+          <div className="text-xs text-eco-dark/75 mt-1">En pista en este instante</div>
         </div>
       </div>
 
@@ -292,7 +292,7 @@ export const StatsReportsModule: React.FC<Props> = ({ rentals, categories, units
                 <div className="flex items-center gap-1.5">
                   <span className="font-semibold text-eco-dark">{slot.label}</span>
                   {slot.isPeak && (
-                    <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-eco-gold text-eco-dark">
+                    <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-eco-gold text-eco-dark">
                       HORA PICO
                     </span>
                   )}

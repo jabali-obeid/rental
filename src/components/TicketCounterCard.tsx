@@ -38,15 +38,15 @@ export const TicketCounterCard: React.FC<TicketCounterCardProps> = ({
           <h3 className="text-sm font-black tracking-tight text-eco-dark leading-none">
             {title}
           </h3>
-          <p className="text-[11px] font-medium text-eco-creamMuted mt-1">
+          <p className="text-xs font-medium text-eco-creamMuted mt-1">
             {subtitle}
           </p>
         </div>
         <div className="text-right shrink-0">
-          <span className="inline-block px-2.5 py-1 rounded-full bg-eco-surface border border-black/[0.06] text-[10px] font-bold font-mono text-eco-dark">
+          <span className="inline-block px-2.5 py-1 rounded-full bg-eco-surface border border-black/[0.06] text-xs font-bold font-mono text-eco-dark">
             ${price.toLocaleString()} c/u
           </span>
-          <div className="text-[11px] font-mono font-extrabold text-[#166534] mt-1">
+          <div className="text-xs font-mono font-extrabold text-[#166534] mt-1">
             ${totalAmount.toLocaleString()}
           </div>
         </div>

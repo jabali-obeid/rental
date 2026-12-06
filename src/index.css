@@ -26,6 +26,26 @@
     font-family: theme('fontFamily.display');
   }
 
+  /* Foco visible para teclado: contorno oscuro con aire, también sobre botones oscuros */
+  :focus-visible {
+    outline: 3px solid #1C1C1C;
+    outline-offset: 2px;
+    box-shadow: 0 0 0 5px #F7D147;
+  }
+
+  /* Los textos de ejemplo no tienen que parecer datos ya cargados */
+  input::placeholder,
+  textarea::placeholder {
+    color: theme('colors.eco.creamMuted');
+    font-weight: 400;
+    opacity: 1;
+  }
+
+  ::selection {
+    background: #F7D147;
+    color: #1C1C1C;
+  }
+
   button, [role="button"] {
     user-select: none;
     -webkit-user-select: none;

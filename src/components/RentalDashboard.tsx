@@ -4,6 +4,47 @@ import { RentalCard } from './RentalCard';
 import { isRentalWaitingStart, isDailyRental } from '../hooks/useRentalTimer';
 import { useSharedNow } from '../hooks/useSharedNow';
 import { IconSearch, IconPlus } from './EcoIcons';
+import { AlertTriangle, Pause, Timer, CheckCircle2, type LucideIcon } from 'lucide-react';
+
+type FilterId = 'all' | 'waiting' | 'green' | 'yellow' | 'red';
+
+// En el orden en que hay que mirar: lo urgente primero
+const FILTERS: { id: FilterId; label: string; Icon?: LucideIcon; active: string; idle: string }[] = [
+  {
+    id: 'all',
+    label: 'todos',
+    active: 'bg-eco-dark text-white border-eco-dark',
+    idle: 'bg-eco-surface text-eco-creamDark border-black/[0.06] hover:text-eco-dark',
+  },
+  {
+    id: 'red',
+    label: 'en mora',
+    Icon: AlertTriangle,
+    active: 'bg-[#991B1B] text-white border-[#991B1B]',
+    idle: 'bg-eco-surface text-eco-creamDark border-black/[0.06] hover:text-[#991B1B]',
+  },
+  {
+    id: 'waiting',
+    label: 'por iniciar',
+    Icon: Pause,
+    active: 'bg-eco-gold text-eco-dark border-black/15',
+    idle: 'bg-eco-surface text-eco-creamDark border-black/[0.06] hover:text-eco-dark',
+  },
+  {
+    id: 'yellow',
+    label: 'por vencer',
+    Icon: Timer,
+    active: 'bg-[#FEF3C7] text-[#92400E] border-[#F59E0B]',
+    idle: 'bg-eco-surface text-eco-creamDark border-black/[0.06] hover:text-[#92400E]',
+  },
+  {
+    id: 'green',
+    label: 'en tiempo',
+    Icon: CheckCircle2,
+    active: 'bg-[#DCFCE7] text-[#166534] border-[#86EFAC]',
+    idle: 'bg-eco-surface text-eco-creamDark border-black/[0.06] hover:text-[#166534]',
+  },
+];
 
 interface Props {
   rentals: Rental[];
@@ -23,7 +64,7 @@ export const RentalDashboard: React.FC<Props> = ({
   onReserveRental,
 }) => {
   const [search, setSearch] = useState<string>('');
-  const [filterState, setFilterState] = useState<'all' | 'waiting' | 'green' | 'yellow' | 'red'>('all');
+  const [filterState, setFilterState] = useState<FilterId>('all');
 
   const now = useSharedNow(rentals.length > 0);
 
@@ -115,186 +156,86 @@ export const RentalDashboard: React.FC<Props> = ({
       return true;
     });
 
-    // Prioritize rentals waiting to be started at the top so the track operator sees them immediately
+    // Lo que necesita una mano primero: en mora, por iniciar, por vencer, en tiempo.
+    // Dentro de cada grupo, el que vence (o venció) antes va arriba.
+    const rank = { red: 0, waiting: 1, yellow: 2, green: 3 } as const;
     return items.sort((a, b) => {
-      if (a.state === 'waiting' && b.state !== 'waiting') return -1;
-      if (a.state !== 'waiting' && b.state === 'waiting') return 1;
-      return 0;
+      const byState = rank[a.state] - rank[b.state];
+      if (byState !== 0) return byState;
+      return new Date(a.rental.expectedEndTime).getTime() - new Date(b.rental.expectedEndTime).getTime();
     });
   }, [classifiedRentals, filterState, search, units]);
 
   return (
-    <div className="space-y-5 pb-24">
-      {/* HERO HEADER: Greeting + Real Fleet Status Sentence + Segmented Pill Progress Bar */}
-      <div className="pt-1 sm:pt-3 space-y-3 sm:space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 sm:gap-4 px-1">
-          <div>
-            <p className="text-[11px] sm:text-xs font-semibold uppercase tracking-widest text-eco-creamMuted mb-0.5 sm:mb-1">
-              Panel Operativo
-            </p>
-            <h2 className="text-xl sm:text-4xl font-bold tracking-tight text-eco-dark">
-              Hola, Eco Aventura
-            </h2>
-          </div>
-
-          <p className="text-xs sm:text-sm font-medium text-eco-creamDark bg-white/70 sm:bg-transparent px-3 py-2 sm:p-0 rounded-2xl border border-black/[0.04] sm:border-0">
-            {counts.all > 0
-              ? `${counts.all} ${counts.all === 1 ? 'unidad en pista' : 'unidades en pista'} ahora · ${fleetStats.availableUnits} libres de ${fleetStats.totalUnits} en flota.`
-              : `Toda la flota (${fleetStats.totalUnits} unidades) disponible en base para salir.`}
+    <div className="space-y-5 pb-36 lg:pb-24">
+      {/* Estado de la pista: cada número filtra la lista */}
+      <div className="bg-white/95 rounded-[28px] p-3.5 sm:p-4 border border-black/[0.05] shadow-[0_8px_30px_rgb(0,0,0,0.04)] space-y-3">
+        <div className="flex items-baseline justify-between gap-3 px-1">
+          <h2 className="text-lg sm:text-2xl font-bold tracking-tight text-eco-dark">
+            {counts.all === 0
+              ? 'Nadie en pista'
+              : `${counts.all} ${counts.all === 1 ? 'alquiler en pista' : 'alquileres en pista'}`}
+          </h2>
+          <p className="text-xs sm:text-sm font-medium text-eco-creamDark shrink-0">
+            {fleetStats.availableUnits} libres de {fleetStats.totalUnits}
           </p>
         </div>
 
-        {/* Staffwyn Segmented Rounded-Full Progress Bar */}
-        <div className="space-y-1.5 px-1">
-          <div className="flex items-center gap-1 sm:gap-1.5 w-full h-8 sm:h-10">
-            {fleetStats.pActive > 0 && (
-              <div
-                style={{ width: `${fleetStats.pActive}%` }}
-                className="h-full min-w-[2.25rem] rounded-full bg-eco-dark text-white text-[11px] sm:text-xs font-bold flex items-center justify-center px-1.5 sm:px-3 transition-all duration-500 shadow-sm truncate whitespace-nowrap overflow-hidden"
-                title={`${counts.green} en tiempo`}
+        <div role="group" aria-label="Filtrar por estado" className="flex flex-wrap items-center gap-1.5">
+          {FILTERS.map(({ id, label, Icon, active, idle }) => {
+            const n = id === 'all' ? counts.all : counts[id];
+            const isActive = filterState === id;
+            const urgent = id === 'red' && n > 0;
+            return (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={isActive}
+                onClick={() => setFilterState(id)}
+                className={`min-h-[40px] px-3.5 py-2 rounded-full text-xs sm:text-sm font-bold shrink-0 transition-colors flex items-center gap-1.5 border ${
+                  isActive ? active : urgent ? 'bg-[#FEE2E2] text-[#991B1B] border-[#FCA5A5]' : idle
+                }`}
               >
-                <span className="sm:inline">{counts.green}</span>
-                <span className="hidden xs:inline ml-1">en tiempo</span>
-              </div>
-            )}
-            {fleetStats.pAttention > 0 && (
-              <div
-                style={{ width: `${fleetStats.pAttention}%` }}
-                className="h-full min-w-[2.25rem] rounded-full bg-eco-gold text-eco-dark text-[11px] sm:text-xs font-bold flex items-center justify-center px-1.5 sm:px-3 transition-all duration-500 shadow-sm truncate whitespace-nowrap overflow-hidden"
-                title={`${counts.waiting + counts.yellow} por iniciar / vencer`}
-              >
-                <span className="sm:inline">{counts.waiting + counts.yellow}</span>
-                <span className="hidden xs:inline ml-1">atención</span>
-              </div>
-            )}
-            {(fleetStats.pAvail > 0 || (fleetStats.pActive === 0 && fleetStats.pAttention === 0 && fleetStats.pOverdue === 0)) && (
-              <div
-                style={{ width: `${Math.max(fleetStats.pAvail, fleetStats.pActive === 0 && fleetStats.pAttention === 0 && fleetStats.pOverdue === 0 ? 100 : 0)}%` }}
-                className="h-full min-w-[2.25rem] flex-1 rounded-full bg-diagonal-stripes border border-black/10 text-eco-dark text-[11px] sm:text-xs font-bold flex items-center justify-center px-1.5 sm:px-3 transition-all duration-500 truncate whitespace-nowrap overflow-hidden"
-                title={`${fleetStats.availableUnits} libres`}
-              >
-                <span className="sm:inline">{fleetStats.availableUnits}</span>
-                <span className="hidden xs:inline ml-1">libres</span>
-              </div>
-            )}
-            {fleetStats.pOverdue > 0 && (
-              <div
-                style={{ width: `${fleetStats.pOverdue}%` }}
-                className="h-full min-w-[2.25rem] rounded-full bg-[#FEE2E2] border border-[#FCA5A5] text-[#991B1B] text-[11px] sm:text-xs font-bold flex items-center justify-center px-1 sm:px-2.5 transition-all duration-500 truncate whitespace-nowrap overflow-hidden"
-                title={`${counts.red} en mora`}
-              >
-                {counts.red}
-              </div>
-            )}
-          </div>
-
-          <div className="flex items-center gap-5 text-[11px] font-medium text-eco-creamMuted pl-2">
-            <span>En Tiempo ({counts.green})</span>
-            <span>Por Iniciar / Vencer ({counts.waiting + counts.yellow})</span>
-            <span>Disponibles ({fleetStats.availableUnits})</span>
-            <span>En Mora ({counts.red})</span>
-          </div>
+                {Icon && <Icon className="w-4 h-4" aria-hidden="true" />}
+                <span className="tabular-nums">{n}</span>
+                <span>{label}</span>
+              </button>
+            );
+          })}
         </div>
-      </div>
 
-      {/* Search & Fast Filter Bar */}
-      <div className="bg-white/95 rounded-[28px] p-3.5 sm:p-4 border border-black/[0.05] shadow-[0_8px_30px_rgb(0,0,0,0.04)] space-y-3">
-        {/* Search Input */}
         <div className="relative">
-          <IconSearch className="w-4 h-4 text-eco-creamMuted absolute left-4 top-3.5" />
+          <IconSearch className="w-4 h-4 text-eco-creamDark absolute left-4 top-3.5" />
           <input
-            type="text"
-            placeholder="Buscar por cliente, unidad (K-01) o casillero..."
+            type="search"
+            aria-label="Buscar alquiler"
+            placeholder="Buscar cliente, unidad (K-01) o garantía"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full bg-eco-surface border border-black/[0.06] rounded-full pl-10 pr-4 py-3 text-xs text-eco-dark placeholder-eco-creamMuted focus:outline-none focus:border-eco-dark transition-all"
+            className="w-full bg-eco-surface border border-black/[0.08] rounded-full pl-10 pr-20 py-3 text-sm text-eco-dark placeholder:text-eco-creamMuted focus:outline-none focus:border-eco-dark transition-colors"
           />
           {search && (
             <button
+              type="button"
               onClick={() => setSearch('')}
-              className="absolute right-4 top-3 text-xs font-semibold text-eco-creamMuted hover:text-eco-dark"
+              className="absolute right-2 top-1.5 min-h-[36px] px-3 rounded-full text-xs font-semibold text-eco-creamDark hover:text-eco-dark hover:bg-white"
             >
               Limpiar
             </button>
           )}
-        </div>
-
-        {/* Filter Chips */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 scrollbar-none">
-          <button
-            onClick={() => setFilterState('all')}
-            className={`px-4 py-2 rounded-full text-xs font-bold shrink-0 transition-all ${
-              filterState === 'all'
-                ? 'bg-eco-dark text-white shadow-sm'
-                : 'bg-eco-surface text-eco-creamDark border border-black/[0.05] hover:text-eco-dark'
-            }`}
-          >
-            Todos ({counts.all})
-          </button>
-
-          <button
-            onClick={() => setFilterState('waiting')}
-            className={`px-4 py-2 rounded-full text-xs font-bold shrink-0 transition-all flex items-center gap-1.5 ${
-              filterState === 'waiting'
-                ? 'bg-eco-gold text-eco-dark border border-black/10 shadow-sm'
-                : 'bg-eco-surface text-eco-creamDark border border-black/[0.05] hover:text-eco-dark'
-            }`}
-          >
-            <span className="w-2 h-2 rounded-full bg-eco-dark"></span>
-            <span>Por Iniciar ({counts.waiting})</span>
-          </button>
-
-          <button
-            onClick={() => setFilterState('green')}
-            className={`px-4 py-2 rounded-full text-xs font-bold shrink-0 transition-all flex items-center gap-1.5 ${
-              filterState === 'green'
-                ? 'bg-[#DCFCE7] text-[#166534] border border-[#86EFAC] shadow-sm'
-                : 'bg-eco-surface text-eco-creamDark border border-black/[0.05] hover:text-[#166534]'
-            }`}
-          >
-            <span className="w-2 h-2 rounded-full bg-eco-leaf"></span>
-            <span>En Tiempo ({counts.green})</span>
-          </button>
-
-          <button
-            onClick={() => setFilterState('yellow')}
-            className={`px-4 py-2 rounded-full text-xs font-bold shrink-0 transition-all flex items-center gap-1.5 ${
-              filterState === 'yellow'
-                ? 'bg-[#FEF3C7] text-[#92400E] border border-[#FDE68A] shadow-sm'
-                : 'bg-eco-surface text-eco-creamDark border border-black/[0.05] hover:text-[#92400E]'
-            }`}
-          >
-            <span className="w-2 h-2 rounded-full bg-[#D97706]"></span>
-            <span>Por Vencer ({counts.yellow})</span>
-          </button>
-
-          <button
-            onClick={() => setFilterState('red')}
-            className={`px-4 py-2 rounded-full text-xs font-bold shrink-0 transition-all flex items-center gap-1.5 ${
-              filterState === 'red'
-                ? 'bg-[#FEE2E2] text-[#991B1B] border border-[#FCA5A5] shadow-sm'
-                : 'bg-eco-surface text-eco-creamDark border border-black/[0.05] hover:text-[#991B1B]'
-            }`}
-          >
-            <span className="w-2 h-2 rounded-full bg-[#DC2626]"></span>
-            <span>En Mora ({counts.red})</span>
-          </button>
         </div>
       </div>
 
       {/* RENTALS GRID */}
       {filteredItems.length === 0 ? (
         <div className="py-14 text-center rounded-[28px] bg-white/95 border border-black/[0.05] p-6 flex flex-col items-center justify-center shadow-[0_8px_30px_rgb(0,0,0,0.04)]">
-          <div className="w-16 h-16 rounded-2xl bg-eco-surface border border-black/[0.06] flex items-center justify-center text-3xl mb-3">
-            {rentals.length === 0 ? '🌿' : '🔍'}
-          </div>
           <h3 className="text-base font-bold text-eco-dark mb-1">
-            {rentals.length === 0 ? 'No hay unidades en alquiler activo' : 'No se encontraron resultados'}
+            {rentals.length === 0 ? 'No hay alquileres activos' : 'No hay resultados'}
           </h3>
-          <p className="text-xs text-eco-creamMuted max-w-xs mb-5">
+          <p className="text-sm text-eco-creamDark max-w-xs mb-5">
             {rentals.length === 0
-              ? 'Todas las unidades de Eco Aventura están disponibles en base o parque cerrado.'
-              : 'Prueba cambiando los filtros o el término de búsqueda.'}
+              ? 'Todas las unidades están en base, listas para salir.'
+              : 'Probá con otro filtro o búsqueda.'}
           </p>
           {rentals.length === 0 && (
             <button
@@ -302,7 +243,7 @@ export const RentalDashboard: React.FC<Props> = ({
               className="px-6 py-3 rounded-full bg-eco-dark text-white font-bold text-xs tracking-wide shadow-md active:scale-95 transition-all flex items-center gap-2 hover:bg-eco-forestLight"
             >
               <IconPlus className="w-4 h-4 text-eco-gold" />
-              <span>NUEVO ALQUILER ECO AVENTURA</span>
+              <span>NUEVO ALQUILER</span>
             </button>
           )}
         </div>

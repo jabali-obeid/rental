@@ -164,11 +164,11 @@ export const ReserveActiveVehicleModal: React.FC<Props> = ({
           {/* Active Status Info Alert */}
           <div className="p-3.5 rounded-2xl bg-eco-surface border border-black/[0.06] flex items-center justify-between text-xs">
             <div>
-              <span className="text-[10px] text-eco-creamMuted uppercase font-bold block">En uso actual por:</span>
+              <span className="text-xs text-eco-creamMuted uppercase font-bold block">En uso actual por:</span>
               <span className="font-extrabold text-eco-dark">{rental.customerName}</span>
             </div>
             <div className="text-right">
-              <span className="text-[10px] text-[#92400E] uppercase font-bold block">Regresa aprox:</span>
+              <span className="text-xs text-[#92400E] uppercase font-bold block">Regresa aprox:</span>
               <span className="font-mono font-bold text-eco-dark text-sm">{expectedReturnTime} hs</span>
             </div>
           </div>
@@ -278,7 +278,7 @@ export const ReserveActiveVehicleModal: React.FC<Props> = ({
               <Printer className="w-4 h-4 text-eco-dark" />
               <div>
                 <span className="font-bold text-eco-dark block">Imprimir Ticket Comandera</span>
-                <span className="text-[10px] text-eco-creamMuted">Disparar ticket 58mm para entregar al cliente</span>
+                <span className="text-xs text-eco-creamMuted">Disparar ticket 58mm para entregar al cliente</span>
               </div>
             </div>
             <button
@@ -294,7 +294,7 @@ export const ReserveActiveVehicleModal: React.FC<Props> = ({
           {/* Footer Submit CTA */}
           <div className="pt-2 border-t border-black/[0.06] flex items-center justify-between gap-3">
             <div>
-              <span className="text-[10px] text-eco-creamMuted uppercase font-bold block">A cobrar ahora:</span>
+              <span className="text-xs text-eco-creamMuted uppercase font-bold block">A cobrar ahora:</span>
               <div className="text-xl font-black text-eco-dark font-mono">
                 ${suggestedPrice.toLocaleString()}
               </div>

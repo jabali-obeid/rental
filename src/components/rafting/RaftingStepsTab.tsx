@@ -39,14 +39,14 @@ export const RaftingStepsTab: React.FC<RaftingStepsTabProps> = ({
           <h3 className="text-xs font-extrabold text-eco-dark">
             Personalizar Secuencia de Mensajes y Fotos
           </h3>
-          <p className="text-[11px] text-eco-creamMuted">
+          <p className="text-xs text-eco-creamMuted">
             Se envían uno por uno en este orden exacto con 1.4 seg de pausa.
           </p>
         </div>
         <button
           type="button"
           onClick={onResetDefaults}
-          className="px-3 py-1.5 rounded-full bg-[#FEF3C7] hover:bg-[#FDE68A] border border-[#FDE68A] text-[#92400E] text-[11px] font-bold flex items-center gap-1.5"
+          className="px-3 py-1.5 rounded-full bg-[#FEF3C7] hover:bg-[#FDE68A] border border-[#FDE68A] text-[#92400E] text-xs font-bold flex items-center gap-1.5"
         >
           <RotateCcw className="w-3.5 h-3.5" />
           <span>Restaurar Originales</span>
@@ -71,7 +71,7 @@ export const RaftingStepsTab: React.FC<RaftingStepsTabProps> = ({
                   onChange={() => onToggleStep(step.id)}
                   className="w-4 h-4 accent-eco-dark rounded cursor-pointer"
                 />
-                <span className="px-2.5 py-0.5 rounded-full bg-eco-dark text-eco-gold text-[10px] font-black uppercase">
+                <span className="px-2.5 py-0.5 rounded-full bg-eco-dark text-eco-gold text-xs font-black uppercase">
                   {step.type === 'text' ? 'Texto' : step.type === 'image' ? 'Foto' : 'Contacto'}
                 </span>
                 <input
@@ -141,7 +141,7 @@ export const RaftingStepsTab: React.FC<RaftingStepsTabProps> = ({
                     onChange={(e) => onUpdateStepField(step.id, 'text', e.target.value)}
                     className="w-full rounded-xl bg-white border border-black/[0.08] px-3 py-2 text-xs text-eco-dark focus:outline-none focus:border-eco-dark"
                   />
-                  <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-eco-dark hover:bg-eco-forestLight text-white text-[11px] font-bold cursor-pointer">
+                  <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-eco-dark hover:bg-eco-forestLight text-white text-xs font-bold cursor-pointer">
                     <ImageIcon className="w-3.5 h-3.5 text-eco-gold" />
                     <span>Cambiar Foto desde el dispositivo</span>
                     <input
@@ -158,7 +158,7 @@ export const RaftingStepsTab: React.FC<RaftingStepsTabProps> = ({
             {step.type === 'contact' && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <div>
-                  <label className="text-[10px] font-bold text-eco-creamMuted block mb-1">
+                  <label className="text-xs font-bold text-eco-creamMuted block mb-1">
                     Nombre del Contacto (Prestador Rafting)
                   </label>
                   <input
@@ -169,7 +169,7 @@ export const RaftingStepsTab: React.FC<RaftingStepsTabProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="text-[10px] font-bold text-eco-creamMuted block mb-1">
+                  <label className="text-xs font-bold text-eco-creamMuted block mb-1">
                     Teléfono de Contacto (WhatsApp)
                   </label>
                   <input
@@ -180,7 +180,7 @@ export const RaftingStepsTab: React.FC<RaftingStepsTabProps> = ({
                   />
                 </div>
                 <div className="sm:col-span-2">
-                  <label className="text-[10px] font-bold text-eco-creamMuted block mb-1">
+                  <label className="text-xs font-bold text-eco-creamMuted block mb-1">
                     Mensaje acompañando al contacto
                   </label>
                   <input

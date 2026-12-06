@@ -597,7 +597,8 @@ class DataService {
           penaltyPrice,
           discount,
           totalPrice: totalFinal,
-          paymentMethod,
+          // El método de pago del alquiler es el del cobro inicial; el de la mora va en su movimiento de caja
+          paymentMethod: r.paymentMethod,
         };
         return updatedRental;
       }

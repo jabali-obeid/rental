@@ -1,4 +1,5 @@
 import { Category, Rental } from '../types';
+import { isSupabaseConfigured } from './supabaseClient';
 
 const STORAGE_KEY_GSHEETS_URL = 'rentflow_gsheets_webhook_url';
 const DEFAULT_GSHEETS_WEBHOOK_URL =
@@ -159,9 +160,15 @@ function mapPaymentColumns(method: Rental['paymentMethod']): { ef: string; mp: s
   return { ef: '', mp: 'mp' };
 }
 
-async function sendToAppsScript(payload: Record<string, unknown>): Promise<boolean> {
+async function sendToAppsScript(
+  payload: Record<string, unknown>,
+  options: { allowInLocalMode?: boolean } = {}
+): Promise<boolean> {
   const url = getGoogleSheetsWebhookUrl();
   if (!url) return false;
+  // En Modo Local (sin Supabase) no se escribe en la planilla real: así las pruebas
+  // y los dispositivos sin conectar no dejan filas falsas.
+  if (!options.allowInLocalMode && !isSupabaseConfigured()) return false;
 
   try {
     // Google Apps Script Web Apps require text/plain + no-cors from browser PWAs
@@ -311,10 +318,13 @@ export const googleSheetsService = {
   },
 
   async testConnection(): Promise<boolean> {
-    return sendToAppsScript({
-      action: 'ping',
-      timestamp: new Date().toISOString(),
-    });
+    return sendToAppsScript(
+      {
+        action: 'ping',
+        timestamp: new Date().toISOString(),
+      },
+      { allowInLocalMode: true }
+    );
   },
 };
 

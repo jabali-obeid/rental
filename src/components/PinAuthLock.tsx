@@ -207,8 +207,8 @@ export const PinAuthLock: React.FC<Props> = ({
           </button>
         )}
 
-        <div className="text-[11px] text-eco-creamMuted font-mono">
-          🔒 Acceso protegido con cifrado SHA-256
+        <div className="text-xs text-eco-creamMuted font-mono">
+          Si no tenés el PIN, pedíselo al encargado.
         </div>
       </div>
     </div>

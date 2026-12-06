@@ -286,7 +286,7 @@ export const NewRentalModal: React.FC<Props> = ({ isOpen, onClose }) => {
                         <CategoryIcon name={cat.icon} className="w-4 h-4" />
                       </div>
                       <span
-                        className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full ${
+                        className={`text-xs font-bold px-2.5 py-0.5 rounded-full ${
                           hasStock
                             ? isSelected
                               ? 'bg-eco-gold text-eco-dark'
@@ -299,19 +299,19 @@ export const NewRentalModal: React.FC<Props> = ({ isOpen, onClose }) => {
                     </div>
 
                     <div className="mt-2.5">
-                      <div className={`text-xs font-extrabold truncate ${isSelected ? 'text-white' : 'text-eco-dark'}`}>{cat.name}</div>
+                      <div className={`text-xs font-extrabold leading-tight line-clamp-2 ${isSelected ? 'text-white' : 'text-eco-dark'}`}>{cat.name}</div>
                       {resolvePricingMode(cat) === 'daily' ? (
-                        <div className={`text-[10px] flex items-center justify-between gap-1 mt-0.5 ${isSelected ? 'text-white/80' : 'text-eco-creamDark'}`}>
+                        <div className={`text-xs flex items-center justify-between gap-1 mt-0.5 ${isSelected ? 'text-white/80' : 'text-eco-creamDark'}`}>
                           <span className="font-bold">${(cat.cashRate60m ?? cat.defaultRate60m).toLocaleString()} / día</span>
                           <span className="font-bold">Pide DNI</span>
                         </div>
                       ) : resolvePricingMode(cat) === 'hourly_linear' ? (
-                        <div className={`text-[10px] flex items-center justify-between gap-1 mt-0.5 ${isSelected ? 'text-white/80' : 'text-eco-creamDark'}`}>
+                        <div className={`text-xs flex items-center justify-between gap-1 mt-0.5 ${isSelected ? 'text-white/80' : 'text-eco-creamDark'}`}>
                           <span className="font-bold">1 hora: ${(cat.cashRate60m ?? cat.defaultRate60m).toLocaleString()}</span>
                           <span className="font-semibold opacity-80">x hora</span>
                         </div>
                       ) : (
-                        <div className={`text-[10px] flex items-center justify-between gap-1 mt-0.5 ${isSelected ? 'text-white/80' : 'text-eco-creamDark'}`}>
+                        <div className={`text-xs flex items-center justify-between gap-1 mt-0.5 ${isSelected ? 'text-white/80' : 'text-eco-creamDark'}`}>
                           <span className="font-bold">Ef: ${(cat.cashRate30m ?? cat.defaultRate30m).toLocaleString()}</span>
                           <span className="font-bold">Dig: ${(cat.digitalRate30m ?? cat.defaultRate30m).toLocaleString()}</span>
                         </div>
@@ -332,7 +332,7 @@ export const NewRentalModal: React.FC<Props> = ({ isOpen, onClose }) => {
 
               {availableUnitsForSelected.length > 0 && (
                 <div className="flex items-center gap-1.5 bg-eco-surface border border-black/[0.08] rounded-full p-1">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-eco-creamDark pl-2 pr-0.5">
+                  <span className="text-xs font-bold uppercase tracking-wider text-eco-creamDark pl-2 pr-0.5">
                     Cant.
                   </span>
                   <button
@@ -381,7 +381,7 @@ export const NewRentalModal: React.FC<Props> = ({ isOpen, onClose }) => {
                     >
                       {isUnitSelected && <Check className="w-3.5 h-3.5 stroke-[3] text-eco-gold" />}
                       <span>{u.codeNumber}</span>
-                      <span className="text-[10px] opacity-75 font-sans font-normal truncate max-w-[80px]">
+                      <span className="text-xs opacity-75 font-sans font-normal truncate max-w-[80px]">
                         ({u.name.split(' ')[0]})
                       </span>
                     </button>
@@ -404,7 +404,7 @@ export const NewRentalModal: React.FC<Props> = ({ isOpen, onClose }) => {
                   </div>
                   <div>
                     <div className="text-sm font-black text-eco-dark">Alquiler por Día Completo</div>
-                    <p className="text-[11px] text-eco-creamMuted">
+                    <p className="text-xs text-eco-creamMuted">
                       Tarifa fija diaria sin reloj de mora. Recordá solicitar el DNI en garantía.
                     </p>
                   </div>
@@ -425,7 +425,7 @@ export const NewRentalModal: React.FC<Props> = ({ isOpen, onClose }) => {
                   }}
                 />
                 {isHourlyLinear && (
-                  <p className="text-[11px] text-eco-creamMuted px-1">
+                  <p className="text-xs text-eco-creamMuted px-1">
                     Servicio por hora (sin descuento por horas adicionales):{' '}
                     <strong className="text-eco-dark">
                       ${(activeCategory?.cashRate60m ?? activeCategory?.defaultRate60m ?? 25000).toLocaleString()} / hora
@@ -443,12 +443,12 @@ export const NewRentalModal: React.FC<Props> = ({ isOpen, onClose }) => {
                 <ShieldCheck className="w-4 h-4 text-eco-leaf" />
                 <span>4. Garantía y Cliente</span>
               </span>
-              <span className="text-[10px] bg-[#DCFCE7] text-[#166534] px-2 py-0.5 rounded-full font-bold">Requerido</span>
+              <span className="text-xs bg-[#DCFCE7] text-[#166534] px-2 py-0.5 rounded-full font-bold">Requerido</span>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <div>
-                <label htmlFor={customerNameId} className="text-[11px] font-semibold text-eco-creamDark block mb-1">
+                <label htmlFor={customerNameId} className="text-xs font-semibold text-eco-creamDark block mb-1">
                   Nombre *
                 </label>
                 <div className="relative">
@@ -466,7 +466,7 @@ export const NewRentalModal: React.FC<Props> = ({ isOpen, onClose }) => {
               </div>
 
               <div>
-                <label htmlFor={guaranteeItemId} className="text-[11px] font-semibold text-eco-creamDark block mb-1">
+                <label htmlFor={guaranteeItemId} className="text-xs font-semibold text-eco-creamDark block mb-1">
                   {requiresDni ? 'DNI en garantía *' : '¿Qué dejó? *'}
                 </label>
                 <input
@@ -482,7 +482,7 @@ export const NewRentalModal: React.FC<Props> = ({ isOpen, onClose }) => {
             </div>
 
             <div>
-              <label htmlFor={customerPhoneId} className="text-[11px] font-semibold text-eco-creamDark block mb-1">
+              <label htmlFor={customerPhoneId} className="text-xs font-semibold text-eco-creamDark block mb-1">
                 Teléfono de Contacto (Opcional)
               </label>
               <div className="relative">
@@ -506,7 +506,7 @@ export const NewRentalModal: React.FC<Props> = ({ isOpen, onClose }) => {
                 <span className="text-xs font-bold uppercase tracking-wider text-eco-creamMuted block">
                   6. Método de Cobro y Tarifa
                 </span>
-                <span className="text-[10px] font-bold text-[#166534] flex items-center gap-1 mt-0.5">
+                <span className="text-xs font-bold text-[#166534] flex items-center gap-1 mt-0.5">
                   {paymentMethod === 'efectivo' ? '💵 Tarifa Efectivo aplicada' : '📲 Tarifa Transferencia / Tarjeta aplicada'}
                 </span>
               </div>
@@ -585,7 +585,7 @@ export const NewRentalModal: React.FC<Props> = ({ isOpen, onClose }) => {
                   : `COBRAR Y DEJAR LISTO PARA INICIAR (${durationMinutes} MIN)`}
               </span>
             </button>
-            <p className="text-[11px] text-center text-eco-creamMuted">
+            <p className="text-xs text-center text-eco-creamMuted">
               {isDailyCategory
                 ? 'Se registrará en el panel sin reloj de mora hasta que devuelvan la unidad y retiren el DNI.'
                 : `El reloj quedará pausado en ${durationMinutes}:00 hasta que el encargado presione "INICIAR" al entregar la unidad.`}

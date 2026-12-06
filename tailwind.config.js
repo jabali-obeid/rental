@@ -19,7 +19,7 @@ export default {
           forest: '#1C1C1C',    // Charcoal pill active state
           forestLight: '#333333',
           cream: '#FAF6E8',     // Soft cream background
-          creamMuted: '#71706B',
+          creamMuted: '#63625D',
           creamDark: '#52514E',
           gold: '#F7D147',      // Warm Golden Yellow accent
           leaf: '#16A34A',

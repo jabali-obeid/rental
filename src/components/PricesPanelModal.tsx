@@ -107,7 +107,7 @@ export const PricesPanelModal: React.FC<PricesPanelModalProps> = ({
               <h2 id={titleId} className="text-base font-extrabold text-eco-dark leading-none">
                 Panel de Precios
               </h2>
-              <p className="text-[11px] text-eco-creamMuted mt-1">
+              <p className="text-xs text-eco-creamMuted mt-1">
                 Editá rápido tickets de parque y tarifas de toda la flota
               </p>
             </div>
@@ -146,7 +146,7 @@ export const PricesPanelModal: React.FC<PricesPanelModalProps> = ({
                 >
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-extrabold text-eco-dark">{label}</span>
-                    <span className="text-[11px] font-mono font-bold text-[#166534]">
+                    <span className="text-xs font-mono font-bold text-[#166534]">
                       ${ticketsDraft[key].toLocaleString()} c/u
                     </span>
                   </div>
@@ -209,12 +209,12 @@ export const PricesPanelModal: React.FC<PricesPanelModalProps> = ({
                   <div className="flex items-center justify-between gap-2">
                     <div className="font-bold text-xs text-eco-dark">{cat.name}</div>
                     {isDaily && (
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-eco-gold text-eco-dark">
+                      <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-eco-gold text-eco-dark">
                         Por Día · DNI
                       </span>
                     )}
                     {isHourly && (
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white border border-black/10 text-eco-dark">
+                      <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-white border border-black/10 text-eco-dark">
                         Por Hora (sin dto.)
                       </span>
                     )}
@@ -223,7 +223,7 @@ export const PricesPanelModal: React.FC<PricesPanelModalProps> = ({
                   {isDaily ? (
                     <div className="grid grid-cols-2 gap-2.5">
                       <div>
-                        <label className="text-[10px] font-bold text-[#166534] block mb-1">
+                        <label className="text-xs font-bold text-[#166534] block mb-1">
                           Efectivo por día ($)
                         </label>
                         <input
@@ -241,7 +241,7 @@ export const PricesPanelModal: React.FC<PricesPanelModalProps> = ({
                         />
                       </div>
                       <div>
-                        <label className="text-[10px] font-bold text-[#92400E] block mb-1">
+                        <label className="text-xs font-bold text-[#92400E] block mb-1">
                           Digital / Transf. por día ($)
                         </label>
                         <input
@@ -263,7 +263,7 @@ export const PricesPanelModal: React.FC<PricesPanelModalProps> = ({
                     <>
                       <div className="grid grid-cols-2 gap-2.5">
                         <div>
-                          <label className="text-[10px] font-bold text-[#166534] block mb-1">
+                          <label className="text-xs font-bold text-[#166534] block mb-1">
                             Efectivo 30 min ($)
                           </label>
                           <input
@@ -280,7 +280,7 @@ export const PricesPanelModal: React.FC<PricesPanelModalProps> = ({
                           />
                         </div>
                         <div>
-                          <label className="text-[10px] font-bold text-[#166534] block mb-1">
+                          <label className="text-xs font-bold text-[#166534] block mb-1">
                             Efectivo 1 hora ($)
                           </label>
                           <input
@@ -300,7 +300,7 @@ export const PricesPanelModal: React.FC<PricesPanelModalProps> = ({
 
                       <div className="grid grid-cols-2 gap-2.5">
                         <div>
-                          <label className="text-[10px] font-bold text-[#92400E] block mb-1">
+                          <label className="text-xs font-bold text-[#92400E] block mb-1">
                             Digital / Transf. 30 min ($)
                           </label>
                           <input
@@ -317,7 +317,7 @@ export const PricesPanelModal: React.FC<PricesPanelModalProps> = ({
                           />
                         </div>
                         <div>
-                          <label className="text-[10px] font-bold text-[#92400E] block mb-1">
+                          <label className="text-xs font-bold text-[#92400E] block mb-1">
                             Digital / Transf. 1 hora ($)
                           </label>
                           <input
@@ -336,7 +336,7 @@ export const PricesPanelModal: React.FC<PricesPanelModalProps> = ({
                       </div>
 
                       <div>
-                        <label className="text-[10px] font-bold text-[#991B1B] block mb-1">
+                        <label className="text-xs font-bold text-[#991B1B] block mb-1">
                           Recargo Mora c/10 min ($)
                         </label>
                         <input
