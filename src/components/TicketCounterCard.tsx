@@ -81,7 +81,7 @@ export const TicketCounterCard: React.FC<TicketCounterCardProps> = ({
                   y1={y1}
                   x2={x2}
                   y2={y2}
-                  stroke={isLit ? '#F7D147' : 'rgba(255,255,255,0.2)'}
+                  stroke={isLit ? '#FF3DBB' : 'rgba(255,255,255,0.2)'}
                   strokeWidth={isMajor ? 2.6 : 1.7}
                   strokeLinecap="round"
                 />
@@ -118,7 +118,7 @@ export const TicketCounterCard: React.FC<TicketCounterCardProps> = ({
           type="button"
           onClick={onIncrement}
           aria-label={`Sumar 1 ticket de ${title}`}
-          className="min-h-[48px] rounded-2xl bg-eco-gold hover:bg-[#f0c62d] border border-black/[0.1] text-eco-dark font-black text-base shadow-sm active:scale-95 transition-all flex items-center justify-center gap-1.5"
+          className="min-h-[48px] rounded-2xl bg-eco-accent hover:bg-eco-accentHover border border-black/[0.1] text-eco-dark font-black text-base shadow-sm active:scale-95 transition-all flex items-center justify-center gap-1.5"
         >
           <IconPlus className="w-4 h-4" />
           <span>1</span>

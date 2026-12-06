@@ -27,7 +27,7 @@ const FILTERS: { id: FilterId; label: string; Icon?: LucideIcon; active: string;
     id: 'waiting',
     label: 'por iniciar',
     Icon: Pause,
-    active: 'bg-eco-gold text-eco-dark border-black/15',
+    active: 'bg-eco-accent text-eco-dark border-black/15',
     idle: 'bg-eco-surface text-eco-creamDark border-black/[0.06] hover:text-eco-dark',
   },
   {
@@ -242,7 +242,7 @@ export const RentalDashboard: React.FC<Props> = ({
               onClick={onOpenNewRental}
               className="px-6 py-3 rounded-full bg-eco-dark text-white font-bold text-xs tracking-wide shadow-md active:scale-95 transition-all flex items-center gap-2 hover:bg-eco-forestLight"
             >
-              <IconPlus className="w-4 h-4 text-eco-gold" />
+              <IconPlus className="w-4 h-4 text-eco-accent" />
               <span>NUEVO ALQUILER</span>
             </button>
           )}

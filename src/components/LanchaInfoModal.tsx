@@ -127,7 +127,7 @@ export const LanchaInfoModal: React.FC<Props> = ({ isOpen, onClose, onBack }) =>
                 <ChevronLeft className="w-5 h-5" />
               </button>
             )}
-            <span className="w-10 h-10 rounded-full bg-eco-dark text-eco-gold flex items-center justify-center shrink-0">
+            <span className="w-10 h-10 rounded-full bg-eco-dark text-eco-accent flex items-center justify-center shrink-0">
               <Sailboat className="w-5 h-5" aria-hidden="true" />
             </span>
             <h2 id={titleId} className="text-base font-black tracking-tight truncate">
@@ -176,14 +176,14 @@ export const LanchaInfoModal: React.FC<Props> = ({ isOpen, onClose, onBack }) =>
             className="w-full min-h-[54px] px-5 rounded-2xl bg-eco-dark hover:bg-eco-forestLight text-white font-black text-sm shadow-md flex items-center justify-between gap-3 active:scale-[0.99] transition-all"
           >
             <span>Abrir WhatsApp con la info</span>
-            <ExternalLink className="w-4 h-4 text-eco-gold shrink-0" aria-hidden="true" />
+            <ExternalLink className="w-4 h-4 text-eco-accent shrink-0" aria-hidden="true" />
           </button>
 
           <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
               onClick={handleShare}
-              className="min-h-[44px] px-3 rounded-full bg-eco-gold hover:bg-[#f0c62d] border border-black/[0.08] text-eco-dark text-xs font-bold flex items-center justify-center gap-1.5"
+              className="min-h-[44px] px-3 rounded-full bg-eco-accent hover:bg-eco-accentHover border border-black/[0.08] text-eco-dark text-xs font-bold flex items-center justify-center gap-1.5"
             >
               <Share2 className="w-4 h-4" aria-hidden="true" />
               <span>Compartir</span>

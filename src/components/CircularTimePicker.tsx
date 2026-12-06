@@ -117,7 +117,7 @@ export const CircularTimePicker: React.FC<CircularTimePickerProps> = ({
               onClick={() => onChange(preset)}
               className={`py-2 px-3 rounded-full text-xs font-extrabold border transition-all text-center active:scale-95 ${
                 isActive
-                  ? 'bg-eco-dark border-eco-dark text-eco-gold shadow-sm'
+                  ? 'bg-eco-dark border-eco-dark text-eco-accent shadow-sm'
                   : 'bg-white border-black/[0.06] text-eco-creamDark hover:text-eco-dark'
               }`}
             >
@@ -169,7 +169,7 @@ export const CircularTimePicker: React.FC<CircularTimePickerProps> = ({
                   y1={y1}
                   x2={x2}
                   y2={y2}
-                  stroke={isLit ? '#F7D147' : 'rgba(255,255,255,0.18)'}
+                  stroke={isLit ? '#FF3DBB' : 'rgba(255,255,255,0.18)'}
                   strokeWidth={isMajor ? 2.6 : 1.6}
                   strokeLinecap="round"
                 />
@@ -181,7 +181,7 @@ export const CircularTimePicker: React.FC<CircularTimePickerProps> = ({
               cx={thumbX}
               cy={thumbY}
               r={isDragging ? 8.5 : 7}
-              fill="#F7D147"
+              fill="#FF3DBB"
               stroke="#1C1C1C"
               strokeWidth={2.5}
               className="transition-[r] duration-100"
@@ -197,7 +197,7 @@ export const CircularTimePicker: React.FC<CircularTimePickerProps> = ({
               mins
             </span>
             {value > 60 && (
-              <span className="text-[10px] font-bold text-eco-gold mt-0.5">
+              <span className="text-[10px] font-bold text-eco-accent mt-0.5">
                 {Math.floor(value / 60)}h {value % 60 > 0 ? `${value % 60}m` : ''}
               </span>
             )}

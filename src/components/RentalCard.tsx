@@ -77,11 +77,11 @@ export const RentalCard: React.FC<Props> = React.memo(({
   let StatusIcon = CheckCircle2;
 
   if (trafficLight === 'WAITING') {
-    cardStyles = 'border-[#F7D147] bg-white shadow-[0_8px_30px_rgb(0,0,0,0.05)] ring-1 ring-[#F7D147]/60';
-    badgeStyles = 'bg-[#F7D147] text-[#1C1C1C] font-extrabold';
-    timeBoxStyles = 'bg-[#F9E27D]/55 border-[#F7D147] text-[#1C1C1C]';
+    cardStyles = 'border-[#FF3DBB] bg-white shadow-[0_8px_30px_rgb(0,0,0,0.05)] ring-1 ring-[#FF3DBB]/60';
+    badgeStyles = 'bg-[#FF3DBB] text-[#1C1C1C] font-extrabold';
+    timeBoxStyles = 'bg-eco-accentSoft border-[#FF3DBB] text-[#1C1C1C]';
     timeStyles = 'text-[#1C1C1C] font-black';
-    progressColor = 'bg-[#F7D147]';
+    progressColor = 'bg-[#FF3DBB]';
     statusText = 'LISTO PARA INICIAR';
     StatusIcon = Pause;
   } else if (trafficLight === 'GREEN') {
@@ -93,9 +93,9 @@ export const RentalCard: React.FC<Props> = React.memo(({
     statusText = isDaily ? 'POR EL DÍA' : 'EN TIEMPO';
     StatusIcon = isDaily ? CalendarDays : CheckCircle2;
   } else if (trafficLight === 'YELLOW') {
-    cardStyles = 'border-[#F7D147] bg-white shadow-[0_8px_30px_rgb(0,0,0,0.05)] ring-1 ring-[#F7D147]';
+    cardStyles = 'border-[#F59E0B] bg-white shadow-[0_8px_30px_rgb(0,0,0,0.05)] ring-1 ring-[#F59E0B]';
     badgeStyles = 'bg-[#FEF3C7] text-[#92400E] border border-[#FDE68A]';
-    timeBoxStyles = 'bg-[#F9E27D] border-[#F7D147] text-[#1C1C1C]';
+    timeBoxStyles = 'bg-[#FDE68A] border-[#F59E0B] text-[#1C1C1C]';
     timeStyles = 'text-[#1C1C1C] font-extrabold';
     progressColor = 'bg-[#F59E0B]';
     statusText = 'POR VENCER';
@@ -154,7 +154,7 @@ export const RentalCard: React.FC<Props> = React.memo(({
                 {formattedTime}
               </span>
               {isDaily && (
-                <span className="text-xs font-bold text-[#F7D147] uppercase tracking-wide">
+                <span className="text-xs font-bold text-[#FF3DBB] uppercase tracking-wide">
                   día completo
                 </span>
               )}
@@ -173,7 +173,7 @@ export const RentalCard: React.FC<Props> = React.memo(({
 
           {/* Quick +15m button or Quick Start button */}
           {isDaily ? (
-            <span className="px-3 py-1.5 rounded-full bg-white/10 border border-white/15 text-[#F7D147] text-xs font-extrabold uppercase tracking-wider shrink-0">
+            <span className="px-3 py-1.5 rounded-full bg-white/10 border border-white/15 text-[#FF3DBB] text-xs font-extrabold uppercase tracking-wider shrink-0">
               Sin límite
             </span>
           ) : isWaitingStart ? null : (
@@ -187,7 +187,7 @@ export const RentalCard: React.FC<Props> = React.memo(({
                 : 'bg-[#1C1C1C] border-[#1C1C1C] text-white'
                 }`}
             >
-              <PlusCircle className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#F7D147] mb-0.5" />
+              <PlusCircle className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#FF3DBB] mb-0.5" />
               <span className="text-xs font-bold">+15 min</span>
             </button>
           )}
@@ -235,7 +235,7 @@ export const RentalCard: React.FC<Props> = React.memo(({
         <div className="space-y-2 mb-3 text-xs">
           <div className="flex items-center justify-between text-[#52514E]">
             <div className="flex items-center gap-2 min-w-0">
-              <span aria-hidden="true" className="w-7 h-7 rounded-full bg-[#F7D147] text-[#1C1C1C] font-black text-xs flex items-center justify-center shrink-0">
+              <span aria-hidden="true" className="w-7 h-7 rounded-full bg-[#FF3DBB] text-[#1C1C1C] font-black text-xs flex items-center justify-center shrink-0">
                 {rental.customerName.slice(0, 2).toUpperCase()}
               </span>
               <span className="font-bold text-[#1C1C1C] truncate max-w-[150px]">
@@ -307,7 +307,7 @@ export const RentalCard: React.FC<Props> = React.memo(({
             onClick={handleLaunchTimer}
             className="flex-1 min-h-[44px] py-3 px-4 rounded-full bg-[#1C1C1C] hover:bg-[#333333] text-white font-black text-xs sm:text-sm tracking-wider transition-all shadow-md active:scale-[0.98] flex items-center justify-center gap-2"
           >
-            <Play className="w-4 h-4 fill-current text-[#F7D147]" />
+            <Play className="w-4 h-4 fill-current text-[#FF3DBB]" />
             <span>INICIAR TIEMPO ({rental.durationMinutes} MIN)</span>
           </button>
 
@@ -342,7 +342,7 @@ export const RentalCard: React.FC<Props> = React.memo(({
               className={`min-h-[44px] py-3 px-3 rounded-full font-extrabold text-xs tracking-wide transition-all active:scale-[0.98] flex items-center justify-center gap-1.5 ${
                 isExpired
                   ? 'order-2 bg-transparent text-[#52514E] hover:text-[#1C1C1C] hover:bg-[#F6F3EA]'
-                  : 'bg-[#F7D147] hover:bg-[#f0c62d] text-[#1C1C1C] shadow-sm'
+                  : 'bg-[#FF3DBB] hover:bg-eco-accentHover text-[#1C1C1C] shadow-sm'
               }`}
             >
               <BookmarkPlus className="w-4 h-4 text-[#1C1C1C]" />
@@ -378,7 +378,7 @@ export const RentalCard: React.FC<Props> = React.memo(({
               : 'min-h-[44px] py-3 px-3 text-xs bg-[#1C1C1C] hover:bg-[#333333] text-white'
               }`}
           >
-            <Clock className="w-4 h-4 text-[#F7D147]" aria-hidden="true" />
+            <Clock className="w-4 h-4 text-[#FF3DBB]" aria-hidden="true" />
             <span>{isExpired && suggestedPenalty > 0 ? 'Finalizar y cobrar mora' : 'Finalizar'}</span>
           </button>
         </div>

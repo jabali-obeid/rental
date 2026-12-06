@@ -21,7 +21,9 @@ export default {
           cream: '#FAF6E8',     // Soft cream background
           creamMuted: '#63625D',
           creamDark: '#52514E',
-          gold: '#F7D147',      // Warm Golden Yellow accent
+          accent: '#FF3DBB',    // Fucsia de marca: texto oscuro encima o fucsia sobre oscuro (5.4:1). No usar como texto sobre fondo claro.
+          accentHover: '#FF5CC8',
+          accentSoft: '#FFC2EA', // Fondo suave fucsia, con texto oscuro
           leaf: '#16A34A',
         },
       },

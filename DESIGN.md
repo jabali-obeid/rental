@@ -14,13 +14,13 @@
 | `eco.dark` | `#1C1C1C` | Texto principal, botones primarios, pills activos, badges de unidad |
 | `eco.creamMuted` | `#63625D` | Texto secundario, etiquetas y placeholders |
 | `eco.creamDark` | `#52514E` | Texto de apoyo con mayor contraste |
-| `eco.gold` | `#F7D147` | Acento principal de marca, alertas de garantía, botón *Reservar* / *Info Rafting* |
+| `eco.accent` | `#FF3DBB` | Acento principal de marca (fucsia). Va de fondo con texto `#1C1C1C` (5.4:1) o como texto/ícono sobre fondo oscuro. Nunca como texto sobre fondo claro. Hover `eco.accentHover` `#FF5CC8`, fondo suave `eco.accentSoft` `#FFC2EA` |
 | `eco.leaf` | `#16A34A` | Estado activo / disponible / en tiempo |
 
 ### Semáforo Operativo (`RentalCard`)
-- **WAITING (`LISTO PARA INICIAR`):** Borde y badge `#F7D147`, caja de tiempo `#F9E27D/55`.
+- **WAITING (`LISTO PARA INICIAR`):** Borde y badge `#FF3DBB`, caja de tiempo `eco.accentSoft`.
 - **GREEN (`EN TIEMPO`):** Badge `#DCFCE7` / `#166534`, caja de tiempo `#1C1C1C` texto blanco.
-- **YELLOW (`POR VENCER`, ≤ 5 min):** Borde `#F7D147`, badge `#FEF3C7` / `#92400E`.
+- **YELLOW (`POR VENCER`, ≤ 5 min):** Borde `#F59E0B`, caja de tiempo `#FDE68A`, badge `#FEF3C7` / `#92400E` (ámbar de advertencia, no es color de marca).
 - **RED (`EN MORA`):** Borde y anillo `rose-500`, badge `#FEE2E2` / `#991B1B`, botón "Finalizar y cobrar mora" `rose-700` a todo el ancho; "Reservar" pasa a botón de texto secundario.
 - Cada estado lleva además un ícono en el badge (pausa, check, temporizador, alerta): el color nunca es la única señal.
 - **Orden de la lista:** en mora, por iniciar, por vencer, en tiempo; dentro de cada grupo, el que vence antes va primero.
@@ -38,7 +38,7 @@
 
 ## Motion & Accessibility
 - Los diálogos donde se carga plata (finalizar alquiler, cierre de caja) no se cierran al tocar el fondo: solo con la X o `Escape`.
-- Foco visible global: contorno `#1C1C1C` con halo `#F7D147` (`:focus-visible` en `src/index.css`).
+- Foco visible global: contorno `#1C1C1C` con halo `#FF3DBB` (`:focus-visible` en `src/index.css`).
 - Respetar `@media (prefers-reduced-motion: reduce)` en `src/index.css`.
 - Evitar `animate-bounce` y animaciones simultáneas en un mismo elemento.
 - Permitir zoom en móviles (`viewport` sin `user-scalable=no`).

@@ -112,9 +112,9 @@ export const PinAuthLock: React.FC<Props> = ({
         {/* Brand Icon */}
         <div className="relative">
           <div className="w-16 h-16 rounded-2xl bg-eco-dark flex items-center justify-center shadow-md">
-            <Lock className="w-8 h-8 text-eco-gold" />
+            <Lock className="w-8 h-8 text-eco-accent" />
           </div>
-          <div className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-eco-gold border-2 border-white flex items-center justify-center">
+          <div className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-eco-accent border-2 border-white flex items-center justify-center">
             <ShieldCheck className="w-3.5 h-3.5 text-eco-dark" />
           </div>
         </div>
@@ -159,7 +159,7 @@ export const PinAuthLock: React.FC<Props> = ({
               type="button"
               disabled={isVerifying}
               onClick={() => handleAddDigit(digit)}
-              className="h-14 rounded-2xl bg-eco-surface hover:bg-eco-gold border border-black/[0.06] text-xl font-extrabold text-eco-dark shadow-sm active:scale-95 transition-all flex items-center justify-center"
+              className="h-14 rounded-2xl bg-eco-surface hover:bg-eco-accent border border-black/[0.06] text-xl font-extrabold text-eco-dark shadow-sm active:scale-95 transition-all flex items-center justify-center"
             >
               {digit}
             </button>
@@ -181,7 +181,7 @@ export const PinAuthLock: React.FC<Props> = ({
             type="button"
             disabled={isVerifying}
             onClick={() => handleAddDigit('0')}
-            className="h-14 rounded-2xl bg-eco-surface hover:bg-eco-gold border border-black/[0.06] text-xl font-extrabold text-eco-dark shadow-sm active:scale-95 transition-all flex items-center justify-center"
+            className="h-14 rounded-2xl bg-eco-surface hover:bg-eco-accent border border-black/[0.06] text-xl font-extrabold text-eco-dark shadow-sm active:scale-95 transition-all flex items-center justify-center"
           >
             0
           </button>

@@ -146,9 +146,9 @@ export const FinishRentalModal: React.FC<Props> = ({
 
         <div className="p-5 space-y-4">
           {/* Garantía: lo primero que se ve */}
-          <div className="rounded-2xl bg-eco-gold border border-black/10 p-4">
+          <div className="rounded-2xl bg-eco-accent border border-black/10 p-4">
             <div className="flex items-start gap-3">
-              <div className="p-2.5 rounded-xl bg-eco-dark text-eco-gold shrink-0">
+              <div className="p-2.5 rounded-xl bg-eco-dark text-eco-accent shrink-0">
                 <AlertTriangle className="w-6 h-6 stroke-[2.5]" aria-hidden="true" />
               </div>
               <div className="space-y-1.5 min-w-0">
@@ -288,7 +288,7 @@ export const FinishRentalModal: React.FC<Props> = ({
                                     : 'bg-white border-black/[0.08] text-eco-creamDark hover:text-eco-dark'
                                 }`}
                               >
-                                <Icon className={`w-5 h-5 ${active ? 'text-eco-gold' : ''}`} aria-hidden="true" />
+                                <Icon className={`w-5 h-5 ${active ? 'text-eco-accent' : ''}`} aria-hidden="true" />
                                 {label}
                               </button>
                             );
@@ -327,7 +327,7 @@ export const FinishRentalModal: React.FC<Props> = ({
             disabled={isSubmitting}
             className="w-full min-h-[56px] py-4 px-5 rounded-full bg-eco-dark hover:bg-eco-forestLight text-white font-black text-sm sm:text-base shadow-lg active:scale-[0.98] transition-all flex items-center justify-center gap-2 disabled:opacity-60"
           >
-            <CheckCircle2 className="w-5 h-5 stroke-[2.5] text-eco-gold" aria-hidden="true" />
+            <CheckCircle2 className="w-5 h-5 stroke-[2.5] text-eco-accent" aria-hidden="true" />
             <span>
               {dueNow > 0
                 ? `COBRAR $${dueNow.toLocaleString('es-AR')} DE MORA Y LIBERAR`

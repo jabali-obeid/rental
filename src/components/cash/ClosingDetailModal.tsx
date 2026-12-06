@@ -182,7 +182,7 @@ export const ClosingDetailModal: React.FC<ClosingDetailModalProps> = ({
             onClick={() => onShareWhatsApp(generateReport(closing))}
             className="px-4 py-2 rounded-full bg-eco-dark hover:bg-eco-forestLight text-white font-black text-xs flex items-center gap-1.5 shadow"
           >
-            <Share2 className="w-3.5 h-3.5 text-eco-gold" />
+            <Share2 className="w-3.5 h-3.5 text-eco-accent" />
             <span>Compartir por WhatsApp</span>
           </button>
         </div>

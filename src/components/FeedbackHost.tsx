@@ -60,7 +60,7 @@ export const FeedbackHost: React.FC = () => {
                 ) : t.variant === 'success' ? (
                   <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
                 ) : (
-                  <Info className="w-4 h-4 shrink-0 mt-0.5 text-eco-gold" />
+                  <Info className="w-4 h-4 shrink-0 mt-0.5 text-eco-accent" />
                 )}
                 <span className="flex-1 leading-relaxed">{t.message}</span>
                 <button

@@ -167,8 +167,8 @@ export const StatsReportsModule: React.FC<Props> = ({ rentals, categories, units
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="p-5 rounded-[28px] bg-eco-dark text-white shadow-[0_8px_30px_rgb(0,0,0,0.06)]">
           <div className="flex items-center justify-between text-white/70 mb-1">
-            <span className="text-xs font-bold uppercase tracking-wider text-eco-gold">Facturación Total</span>
-            <DollarSign className="w-4 h-4 text-eco-gold" />
+            <span className="text-xs font-bold uppercase tracking-wider text-eco-accent">Facturación Total</span>
+            <DollarSign className="w-4 h-4 text-eco-accent" />
           </div>
           <div className="text-2xl font-black text-white">
             ${stats.totalRevenue.toLocaleString()}
@@ -198,7 +198,7 @@ export const StatsReportsModule: React.FC<Props> = ({ rentals, categories, units
           <div className="text-xs text-eco-creamMuted mt-1">Servicios despachados</div>
         </div>
 
-        <div className="p-5 rounded-[28px] bg-eco-gold text-eco-dark shadow-[0_8px_30px_rgb(0,0,0,0.04)]">
+        <div className="p-5 rounded-[28px] bg-eco-accent text-eco-dark shadow-[0_8px_30px_rgb(0,0,0,0.04)]">
           <div className="flex items-center justify-between text-eco-dark/80 mb-1">
             <span className="text-xs font-bold uppercase tracking-wider text-eco-dark">Ocupación Flota</span>
             <Flame className="w-4 h-4 text-eco-dark" />
@@ -238,7 +238,7 @@ export const StatsReportsModule: React.FC<Props> = ({ rentals, categories, units
               <div className="w-full bg-eco-surface rounded-full h-2.5 overflow-hidden border border-black/[0.05]">
                 <div
                   className={`h-full rounded-full transition-all duration-700 ${
-                    idx === 0 ? 'bg-eco-dark' : 'bg-eco-gold'
+                    idx === 0 ? 'bg-eco-dark' : 'bg-eco-accent'
                   }`}
                   style={{ width: `${cat.percent}%` }}
                 />
@@ -292,7 +292,7 @@ export const StatsReportsModule: React.FC<Props> = ({ rentals, categories, units
                 <div className="flex items-center gap-1.5">
                   <span className="font-semibold text-eco-dark">{slot.label}</span>
                   {slot.isPeak && (
-                    <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-eco-gold text-eco-dark">
+                    <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-eco-accent text-eco-dark">
                       HORA PICO
                     </span>
                   )}
@@ -305,7 +305,7 @@ export const StatsReportsModule: React.FC<Props> = ({ rentals, categories, units
               <div className="w-full bg-eco-surface rounded-full h-2.5 overflow-hidden border border-black/[0.05]">
                 <div
                   className={`h-full rounded-full ${
-                    slot.isPeak ? 'bg-eco-gold' : 'bg-eco-dark'
+                    slot.isPeak ? 'bg-eco-accent' : 'bg-eco-dark'
                   }`}
                   style={{ width: `${slot.percent}%` }}
                 />

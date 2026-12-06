@@ -46,7 +46,7 @@ export const RaftingHistoryTab: React.FC<RaftingHistoryTabProps> = ({
                     +{item.formattedPhone}
                   </span>
                   {item.clientLabel && (
-                    <span className="px-2.5 py-0.5 rounded-full bg-eco-gold text-eco-dark text-xs font-bold">
+                    <span className="px-2.5 py-0.5 rounded-full bg-eco-accent text-eco-dark text-xs font-bold">
                       {item.clientLabel}
                     </span>
                   )}

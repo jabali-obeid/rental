@@ -193,7 +193,7 @@ export const ShiftClosingModal: React.FC<ShiftClosingModalProps> = ({
               className="w-full min-h-[52px] py-3.5 rounded-full bg-eco-dark hover:bg-eco-forestLight text-white font-black text-sm flex items-center justify-center gap-2 shadow-md active:scale-[0.98] transition-all disabled:opacity-40 disabled:cursor-not-allowed"
             >
               <span>{hasCount ? 'Seguir al cierre' : 'Primero contá el efectivo'}</span>
-              {hasCount && <ArrowRight className="w-4 h-4 text-eco-gold" aria-hidden="true" />}
+              {hasCount && <ArrowRight className="w-4 h-4 text-eco-accent" aria-hidden="true" />}
             </button>
           </>
         ) : (
@@ -267,7 +267,7 @@ export const ShiftClosingModal: React.FC<ShiftClosingModalProps> = ({
                 onClick={onConfirmClose}
                 className="min-h-[48px] py-3 rounded-full bg-eco-dark hover:bg-eco-forestLight text-white text-sm font-black flex items-center justify-center gap-1.5 shadow-md active:scale-95 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
               >
-                <Lock className="w-4 h-4 text-eco-gold" aria-hidden="true" />
+                <Lock className="w-4 h-4 text-eco-accent" aria-hidden="true" />
                 <span>{isProcessing ? 'Guardando…' : 'Cerrar caja'}</span>
               </button>
             </div>

@@ -139,7 +139,7 @@ export const InventoryModule: React.FC<Props> = ({ units, categories }) => {
           <div className="text-xs font-bold text-[#92400E] uppercase tracking-wider mt-0.5">Taller</div>
         </div>
         <div className="p-4 rounded-[24px] bg-eco-dark text-white shadow-[0_8px_30px_rgb(0,0,0,0.06)] text-center">
-          <div className="text-2xl font-bold text-eco-gold">{counts.total}</div>
+          <div className="text-2xl font-bold text-eco-accent">{counts.total}</div>
           <div className="text-xs font-bold text-white/75 uppercase tracking-wider mt-0.5">Total Flota</div>
         </div>
       </div>
@@ -190,7 +190,7 @@ export const InventoryModule: React.FC<Props> = ({ units, categories }) => {
               setRatesDraft(init);
               setIsRatesModalOpen(true);
             }}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-full bg-eco-gold text-eco-dark text-xs font-extrabold hover:bg-[#f0c62d] shrink-0 shadow-sm transition-all"
+            className="flex items-center gap-1.5 px-4 py-2 rounded-full bg-eco-accent text-eco-dark text-xs font-extrabold hover:bg-eco-accentHover shrink-0 shadow-sm transition-all"
           >
             <Sliders className="w-3.5 h-3.5 text-eco-dark" />
             <span>Editar Tarifas</span>
@@ -200,7 +200,7 @@ export const InventoryModule: React.FC<Props> = ({ units, categories }) => {
             onClick={() => setIsAddModalOpen(true)}
             className="flex items-center gap-1.5 px-4 py-2 rounded-full bg-eco-dark text-white text-xs font-bold hover:bg-eco-forestLight shrink-0 shadow-sm transition-all"
           >
-            <Plus className="w-3.5 h-3.5 stroke-[3] text-eco-gold" />
+            <Plus className="w-3.5 h-3.5 stroke-[3] text-eco-accent" />
             <span>Nueva Unidad</span>
           </button>
         </div>
@@ -219,7 +219,7 @@ export const InventoryModule: React.FC<Props> = ({ units, categories }) => {
               {/* Left Details */}
               <div className="flex items-center gap-3">
                 <div className={`w-6 h-6 rounded-md flex items-center justify-center shrink-0 ${
-                  u.status === 'disponible' ? 'bg-eco-gold text-eco-dark' : 'bg-eco-surface border border-black/10 text-eco-creamMuted'
+                  u.status === 'disponible' ? 'bg-eco-accent text-eco-dark' : 'bg-eco-surface border border-black/10 text-eco-creamMuted'
                 }`}>
                   <Check className="w-3.5 h-3.5 stroke-[3]" />
                 </div>
@@ -464,7 +464,7 @@ export const InventoryModule: React.FC<Props> = ({ units, categories }) => {
                         <span className="font-extrabold">{c.name}</span>
                       </span>
                       {isDaily && (
-                        <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-eco-gold text-eco-dark">
+                        <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-eco-accent text-eco-dark">
                           Por Día
                         </span>
                       )}
@@ -619,7 +619,7 @@ export const InventoryModule: React.FC<Props> = ({ units, categories }) => {
                   type="submit"
                   className="w-full py-3.5 rounded-full bg-eco-dark text-white font-black text-xs tracking-wider shadow-md active:scale-98 transition-all hover:bg-eco-forestLight flex items-center justify-center gap-1.5"
                 >
-                  <Check className="w-4 h-4 stroke-[3] text-eco-gold" />
+                  <Check className="w-4 h-4 stroke-[3] text-eco-accent" />
                   <span>GUARDAR TODAS LAS TARIFAS</span>
                 </button>
               </div>

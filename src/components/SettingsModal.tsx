@@ -147,7 +147,7 @@ export const SettingsModal: React.FC<Props> = ({ isOpen, onClose, onOpenRaftingC
         {/* Header */}
         <div className="p-4 border-b border-black/[0.06] bg-eco-cream flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-full bg-eco-dark flex items-center justify-center text-eco-gold">
+            <div className="w-8 h-8 rounded-full bg-eco-dark flex items-center justify-center text-eco-accent">
               ⚙️
             </div>
             <div>
@@ -247,7 +247,7 @@ export const SettingsModal: React.FC<Props> = ({ isOpen, onClose, onOpenRaftingC
                   <button
                     type="button"
                     onClick={handleCopyDeviceLink}
-                    className="w-full py-2.5 px-3 rounded-full bg-eco-gold hover:bg-[#f0c62d] text-eco-dark font-extrabold text-xs flex items-center justify-center gap-2 transition-all active:scale-95 shadow-sm"
+                    className="w-full py-2.5 px-3 rounded-full bg-eco-accent hover:bg-eco-accentHover text-eco-dark font-extrabold text-xs flex items-center justify-center gap-2 transition-all active:scale-95 shadow-sm"
                   >
                     {copiedLink ? <Check className="w-4 h-4 text-eco-leaf" /> : <Copy className="w-4 h-4 text-eco-dark" />}
                     <span>{copiedLink ? '¡Enlace de conexión copiado!' : 'Copiar enlace para el otro celular'}</span>
@@ -327,7 +327,7 @@ export const SettingsModal: React.FC<Props> = ({ isOpen, onClose, onOpenRaftingC
                 <button
                   type="button"
                   onClick={handleTestChime}
-                  className="w-full py-3 px-4 rounded-2xl bg-eco-gold border border-black/10 text-eco-dark text-xs font-bold flex items-center justify-between hover:bg-[#f0c62d] active:scale-98 transition-all"
+                  className="w-full py-3 px-4 rounded-2xl bg-eco-accent border border-black/10 text-eco-dark text-xs font-bold flex items-center justify-between hover:bg-eco-accentHover active:scale-98 transition-all"
                 >
                   <span>Probar Sonido de Cobro / Caja Registradora</span>
                   <span className="text-base">🔔</span>
@@ -416,7 +416,7 @@ export const SettingsModal: React.FC<Props> = ({ isOpen, onClose, onOpenRaftingC
                     onClose();
                     onOpenRaftingConfig();
                   }}
-                  className="w-full py-3 px-4 rounded-2xl bg-eco-gold border border-black/10 text-eco-dark text-xs font-bold flex items-center justify-between hover:bg-[#f0c62d] active:scale-98 transition-all"
+                  className="w-full py-3 px-4 rounded-2xl bg-eco-accent border border-black/10 text-eco-dark text-xs font-bold flex items-center justify-between hover:bg-eco-accentHover active:scale-98 transition-all"
                 >
                   <div className="flex items-center gap-2">
                     <Send className="w-4 h-4 text-eco-dark" />

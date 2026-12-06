@@ -135,7 +135,7 @@ export const ReserveActiveVehicleModal: React.FC<Props> = ({
         {/* Header */}
         <div className="p-4 sm:p-5 border-b border-black/[0.06] bg-eco-cream flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-full bg-eco-gold flex items-center justify-center text-eco-dark">
+            <div className="w-10 h-10 rounded-full bg-eco-accent flex items-center justify-center text-eco-dark">
               <BookmarkPlus className="w-5 h-5" />
             </div>
             <div>
@@ -244,7 +244,7 @@ export const ReserveActiveVehicleModal: React.FC<Props> = ({
                   : 'bg-eco-surface text-eco-creamDark border-black/[0.06]'
                   }`}
               >
-                <Banknote className={`w-4 h-4 ${paymentMethod === 'efectivo' ? 'text-eco-gold' : 'text-eco-leaf'}`} />
+                <Banknote className={`w-4 h-4 ${paymentMethod === 'efectivo' ? 'text-eco-accent' : 'text-eco-leaf'}`} />
                 <span>Efectivo</span>
               </button>
               <button
@@ -255,7 +255,7 @@ export const ReserveActiveVehicleModal: React.FC<Props> = ({
                   : 'bg-eco-surface text-eco-creamDark border-black/[0.06]'
                   }`}
               >
-                <Smartphone className={`w-4 h-4 ${paymentMethod === 'transferencia' ? 'text-eco-gold' : 'text-eco-dark'}`} />
+                <Smartphone className={`w-4 h-4 ${paymentMethod === 'transferencia' ? 'text-eco-accent' : 'text-eco-dark'}`} />
                 <span>Transfer.</span>
               </button>
               <button
@@ -266,7 +266,7 @@ export const ReserveActiveVehicleModal: React.FC<Props> = ({
                   : 'bg-eco-surface text-eco-creamDark border-black/[0.06]'
                   }`}
               >
-                <CreditCard className={`w-4 h-4 ${paymentMethod === 'tarjeta' ? 'text-eco-gold' : 'text-eco-dark'}`} />
+                <CreditCard className={`w-4 h-4 ${paymentMethod === 'tarjeta' ? 'text-eco-accent' : 'text-eco-dark'}`} />
                 <span>Tarjeta</span>
               </button>
             </div>
@@ -284,7 +284,7 @@ export const ReserveActiveVehicleModal: React.FC<Props> = ({
             <button
               type="button"
               onClick={() => setAutoPrint(!autoPrint)}
-              className={`w-6 h-6 rounded-lg border flex items-center justify-center transition-all ${autoPrint ? 'bg-eco-gold border-black/15 text-eco-dark' : 'bg-white border-black/15'
+              className={`w-6 h-6 rounded-lg border flex items-center justify-center transition-all ${autoPrint ? 'bg-eco-accent border-black/15 text-eco-dark' : 'bg-white border-black/15'
                 }`}
             >
               {autoPrint && <Check className="w-4 h-4 stroke-[3]" />}
@@ -304,7 +304,7 @@ export const ReserveActiveVehicleModal: React.FC<Props> = ({
               type="submit"
               className="px-6 py-3.5 rounded-full bg-eco-dark hover:bg-eco-forestLight text-white font-black text-xs tracking-wider shadow-md active:scale-95 transition-all flex items-center gap-2"
             >
-              <BookmarkPlus className="w-4 h-4 text-eco-gold" />
+              <BookmarkPlus className="w-4 h-4 text-eco-accent" />
               <span>COBRAR Y RESERVAR</span>
             </button>
           </div>

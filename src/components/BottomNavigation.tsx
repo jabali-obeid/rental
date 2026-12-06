@@ -38,7 +38,7 @@ export const BottomNavigation: React.FC<Props> = ({
         <span className="relative">
           <Icon className="w-5 h-5 mb-0.5" />
           {id === 'dashboard' && activeRentalsCount > 0 && (
-            <span className="absolute -top-1.5 -right-3 min-w-[18px] px-1 rounded-full text-xs leading-[18px] font-black bg-eco-gold text-eco-dark border border-black/10 tabular-nums">
+            <span className="absolute -top-1.5 -right-3 min-w-[18px] px-1 rounded-full text-xs leading-[18px] font-black bg-eco-accent text-eco-dark border border-black/10 tabular-nums">
               {activeRentalsCount}
             </span>
           )}
@@ -60,7 +60,7 @@ export const BottomNavigation: React.FC<Props> = ({
           <button
             type="button"
             onClick={onOpenNewRental}
-            className="flex flex-col items-center justify-center min-h-[56px] -mt-3 rounded-2xl bg-eco-gold text-eco-dark font-black shadow-md border border-black/10 active:scale-95 transition-transform"
+            className="flex flex-col items-center justify-center min-h-[56px] -mt-3 rounded-2xl bg-eco-accent text-eco-dark font-black shadow-md border border-black/10 active:scale-95 transition-transform"
           >
             <IconPlus className="w-6 h-6" />
             <span className="text-xs">Alquilar</span>

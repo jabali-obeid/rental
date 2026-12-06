@@ -227,7 +227,7 @@ export const NewRentalModal: React.FC<Props> = ({ isOpen, onClose }) => {
         {/* Header */}
         <div className="sticky top-0 bg-eco-cream/95 backdrop-blur-md px-5 py-4 border-b border-black/[0.06] flex items-center justify-between z-10">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-full bg-eco-dark text-eco-gold flex items-center justify-center font-black">
+            <div className="w-9 h-9 rounded-full bg-eco-dark text-eco-accent flex items-center justify-center font-black">
               🌿
             </div>
             <div>
@@ -273,14 +273,14 @@ export const NewRentalModal: React.FC<Props> = ({ isOpen, onClose }) => {
                       !hasStock
                         ? 'opacity-40 cursor-not-allowed bg-eco-surface border-black/[0.05]'
                         : isSelected
-                        ? 'bg-eco-dark border-eco-dark text-white shadow-lg ring-2 ring-eco-gold'
+                        ? 'bg-eco-dark border-eco-dark text-white shadow-lg ring-2 ring-eco-accent'
                         : 'bg-eco-surface border-black/[0.06] hover:bg-[#EAE4D3] text-eco-dark'
                     }`}
                   >
                     <div className="flex items-start justify-between">
                       <div
                         className={`w-8 h-8 rounded-full flex items-center justify-center ${
-                          isSelected ? 'bg-eco-gold text-eco-dark' : 'bg-white border border-black/[0.06] text-eco-dark'
+                          isSelected ? 'bg-eco-accent text-eco-dark' : 'bg-white border border-black/[0.06] text-eco-dark'
                         }`}
                       >
                         <CategoryIcon name={cat.icon} className="w-4 h-4" />
@@ -289,7 +289,7 @@ export const NewRentalModal: React.FC<Props> = ({ isOpen, onClose }) => {
                         className={`text-xs font-bold px-2.5 py-0.5 rounded-full ${
                           hasStock
                             ? isSelected
-                              ? 'bg-eco-gold text-eco-dark'
+                              ? 'bg-eco-accent text-eco-dark'
                               : 'bg-[#DCFCE7] text-[#166534] border border-[#86EFAC]'
                             : 'bg-[#FEE2E2] text-[#991B1B] border border-[#FCA5A5]'
                         }`}
@@ -352,7 +352,7 @@ export const NewRentalModal: React.FC<Props> = ({ isOpen, onClose }) => {
                     aria-label="Sumar cantidad de unidades"
                     disabled={safeQuantity >= maxQuantity}
                     onClick={() => setQuantity((q) => Math.min(maxQuantity, q + 1))}
-                    className="w-7 h-7 rounded-full bg-eco-gold hover:bg-[#f0c62d] border border-black/[0.08] text-eco-dark flex items-center justify-center active:scale-95 disabled:opacity-35"
+                    className="w-7 h-7 rounded-full bg-eco-accent hover:bg-eco-accentHover border border-black/[0.08] text-eco-dark flex items-center justify-center active:scale-95 disabled:opacity-35"
                   >
                     <Plus className="w-3.5 h-3.5" />
                   </button>
@@ -379,7 +379,7 @@ export const NewRentalModal: React.FC<Props> = ({ isOpen, onClose }) => {
                           : 'bg-eco-surface text-eco-dark border border-black/[0.06] hover:bg-[#EAE4D3]'
                       }`}
                     >
-                      {isUnitSelected && <Check className="w-3.5 h-3.5 stroke-[3] text-eco-gold" />}
+                      {isUnitSelected && <Check className="w-3.5 h-3.5 stroke-[3] text-eco-accent" />}
                       <span>{u.codeNumber}</span>
                       <span className="text-xs opacity-75 font-sans font-normal truncate max-w-[80px]">
                         ({u.name.split(' ')[0]})
@@ -399,7 +399,7 @@ export const NewRentalModal: React.FC<Props> = ({ isOpen, onClose }) => {
             {isDailyCategory ? (
               <div className="rounded-3xl bg-eco-surface border border-black/[0.06] p-4 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
-                  <div className="w-11 h-11 rounded-2xl bg-eco-dark text-eco-gold flex items-center justify-center shrink-0">
+                  <div className="w-11 h-11 rounded-2xl bg-eco-dark text-eco-accent flex items-center justify-center shrink-0">
                     <Sun className="w-5 h-5" />
                   </div>
                   <div>
@@ -409,7 +409,7 @@ export const NewRentalModal: React.FC<Props> = ({ isOpen, onClose }) => {
                     </p>
                   </div>
                 </div>
-                <span className="px-3 py-1 rounded-full bg-eco-gold text-eco-dark font-mono font-black text-xs shrink-0">
+                <span className="px-3 py-1 rounded-full bg-eco-accent text-eco-dark font-mono font-black text-xs shrink-0">
                   POR DÍA
                 </span>
               </div>
@@ -535,7 +535,7 @@ export const NewRentalModal: React.FC<Props> = ({ isOpen, onClose }) => {
                     : 'bg-white border-black/[0.06] text-eco-creamDark hover:text-eco-dark'
                 }`}
               >
-                <Banknote className={`w-4 h-4 ${paymentMethod === 'efectivo' ? 'text-eco-gold' : 'text-eco-leaf'}`} />
+                <Banknote className={`w-4 h-4 ${paymentMethod === 'efectivo' ? 'text-eco-accent' : 'text-eco-leaf'}`} />
                 <span>Efectivo</span>
               </button>
 
@@ -548,7 +548,7 @@ export const NewRentalModal: React.FC<Props> = ({ isOpen, onClose }) => {
                     : 'bg-white border-black/[0.06] text-eco-creamDark hover:text-eco-dark'
                 }`}
               >
-                <Smartphone className={`w-4 h-4 ${paymentMethod === 'transferencia' ? 'text-eco-gold' : 'text-eco-dark'}`} />
+                <Smartphone className={`w-4 h-4 ${paymentMethod === 'transferencia' ? 'text-eco-accent' : 'text-eco-dark'}`} />
                 <span>Transfer.</span>
               </button>
 
@@ -561,7 +561,7 @@ export const NewRentalModal: React.FC<Props> = ({ isOpen, onClose }) => {
                     : 'bg-white border-black/[0.06] text-eco-creamDark hover:text-eco-dark'
                 }`}
               >
-                <CreditCard className={`w-4 h-4 ${paymentMethod === 'tarjeta' ? 'text-eco-gold' : 'text-eco-dark'}`} />
+                <CreditCard className={`w-4 h-4 ${paymentMethod === 'tarjeta' ? 'text-eco-accent' : 'text-eco-dark'}`} />
                 <span>Tarjeta</span>
               </button>
             </div>
@@ -578,7 +578,7 @@ export const NewRentalModal: React.FC<Props> = ({ isOpen, onClose }) => {
                   : 'bg-eco-dark hover:bg-eco-forestLight text-white'
               }`}
             >
-              <Check className="w-5 h-5 stroke-[3] text-eco-gold" />
+              <Check className="w-5 h-5 stroke-[3] text-eco-accent" />
               <span>
                 {isDailyCategory
                   ? 'COBRAR Y REGISTRAR ALQUILER POR DÍA'

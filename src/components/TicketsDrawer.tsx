@@ -246,13 +246,13 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
           // Escritorio: pestaña en el borde derecho.
           className="fixed z-30 bg-eco-dark text-white border border-black/15 hover:bg-eco-forestLight active:scale-95 transition-all flex items-center gap-1.5 right-3 bottom-[calc(84px+env(safe-area-inset-bottom))] min-h-[44px] px-3.5 rounded-full shadow-[0_6px_18px_rgb(0,0,0,0.22)] lg:right-0 lg:bottom-auto lg:top-1/2 lg:-translate-y-1/2 lg:flex-col lg:min-h-0 lg:py-3 lg:pl-2.5 lg:pr-2 lg:rounded-none lg:rounded-l-2xl lg:border-r-0"
         >
-          <IconChevronLeft className="w-4 h-4 text-eco-gold hidden lg:block" />
-          <IconTicket className="w-4 h-4 text-eco-gold" />
+          <IconChevronLeft className="w-4 h-4 text-eco-accent hidden lg:block" />
+          <IconTicket className="w-4 h-4 text-eco-accent" />
           <span className="text-xs font-black tracking-wider uppercase lg:[writing-mode:vertical-rl] lg:rotate-180">
             Tickets
           </span>
           {totalToday > 0 && (
-            <span className="px-1.5 py-0.5 rounded-full bg-eco-gold text-eco-dark text-xs font-black tabular-nums leading-none">
+            <span className="px-1.5 py-0.5 rounded-full bg-eco-accent text-eco-dark text-xs font-black tabular-nums leading-none">
               {totalToday}
             </span>
           )}
@@ -287,7 +287,7 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
         {/* Drawer Header */}
         <div className="px-4 py-3.5 border-b border-black/[0.06] bg-white/95 backdrop-blur-md flex items-center justify-between gap-2 pt-safe">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-10 h-10 rounded-full bg-eco-dark text-eco-gold flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-full bg-eco-dark text-eco-accent flex items-center justify-center shrink-0">
               <IconTicket className="w-5 h-5" />
             </div>
             <div className="min-w-0">
@@ -295,7 +295,7 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
                 <h2 id={titleId} className="text-base font-black tracking-tight text-eco-dark truncate">
                   Ventas y Tickets
                 </h2>
-                <span className="px-2 py-0.5 rounded-full bg-eco-gold text-eco-dark text-xs font-black tabular-nums">
+                <span className="px-2 py-0.5 rounded-full bg-eco-accent text-eco-dark text-xs font-black tabular-nums">
                   {totalToday}
                 </span>
               </div>
@@ -385,7 +385,7 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
             <div className="rounded-[24px] bg-white border border-black/[0.08] p-3.5 shadow-[0_8px_24px_rgb(0,0,0,0.04)] space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="w-9 h-9 rounded-2xl bg-[#FEF3C7] text-[#D97706] flex items-center justify-center shrink-0">
+                  <div className="w-9 h-9 rounded-2xl bg-eco-accentSoft text-[#A3005F] flex items-center justify-center shrink-0">
                     <Flame className="w-4 h-4" />
                   </div>
                   <div className="min-w-0">
@@ -414,7 +414,7 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
                 <button
                   type="button"
                   onClick={handleQuickAguaCaliente}
-                  className="flex-1 min-h-[46px] px-4 rounded-2xl bg-eco-gold hover:bg-[#f0c62d] border border-black/[0.1] text-eco-dark font-black text-sm shadow-sm active:scale-95 transition-all flex items-center justify-center gap-1.5"
+                  className="flex-1 min-h-[46px] px-4 rounded-2xl bg-eco-accent hover:bg-eco-accentHover border border-black/[0.1] text-eco-dark font-black text-sm shadow-sm active:scale-95 transition-all flex items-center justify-center gap-1.5"
                 >
                   <span>Agua Caliente +1</span>
                   <span className="text-xs font-mono opacity-80">(${prices.aguaCaliente.toLocaleString()})</span>
@@ -462,7 +462,7 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
                   onClick={handleQuickBolsaCelular}
                   className="flex-1 min-h-[46px] px-4 rounded-2xl bg-eco-dark hover:bg-eco-forestLight text-white font-black text-sm shadow-sm active:scale-95 transition-all flex items-center justify-center gap-1.5"
                 >
-                  <IconPlus className="w-4 h-4 text-eco-gold" />
+                  <IconPlus className="w-4 h-4 text-eco-accent" />
                   <span>Vender Funda (${prices.bolsaCelular.toLocaleString()})</span>
                 </button>
               </div>
@@ -490,7 +490,7 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
                   onClick={() => openActivitySale(label)}
                   className="min-h-[76px] px-3 py-3 rounded-[20px] bg-white hover:bg-eco-surface border border-black/[0.08] shadow-[0_8px_24px_rgb(0,0,0,0.04)] text-eco-dark flex flex-col items-start justify-between gap-2 text-left active:scale-[0.98] transition-all"
                 >
-                  <span className="w-8 h-8 rounded-xl bg-eco-dark text-eco-gold flex items-center justify-center">
+                  <span className="w-8 h-8 rounded-xl bg-eco-dark text-eco-accent flex items-center justify-center">
                     <Icon className="w-4 h-4" aria-hidden="true" />
                   </span>
                   <span className="text-sm font-black leading-tight">{label}</span>
@@ -564,7 +564,7 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <span className="w-9 h-9 rounded-xl bg-eco-dark text-eco-gold flex items-center justify-center shrink-0">
+                  <span className="w-9 h-9 rounded-xl bg-eco-dark text-eco-accent flex items-center justify-center shrink-0">
                     {activitySale === 'Rafting' ? (
                       <Waves className="w-4 h-4" aria-hidden="true" />
                     ) : (
@@ -617,7 +617,7 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
                           }`}
                         >
                           <span className="block text-sm font-black leading-tight">{opt.label}</span>
-                          <span className={`block text-xs font-mono ${selected ? 'text-eco-gold' : 'text-eco-creamDark'}`}>
+                          <span className={`block text-xs font-mono ${selected ? 'text-eco-accent' : 'text-eco-creamDark'}`}>
                             ${opt.price.toLocaleString('es-AR')} c/u
                           </span>
                         </button>
@@ -759,7 +759,7 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
                         ${parsedActivityAmount.toLocaleString('es-AR')}
                       </dd>
                     </div>
-                    <div className="rounded-xl bg-eco-gold/30 px-2 py-2">
+                    <div className="rounded-xl bg-eco-accent/30 px-2 py-2">
                       <dt className="text-xs text-eco-creamDark">Resta</dt>
                       <dd className="text-sm font-extrabold font-mono tabular-nums">
                         ${raftingResta.toLocaleString('es-AR')}
@@ -782,7 +782,7 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
                 type="submit"
                 className="w-full min-h-[52px] px-4 rounded-2xl bg-eco-dark hover:bg-eco-forestLight text-white font-black text-sm shadow-md flex items-center justify-center gap-1.5 active:scale-[0.99] transition-all"
               >
-                <IconPlus className="w-4 h-4 text-eco-gold" />
+                <IconPlus className="w-4 h-4 text-eco-accent" />
                 <span>
                   Sumar a caja{parsedActivityAmount ? ` ($${parsedActivityAmount.toLocaleString('es-AR')})` : ''}
                 </span>

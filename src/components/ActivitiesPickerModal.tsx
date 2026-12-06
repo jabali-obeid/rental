@@ -59,7 +59,7 @@ export const ActivitiesPickerModal: React.FC<Props> = ({ isOpen, onClose, onPick
               onClick={() => onPick(id)}
               className="w-full min-h-[68px] px-4 py-3 rounded-2xl bg-eco-surface hover:bg-[#EAE4D3] border border-black/[0.06] flex items-center gap-3.5 text-left active:scale-[0.99] transition-all"
             >
-              <span className="w-11 h-11 rounded-full bg-eco-dark text-eco-gold flex items-center justify-center shrink-0">
+              <span className="w-11 h-11 rounded-full bg-eco-dark text-eco-accent flex items-center justify-center shrink-0">
                 <Icon className="w-5 h-5" aria-hidden="true" />
               </span>
               <span className="flex-1 min-w-0">
@@ -82,7 +82,7 @@ export const ActivitiesPickerModal: React.FC<Props> = ({ isOpen, onClose, onPick
               <span className="block text-base font-black leading-tight text-eco-creamDark">Kayak guiado</span>
               <span className="block text-xs text-eco-creamDark mt-0.5">Sin info todavía</span>
             </span>
-            <span className="px-2.5 py-1 rounded-full bg-eco-gold text-eco-dark text-xs font-black shrink-0">Próximamente</span>
+            <span className="px-2.5 py-1 rounded-full bg-eco-accent text-eco-dark text-xs font-black shrink-0">Próximamente</span>
           </div>
         </div>
       </div>

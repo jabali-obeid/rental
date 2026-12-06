@@ -455,7 +455,7 @@ export const RaftingWhatsappModal: React.FC<Props> = ({
         <div className="px-4 py-3.5 border-b border-black/[0.06] flex items-center justify-between bg-eco-cream">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-10 h-10 rounded-full bg-eco-dark flex items-center justify-center shadow-sm shrink-0">
-              <Send className="w-4 h-4 text-eco-gold stroke-[2.5]" />
+              <Send className="w-4 h-4 text-eco-accent stroke-[2.5]" />
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
@@ -494,7 +494,7 @@ export const RaftingWhatsappModal: React.FC<Props> = ({
                 : 'text-eco-creamDark hover:text-eco-dark'
             }`}
           >
-            <Tablet className="w-3.5 h-3.5 text-eco-gold" />
+            <Tablet className="w-3.5 h-3.5 text-eco-accent" />
             <span>Enviar Info</span>
           </button>
 
@@ -589,7 +589,7 @@ export const RaftingWhatsappModal: React.FC<Props> = ({
                         onClick={() => handleChangeTemplate(tpl.id)}
                         className={`min-h-[48px] px-3 py-2 rounded-2xl border-2 text-left transition-colors disabled:opacity-50 ${
                           selected
-                            ? 'bg-eco-gold border-eco-dark text-eco-dark'
+                            ? 'bg-eco-accent border-eco-dark text-eco-dark'
                             : 'bg-white border-black/[0.1] text-eco-dark hover:bg-eco-surface'
                         }`}
                       >
@@ -708,7 +708,7 @@ export const RaftingWhatsappModal: React.FC<Props> = ({
                     disabled={isSending || !phone.trim()}
                     className="w-full py-3.5 px-5 rounded-full bg-[#166534] hover:bg-[#14532D] disabled:opacity-40 text-white font-black text-xs sm:text-sm tracking-wide shadow-md flex items-center justify-center gap-2 active:scale-[0.99] transition-all"
                   >
-                    <Sparkles className="w-4 h-4 text-eco-gold" />
+                    <Sparkles className="w-4 h-4 text-eco-accent" />
                     <span>
                       {isSending
                         ? `ENVIANDO AUTOMÁTICO (${progress?.currentStep || 1}/${enabledSteps.length})...`
@@ -737,7 +737,7 @@ export const RaftingWhatsappModal: React.FC<Props> = ({
                     className="w-full min-h-[58px] py-3.5 px-5 rounded-2xl bg-eco-dark hover:bg-eco-forestLight text-white font-black text-sm shadow-md flex items-center justify-between gap-3 active:scale-[0.99] transition-all disabled:opacity-60"
                   >
                     <div className="flex items-center gap-3 text-left">
-                      <span className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 ${step1Done ? 'bg-eco-leaf text-white' : 'bg-eco-gold text-eco-dark'}`}>
+                      <span className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 ${step1Done ? 'bg-eco-leaf text-white' : 'bg-eco-accent text-eco-dark'}`}>
                         {step1Done ? <Check className="w-4 h-4 stroke-[3]" /> : <Send className="w-3.5 h-3.5" />}
                       </span>
                       <div>
@@ -753,7 +753,7 @@ export const RaftingWhatsappModal: React.FC<Props> = ({
                         </div>
                       </div>
                     </div>
-                    <Share2 className="w-4 h-4 text-eco-gold shrink-0" />
+                    <Share2 className="w-4 h-4 text-eco-accent shrink-0" />
                   </button>
                   ) : (
                   <>
@@ -765,7 +765,7 @@ export const RaftingWhatsappModal: React.FC<Props> = ({
                     <div className="flex items-center gap-3 text-left">
                       <span
                         className={`w-7 h-7 rounded-full font-black text-xs flex items-center justify-center shrink-0 ${
-                          step1Done ? 'bg-eco-leaf text-white' : 'bg-eco-gold text-eco-dark'
+                          step1Done ? 'bg-eco-leaf text-white' : 'bg-eco-accent text-eco-dark'
                         }`}
                       >
                         {step1Done ? <Check className="w-4 h-4 stroke-[3]" /> : '1'}
@@ -777,7 +777,7 @@ export const RaftingWhatsappModal: React.FC<Props> = ({
                         </div>
                       </div>
                     </div>
-                    <ExternalLink className="w-4 h-4 text-eco-gold shrink-0" />
+                    <ExternalLink className="w-4 h-4 text-eco-accent shrink-0" />
                   </button>
 
                   {/* STEP 2 BUTTON (solo si la plantilla tiene fotos) */}
@@ -786,12 +786,12 @@ export const RaftingWhatsappModal: React.FC<Props> = ({
                     type="button"
                     disabled={isSharingPhotos}
                     onClick={handleSharePhotosMobile}
-                    className="w-full min-h-[54px] py-3.5 px-5 rounded-2xl bg-eco-gold hover:bg-[#f0c62d] border border-black/[0.1] text-eco-dark font-black text-sm shadow-sm flex items-center justify-between gap-3 active:scale-[0.99] transition-all disabled:opacity-60"
+                    className="w-full min-h-[54px] py-3.5 px-5 rounded-2xl bg-eco-accent hover:bg-eco-accentHover border border-black/[0.1] text-eco-dark font-black text-sm shadow-sm flex items-center justify-between gap-3 active:scale-[0.99] transition-all disabled:opacity-60"
                   >
                     <div className="flex items-center gap-3 text-left">
                       <span
                         className={`w-7 h-7 rounded-full font-black text-xs flex items-center justify-center shrink-0 ${
-                          step2Done ? 'bg-eco-leaf text-white' : 'bg-eco-dark text-eco-gold'
+                          step2Done ? 'bg-eco-leaf text-white' : 'bg-eco-dark text-eco-accent'
                         }`}
                       >
                         {step2Done ? <Check className="w-4 h-4 stroke-[3]" /> : '2'}
@@ -899,7 +899,7 @@ export const RaftingWhatsappModal: React.FC<Props> = ({
                       className="p-2.5 rounded-2xl bg-eco-surface border border-black/[0.05] flex items-center justify-between gap-2.5 text-xs"
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
-                        <span className="w-6 h-6 rounded-full bg-eco-dark text-eco-gold font-black text-xs flex items-center justify-center shrink-0">
+                        <span className="w-6 h-6 rounded-full bg-eco-dark text-eco-accent font-black text-xs flex items-center justify-center shrink-0">
                           {idx + 1}
                         </span>
                         {step.type === 'image' && step.imageUrl && (
@@ -926,7 +926,7 @@ export const RaftingWhatsappModal: React.FC<Props> = ({
                             <button
                               type="button"
                               onClick={() => handleSendSingleTextStep(step.text!)}
-                              className="p-1.5 rounded-full bg-white hover:bg-eco-gold text-eco-dark border border-black/[0.06]"
+                              className="p-1.5 rounded-full bg-white hover:bg-eco-accent text-eco-dark border border-black/[0.06]"
                               title="Enviar solo este mensaje por WhatsApp"
                             >
                               <Send className="w-3.5 h-3.5" />
@@ -934,7 +934,7 @@ export const RaftingWhatsappModal: React.FC<Props> = ({
                             <button
                               type="button"
                               onClick={() => handleCopyText(step.id, step.text!)}
-                              className="p-1.5 rounded-full bg-white hover:bg-eco-gold text-eco-dark border border-black/[0.06]"
+                              className="p-1.5 rounded-full bg-white hover:bg-eco-accent text-eco-dark border border-black/[0.06]"
                               title="Copiar este mensaje"
                             >
                               {copiedId === step.id ? (
@@ -949,7 +949,7 @@ export const RaftingWhatsappModal: React.FC<Props> = ({
                           <button
                             type="button"
                             onClick={() => handleShareOrDownloadSinglePhoto(step, idx)}
-                            className="p-1.5 rounded-full bg-white hover:bg-eco-gold text-eco-dark border border-black/[0.06]"
+                            className="p-1.5 rounded-full bg-white hover:bg-eco-accent text-eco-dark border border-black/[0.06]"
                             title="Compartir o descargar esta foto"
                           >
                             <Share2 className="w-3.5 h-3.5" />

@@ -30,7 +30,7 @@
   :focus-visible {
     outline: 3px solid #1C1C1C;
     outline-offset: 2px;
-    box-shadow: 0 0 0 5px #F7D147;
+    box-shadow: 0 0 0 5px #FF3DBB;
   }
 
   /* Los textos de ejemplo no tienen que parecer datos ya cargados */
@@ -42,7 +42,7 @@
   }
 
   ::selection {
-    background: #F7D147;
+    background: #FF3DBB;
     color: #1C1C1C;
   }
 

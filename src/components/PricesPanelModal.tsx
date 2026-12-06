@@ -100,7 +100,7 @@ export const PricesPanelModal: React.FC<PricesPanelModalProps> = ({
         {/* Header */}
         <div className="sticky top-0 z-10 px-5 py-4 border-b border-black/[0.06] bg-eco-cream/95 backdrop-blur-md flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-full bg-eco-dark text-eco-gold flex items-center justify-center shrink-0">
+            <div className="w-9 h-9 rounded-full bg-eco-dark text-eco-accent flex items-center justify-center shrink-0">
               <DollarSign className="w-5 h-5" />
             </div>
             <div>
@@ -176,7 +176,7 @@ export const PricesPanelModal: React.FC<PricesPanelModalProps> = ({
                     <button
                       type="button"
                       onClick={() => adjustTicketPrice(key, 500)}
-                      className="min-w-[44px] min-h-[44px] px-2.5 rounded-xl bg-eco-gold hover:bg-[#f0c62d] border border-black/[0.08] text-xs font-black text-eco-dark active:scale-95"
+                      className="min-w-[44px] min-h-[44px] px-2.5 rounded-xl bg-eco-accent hover:bg-eco-accentHover border border-black/[0.08] text-xs font-black text-eco-dark active:scale-95"
                     >
                       +500
                     </button>
@@ -209,7 +209,7 @@ export const PricesPanelModal: React.FC<PricesPanelModalProps> = ({
                   <div className="flex items-center justify-between gap-2">
                     <div className="font-bold text-xs text-eco-dark">{cat.name}</div>
                     {isDaily && (
-                      <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-eco-gold text-eco-dark">
+                      <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-eco-accent text-eco-dark">
                         Por Día · DNI
                       </span>
                     )}
@@ -363,7 +363,7 @@ export const PricesPanelModal: React.FC<PricesPanelModalProps> = ({
             type="submit"
             className="w-full min-h-[48px] py-3.5 rounded-full bg-eco-dark hover:bg-eco-forestLight text-white font-black text-xs uppercase tracking-wider shadow-md flex items-center justify-center gap-2 active:scale-[0.98] transition-all"
           >
-            <Check className="w-4 h-4 text-eco-gold" />
+            <Check className="w-4 h-4 text-eco-accent" />
             <span>Guardar Todos los Precios</span>
           </button>
         </form>

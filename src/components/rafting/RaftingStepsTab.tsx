@@ -71,7 +71,7 @@ export const RaftingStepsTab: React.FC<RaftingStepsTabProps> = ({
                   onChange={() => onToggleStep(step.id)}
                   className="w-4 h-4 accent-eco-dark rounded cursor-pointer"
                 />
-                <span className="px-2.5 py-0.5 rounded-full bg-eco-dark text-eco-gold text-xs font-black uppercase">
+                <span className="px-2.5 py-0.5 rounded-full bg-eco-dark text-eco-accent text-xs font-black uppercase">
                   {step.type === 'text' ? 'Texto' : step.type === 'image' ? 'Foto' : 'Contacto'}
                 </span>
                 <input
@@ -142,7 +142,7 @@ export const RaftingStepsTab: React.FC<RaftingStepsTabProps> = ({
                     className="w-full rounded-xl bg-white border border-black/[0.08] px-3 py-2 text-xs text-eco-dark focus:outline-none focus:border-eco-dark"
                   />
                   <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-eco-dark hover:bg-eco-forestLight text-white text-xs font-bold cursor-pointer">
-                    <ImageIcon className="w-3.5 h-3.5 text-eco-gold" />
+                    <ImageIcon className="w-3.5 h-3.5 text-eco-accent" />
                     <span>Cambiar Foto desde el dispositivo</span>
                     <input
                       type="file"
@@ -203,8 +203,8 @@ export const RaftingStepsTab: React.FC<RaftingStepsTabProps> = ({
           onClick={() => onAddStep('text')}
           className="py-2.5 px-3 rounded-full bg-eco-dark hover:bg-eco-forestLight text-white text-xs font-bold flex items-center justify-center gap-1.5"
         >
-          <Plus className="w-3.5 h-3.5 text-eco-gold" />
-          <MessageSquare className="w-3.5 h-3.5 text-eco-gold" />
+          <Plus className="w-3.5 h-3.5 text-eco-accent" />
+          <MessageSquare className="w-3.5 h-3.5 text-eco-accent" />
           <span>+ Texto</span>
         </button>
         <button
@@ -212,8 +212,8 @@ export const RaftingStepsTab: React.FC<RaftingStepsTabProps> = ({
           onClick={() => onAddStep('image')}
           className="py-2.5 px-3 rounded-full bg-eco-dark hover:bg-eco-forestLight text-white text-xs font-bold flex items-center justify-center gap-1.5"
         >
-          <Plus className="w-3.5 h-3.5 text-eco-gold" />
-          <ImageIcon className="w-3.5 h-3.5 text-eco-gold" />
+          <Plus className="w-3.5 h-3.5 text-eco-accent" />
+          <ImageIcon className="w-3.5 h-3.5 text-eco-accent" />
           <span>+ Foto</span>
         </button>
         <button
@@ -221,8 +221,8 @@ export const RaftingStepsTab: React.FC<RaftingStepsTabProps> = ({
           onClick={() => onAddStep('contact')}
           className="py-2.5 px-3 rounded-full bg-eco-dark hover:bg-eco-forestLight text-white text-xs font-bold flex items-center justify-center gap-1.5"
         >
-          <Plus className="w-3.5 h-3.5 text-eco-gold" />
-          <UserCheck className="w-3.5 h-3.5 text-eco-gold" />
+          <Plus className="w-3.5 h-3.5 text-eco-accent" />
+          <UserCheck className="w-3.5 h-3.5 text-eco-accent" />
           <span>+ Contacto</span>
         </button>
       </div>

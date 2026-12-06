@@ -325,10 +325,10 @@ export const CashRegisterModule: React.FC<Props> = ({ movements, onLockAdmin }) 
                 : 'text-eco-creamDark hover:text-eco-dark hover:bg-eco-surface'
             }`}
           >
-            <Banknote className={`w-4 h-4 ${subTab === 'today' ? 'text-eco-gold' : 'text-eco-dark'}`} />
+            <Banknote className={`w-4 h-4 ${subTab === 'today' ? 'text-eco-accent' : 'text-eco-dark'}`} />
             <span>Caja del Día Actual</span>
             <span className={`px-2 py-0.5 rounded-full text-xs font-mono font-bold ${
-              subTab === 'today' ? 'bg-eco-gold text-eco-dark' : 'bg-eco-surface text-eco-dark'
+              subTab === 'today' ? 'bg-eco-accent text-eco-dark' : 'bg-eco-surface text-eco-dark'
             }`}>
               ${summary.balanceNeto.toLocaleString()}
             </span>
@@ -342,10 +342,10 @@ export const CashRegisterModule: React.FC<Props> = ({ movements, onLockAdmin }) 
                 : 'text-eco-creamDark hover:text-eco-dark hover:bg-eco-surface'
             }`}
           >
-            <History className={`w-4 h-4 ${subTab === 'history' ? 'text-eco-gold' : 'text-eco-creamDark'}`} />
+            <History className={`w-4 h-4 ${subTab === 'history' ? 'text-eco-accent' : 'text-eco-creamDark'}`} />
             <span>Historial de Cierres</span>
             <span className={`px-2 py-0.5 rounded-full text-xs font-bold ${
-              subTab === 'history' ? 'bg-eco-gold text-eco-dark' : 'bg-eco-surface text-eco-creamDark'
+              subTab === 'history' ? 'bg-eco-accent text-eco-dark' : 'bg-eco-surface text-eco-creamDark'
             }`}>
               {closings.length}
             </span>
@@ -366,7 +366,7 @@ export const CashRegisterModule: React.FC<Props> = ({ movements, onLockAdmin }) 
                 : 'bg-eco-surface hover:bg-[#EAE4D3] border-black/[0.08] text-eco-dark'
             }`}
           >
-            <KeyRound className={`w-3.5 h-3.5 ${isChangePinOpen ? 'text-eco-gold' : 'text-eco-dark'}`} />
+            <KeyRound className={`w-3.5 h-3.5 ${isChangePinOpen ? 'text-eco-accent' : 'text-eco-dark'}`} />
             <span>PIN</span>
           </button>
           {onLockAdmin && (
@@ -520,7 +520,7 @@ export const CashRegisterModule: React.FC<Props> = ({ movements, onLockAdmin }) 
           {/* BALANCE NETO HERO BAR (Staffwyn Dark Charcoal Feature Card) */}
           <div className="p-5 rounded-[28px] bg-eco-dark text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-[0_8px_30px_rgb(0,0,0,0.08)]">
             <div>
-              <span className="text-xs uppercase font-bold text-eco-gold block tracking-wider">
+              <span className="text-xs uppercase font-bold text-eco-accent block tracking-wider">
                 Balance Neto en Turno Activo
               </span>
               <div className="text-3xl font-black text-white mt-0.5">
@@ -535,7 +535,7 @@ export const CashRegisterModule: React.FC<Props> = ({ movements, onLockAdmin }) 
                   setCloseStep('summary');
                   setIsShiftClosingOpen(true);
                 }}
-                className="px-4 py-2.5 rounded-full bg-eco-gold hover:bg-[#f0c62d] text-eco-dark font-black text-xs active:scale-95 transition-all flex items-center gap-1.5 shadow"
+                className="px-4 py-2.5 rounded-full bg-eco-accent hover:bg-eco-accentHover text-eco-dark font-black text-xs active:scale-95 transition-all flex items-center gap-1.5 shadow"
               >
                 <Lock className="w-4 h-4" />
                 <span>Arqueo y cierre</span>
@@ -682,7 +682,7 @@ export const CashRegisterModule: React.FC<Props> = ({ movements, onLockAdmin }) 
                         <div
                           className={`w-9 h-9 rounded-full flex items-center justify-center font-black shrink-0 ${
                             isIngreso
-                              ? 'bg-eco-gold text-eco-dark'
+                              ? 'bg-eco-accent text-eco-dark'
                               : 'bg-[#FEE2E2] text-[#991B1B]'
                           }`}
                         >
@@ -702,7 +702,7 @@ export const CashRegisterModule: React.FC<Props> = ({ movements, onLockAdmin }) 
                               type="button"
                               onClick={() => handleCyclePaymentMethod(mv)}
                               title="Haz clic para cambiar método de pago (Efectivo / Transferencia / Tarjeta)"
-                              className="uppercase text-eco-dark font-bold px-2 py-0.5 rounded-full bg-eco-surface hover:bg-eco-gold border border-black/[0.08] transition-colors"
+                              className="uppercase text-eco-dark font-bold px-2 py-0.5 rounded-full bg-eco-surface hover:bg-eco-accent border border-black/[0.08] transition-colors"
                             >
                               {mv.paymentMethod} ⇄
                             </button>

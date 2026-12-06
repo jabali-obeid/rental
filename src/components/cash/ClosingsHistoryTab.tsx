@@ -58,7 +58,7 @@ export const ClosingsHistoryTab: React.FC<ClosingsHistoryTabProps> = ({
                 <div className="flex items-start justify-between gap-3 pb-3 border-b border-black/[0.06]">
                   <div>
                     <div className="flex items-center gap-2">
-                      <span className="px-2.5 py-0.5 rounded-full text-xs font-black uppercase tracking-wider bg-eco-gold text-eco-dark">
+                      <span className="px-2.5 py-0.5 rounded-full text-xs font-black uppercase tracking-wider bg-eco-accent text-eco-dark">
                         Cierre de Caja
                       </span>
                       <span className="text-xs text-eco-creamMuted flex items-center gap-1">
@@ -144,7 +144,7 @@ export const ClosingsHistoryTab: React.FC<ClosingsHistoryTabProps> = ({
                     onClick={() => onSelectClosing(c)}
                     className="px-3.5 py-2 rounded-full bg-eco-dark hover:bg-eco-forestLight text-white text-xs font-bold flex items-center gap-1.5 transition-all active:scale-95"
                   >
-                    <Eye className="w-3.5 h-3.5 text-eco-gold" />
+                    <Eye className="w-3.5 h-3.5 text-eco-accent" />
                     <span>Ver {c.movementsSnapshot?.length || 0} Movimientos</span>
                   </button>
 

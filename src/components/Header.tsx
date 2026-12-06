@@ -75,7 +75,7 @@ export const Header: React.FC<Props> = ({
         {/* Brand Pill & Status */}
         <div className="flex items-center gap-1.5 min-w-0 shrink">
           <div className="flex items-center gap-2 bg-white/95 border border-black/[0.06] rounded-full pl-1.5 sm:pl-2 pr-2.5 sm:pr-3.5 py-1 sm:py-1.5 shadow-[0_2px_10px_rgb(0,0,0,0.03)] min-w-0">
-            <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-eco-dark flex items-center justify-center text-eco-gold shrink-0">
+            <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-eco-dark flex items-center justify-center text-eco-accent shrink-0">
               <IconCompass className="w-4 h-4" />
             </div>
             <div className="min-w-0">
@@ -122,7 +122,7 @@ export const Header: React.FC<Props> = ({
               <span>Alquileres</span>
               {activeCount > 0 && (
                 <span className={`px-1.5 rounded-full text-xs font-black tabular-nums ${
-                  activeTab === 'dashboard' ? 'bg-eco-gold text-eco-dark' : 'bg-eco-dark text-white'
+                  activeTab === 'dashboard' ? 'bg-eco-accent text-eco-dark' : 'bg-eco-dark text-white'
                 }`}>
                   {activeCount}
                 </span>
@@ -178,7 +178,7 @@ export const Header: React.FC<Props> = ({
               type="button"
               onClick={onOpenActivities}
               title="Mandar por WhatsApp la info de rafting o del paseo en lancha"
-              className="flex items-center gap-1.5 px-3.5 min-h-[44px] rounded-full bg-eco-gold hover:bg-[#f0c62d] border border-black/[0.08] text-eco-dark font-extrabold text-xs shadow-sm active:scale-95 transition-all"
+              className="flex items-center gap-1.5 px-3.5 min-h-[44px] rounded-full bg-eco-accent hover:bg-eco-accentHover border border-black/[0.08] text-eco-dark font-extrabold text-xs shadow-sm active:scale-95 transition-all"
             >
               <IconSend className="w-3.5 h-3.5" />
               <span>Actividades</span>
@@ -218,7 +218,7 @@ export const Header: React.FC<Props> = ({
               onClick={onOpenNewRental}
               className="flex items-center gap-1.5 px-4 min-h-[44px] rounded-full bg-eco-dark text-white font-bold text-sm shadow-md active:scale-95 transition-all hover:bg-eco-forestLight"
             >
-              <IconPlus className="w-4 h-4 text-eco-gold" />
+              <IconPlus className="w-4 h-4 text-eco-accent" />
               <span>Alquilar</span>
             </button>
           </div>
