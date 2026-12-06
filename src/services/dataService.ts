@@ -23,6 +23,13 @@ import {
 export const RAFTING_PRICE_CON_TRASLADO = 120000;
 export const RAFTING_PRICE_SIN_TRASLADO = 85000;
 
+/** Precio del paseo en lancha por persona */
+export const LANCHA_PRICE = 65000;
+
+export function lanchaTotal(pax: number): number {
+  return Math.max(0, Math.round(pax)) * LANCHA_PRICE;
+}
+
 export function raftingTotal(pax: number, traslado: boolean): number {
   return Math.max(0, Math.round(pax)) * (traslado ? RAFTING_PRICE_CON_TRASLADO : RAFTING_PRICE_SIN_TRASLADO);
 }
@@ -1829,14 +1836,21 @@ class DataService {
       (nombre ? ` · ${nombre}` : '') +
       (pax ? ` (${pax} pax${hasTraslado ? (extra!.traslado ? ', con traslado' : ', sin traslado') : ''})` : '');
 
-    // Rafting: total según traslado y pasajeros; lo que falta lo paga el cliente a Pomelos
+    // Total por pasajeros; lo que falta lo paga el cliente a Pomelos (rafting) o al de la lancha
     const sheetExtra: Record<string, string | number> = {};
-    if (label === 'Rafting' && pax && hasTraslado) {
-      const total = raftingTotal(pax, extra!.traslado!);
+    const total =
+      label === 'Rafting'
+        ? pax && hasTraslado
+          ? raftingTotal(pax, extra!.traslado!)
+          : 0
+        : pax
+          ? lanchaTotal(pax)
+          : 0;
+    if (total) {
       sheetExtra.total = total;
       sheetExtra.resta = Math.max(0, total - value);
-      sheetExtra.traslado = extra!.traslado ? 'con traslado' : 'sin traslado';
     }
+    if (hasTraslado) sheetExtra.traslado = extra!.traslado ? 'con traslado' : 'sin traslado';
 
     const movement = this.addCashMovement({
       type: 'ingreso_alquiler',
@@ -1849,7 +1863,7 @@ class DataService {
 
     googleSheetsService.syncQuickSaleCreate({
       id: movement.id,
-      // "Rafting x3": la planilla toma los pasajeros del "x3"
+      // "Rafting x3" / "Paseo en lancha x3": la planilla toma los pasajeros del "x3"
       tipoLabel: pax ? `${label} x${pax}` : label,
       customerLabel: nombre || label,
       extra: sheetExtra,

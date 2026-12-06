@@ -5,6 +5,7 @@ import { DailyTicketCounters, PaymentMethod, TicketPrices } from '../types';
 import {
   dataService,
   raftingTotal,
+  lanchaTotal,
   RAFTING_PRICE_CON_TRASLADO,
   RAFTING_PRICE_SIN_TRASLADO,
 } from '../services/dataService';
@@ -41,7 +42,7 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
   const [activityError, setActivityError] = useState<string | null>(null);
   const activityTitleId = useId();
   const activityAmountId = useId();
-  // Rafting: cuántos pasajeros y el nombre de uno de ellos
+  // Rafting y lancha: cuántos pasajeros y el nombre de uno de ellos (+ traslado en rafting)
   const [raftingPax, setRaftingPax] = useState(1);
   const [raftingName, setRaftingName] = useState('');
   const [raftingTraslado, setRaftingTraslado] = useState<boolean | null>(null);
@@ -107,7 +108,12 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
 
   const parsedActivityAmount = Number(activityAmount.replace(/\D/g, '')) || 0;
   const isRaftingSale = activitySale === 'Rafting';
-  const raftingTotalAmount = raftingTraslado === null ? 0 : raftingTotal(raftingPax, raftingTraslado);
+  const isLanchaSale = activitySale === 'Paseo en lancha';
+  const raftingTotalAmount = isLanchaSale
+    ? lanchaTotal(raftingPax)
+    : raftingTraslado === null
+      ? 0
+      : raftingTotal(raftingPax, raftingTraslado);
   const raftingResta = Math.max(0, raftingTotalAmount - parsedActivityAmount);
 
   const handleSubmitActivitySale = (e: React.FormEvent) => {
@@ -118,7 +124,7 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
       setActivityError('Elegí si va con traslado o sin traslado.');
       return;
     }
-    if (isRaftingSale && !name) {
+    if (!name) {
       setActivityError('Escribí el nombre de uno de los pasajeros.');
       return;
     }
@@ -130,10 +136,12 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
       activitySale,
       parsedActivityAmount,
       paymentMethod,
-      isRaftingSale ? { pax: raftingPax, nombre: name, traslado: raftingTraslado === true } : undefined
+      isRaftingSale
+        ? { pax: raftingPax, nombre: name, traslado: raftingTraslado === true }
+        : { pax: raftingPax, nombre: name }
     );
     soundService.playCashRegister();
-    const who = isRaftingSale ? ` · ${name} (${raftingPax} pax)` : '';
+    const who = ` · ${name} (${raftingPax} pax)`;
     uiFeedback.toast(
       `${activitySale}${who} ($${parsedActivityAmount.toLocaleString('es-AR')}) sumado a caja.`,
       'success'
@@ -537,7 +545,7 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
                 </div>
               )}
 
-              {isRaftingSale && (
+              {activitySale && (
                 <div className="grid grid-cols-[auto_1fr] gap-3 items-end">
                   <div className="space-y-1.5">
                     <span id={`${raftingNameId}-pax`} className="block text-sm font-bold">
@@ -594,7 +602,7 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
 
               <div className="space-y-1.5">
                 <label htmlFor={activityAmountId} className="block text-sm font-bold">
-                  {isRaftingSale ? '¿Cuánto te dejaron de seña?' : '¿Cuánto se pagó?'}
+                  ¿Cuánto te dejaron de seña?
                 </label>
                 <div className="relative">
                   <span className="absolute left-4 top-1/2 -translate-y-1/2 text-lg font-extrabold text-eco-creamDark">
@@ -605,7 +613,6 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
                     type="text"
                     inputMode="numeric"
                     autoComplete="off"
-                    autoFocus={!isRaftingSale}
                     placeholder="0"
                     value={parsedActivityAmount ? parsedActivityAmount.toLocaleString('es-AR') : ''}
                     onChange={(e) => {
@@ -618,7 +625,7 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
                 <p className="text-xs text-eco-creamDark">
                   Se cobra en <strong>{PAYMENT_LABELS[paymentMethod] || paymentMethod}</strong> (lo cambiás arriba).
                 </p>
-                {isRaftingSale && raftingTraslado !== null && (
+                {(isLanchaSale || raftingTraslado !== null) && (
                   <dl className="mt-2 grid grid-cols-3 gap-1.5 text-center">
                     <div className="rounded-xl bg-eco-surface px-2 py-2">
                       <dt className="text-xs text-eco-creamDark">Total</dt>

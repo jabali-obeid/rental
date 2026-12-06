@@ -253,7 +253,18 @@ const BOXES = [
   {
     key: 'lancha', match: ['PASEO EN LANCHA', 'LANCHA'], sheet: 'LANCHA', title: null,
     headers: ['FECHA', 'PAX', 'NOMBRE', 'CELU', 'TOTAL', 'SEÑA', 'EF/MP', 'PAGO A EZE', 'RESTA PAGAR'],
-    fill: function (d) { return { 0: d.fecha, 5: d.monto, 6: d.ef ? 'EF' : 'MP' }; },
+    fill: function (d) {
+      // PAGO A EZE = lo que el cliente le paga al de la lancha (total menos la seña)
+      return {
+        0: d.fecha,
+        1: d.cantidad,
+        2: d.nombre === 'Paseo en lancha' ? '' : d.nombre,
+        4: d.total,
+        5: d.monto,
+        6: d.ef ? 'EF' : 'MP',
+        7: d.resta,
+      };
+    },
   },
   {
     key: 'rafting', match: ['RAFTING'], sheet: 'RAFTING', title: null,
