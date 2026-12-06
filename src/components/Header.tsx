@@ -21,7 +21,7 @@ interface Props {
   activeCount: number;
   onOpenNewRental: () => void;
   onOpenSettings: () => void;
-  onOpenRafting: () => void;
+  onOpenActivities: () => void;
   onOpenPrices: () => void;
   activeTab?: ActiveTab;
   onChangeTab?: (tab: ActiveTab) => void;
@@ -31,7 +31,7 @@ export const Header: React.FC<Props> = ({
   activeCount,
   onOpenNewRental,
   onOpenSettings,
-  onOpenRafting,
+  onOpenActivities,
   onOpenPrices,
   activeTab = 'dashboard',
   onChangeTab,
@@ -176,12 +176,12 @@ export const Header: React.FC<Props> = ({
           <div className="hidden lg:flex items-center gap-2">
             <button
               type="button"
-              onClick={onOpenRafting}
-              title="Enviar la info de Rafting por WhatsApp"
+              onClick={onOpenActivities}
+              title="Mandar por WhatsApp la info de rafting o del paseo en lancha"
               className="flex items-center gap-1.5 px-3.5 min-h-[44px] rounded-full bg-eco-gold hover:bg-[#f0c62d] border border-black/[0.08] text-eco-dark font-extrabold text-xs shadow-sm active:scale-95 transition-all"
             >
               <IconSend className="w-3.5 h-3.5" />
-              <span>Info Rafting</span>
+              <span>Actividades</span>
             </button>
             <button
               type="button"
@@ -240,8 +240,8 @@ export const Header: React.FC<Props> = ({
                 role="menu"
                 className="absolute right-0 top-[calc(100%+8px)] w-64 rounded-2xl bg-white border border-black/[0.08] shadow-[0_12px_32px_rgb(0,0,0,0.14)] py-1.5 overflow-hidden"
               >
-                <button type="button" role="menuitem" onClick={runAndClose(onOpenRafting)} className={menuItem}>
-                  <IconSend className="w-4 h-4" /> Info Rafting por WhatsApp
+                <button type="button" role="menuitem" onClick={runAndClose(onOpenActivities)} className={menuItem}>
+                  <IconSend className="w-4 h-4" /> Actividades (rafting y lancha)
                 </button>
                 <button type="button" role="menuitem" onClick={runAndClose(onOpenPrices)} className={menuItem}>
                   <IconPrice className="w-4 h-4" /> Precios

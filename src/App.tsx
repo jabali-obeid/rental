@@ -30,6 +30,12 @@ const ReserveActiveVehicleModal = lazy(() =>
 const SettingsModal = lazy(() =>
   import('./components/SettingsModal').then((m) => ({ default: m.SettingsModal }))
 );
+const ActivitiesPickerModal = lazy(() =>
+  import('./components/ActivitiesPickerModal').then((m) => ({ default: m.ActivitiesPickerModal }))
+);
+const LanchaInfoModal = lazy(() =>
+  import('./components/LanchaInfoModal').then((m) => ({ default: m.LanchaInfoModal }))
+);
 const RaftingWhatsappModal = lazy(() =>
   import('./components/RaftingWhatsappModal').then((m) => ({ default: m.RaftingWhatsappModal }))
 );
@@ -73,6 +79,8 @@ export function App() {
   const [reserveRentalTarget, setReserveRentalTarget] = useState<Rental | null>(null);
   const [isSettingsOpen, setIsSettingsOpen] = useState<boolean>(false);
   const [isRaftingOpen, setIsRaftingOpen] = useState<boolean>(false);
+  const [isActivitiesOpen, setIsActivitiesOpen] = useState<boolean>(false);
+  const [isLanchaOpen, setIsLanchaOpen] = useState<boolean>(false);
   const [isPricesOpen, setIsPricesOpen] = useState<boolean>(false);
   const [raftingInitialTab, setRaftingInitialTab] = useState<'send' | 'steps' | 'qr' | 'history'>('send');
 
@@ -120,10 +128,7 @@ export function App() {
         onOpenNewRental={() => setIsNewRentalOpen(true)}
         onOpenSettings={() => setIsSettingsOpen(true)}
         onOpenPrices={() => setIsPricesOpen(true)}
-        onOpenRafting={() => {
-          setRaftingInitialTab('send');
-          setIsRaftingOpen(true);
-        }}
+        onOpenActivities={() => setIsActivitiesOpen(true)}
         activeTab={activeTab}
         onChangeTab={handleTabChange}
       />
@@ -210,6 +215,33 @@ export function App() {
             onOpenRaftingConfig={() => {
               setRaftingInitialTab('steps');
               setIsRaftingOpen(true);
+            }}
+          />
+        )}
+
+        {isActivitiesOpen && (
+          <ActivitiesPickerModal
+            isOpen={isActivitiesOpen}
+            onClose={() => setIsActivitiesOpen(false)}
+            onPick={(activity) => {
+              setIsActivitiesOpen(false);
+              if (activity === 'rafting') {
+                setRaftingInitialTab('send');
+                setIsRaftingOpen(true);
+              } else {
+                setIsLanchaOpen(true);
+              }
+            }}
+          />
+        )}
+
+        {isLanchaOpen && (
+          <LanchaInfoModal
+            isOpen={isLanchaOpen}
+            onClose={() => setIsLanchaOpen(false)}
+            onBack={() => {
+              setIsLanchaOpen(false);
+              setIsActivitiesOpen(true);
             }}
           />
         )}
