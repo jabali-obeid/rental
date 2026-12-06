@@ -81,6 +81,7 @@ const STORAGE_KEY_TEMPLATE = 'rentflow_rafting_template_v1';
 const STORAGE_KEY_ARRIVAL = 'rentflow_rafting_arrival_v1';
 const STORAGE_KEY_POST_SPLIT = 'rentflow_rafting_post_split_v1';
 const STORAGE_KEY_PRE_NO_CONTACT = 'rentflow_rafting_pre_no_contact_v1';
+const STORAGE_KEY_PRE_MERGED = 'rentflow_rafting_pre_merged_v1';
 /** En la pre-compra no se pasa el número de Pomelos Tour */
 const POMELOS_CONTACT_ID = 'step-12-contacto-pomelos';
 /** Mensajes de venta: ahora van en la pre-compra y salen de la secuencia de "va con su auto" */
@@ -234,8 +235,12 @@ const pick = (id: string): RaftingMessageStep => {
 
 /** Pre-compra: precios y opciones, por qué Pomelos y fotos del río */
 export const DEFAULT_RAFTING_STEPS_PRE: RaftingMessageStep[] = [
-  INFO_SERVICIO_STEP,
-  pick('step-4-pomelos-info'),
+  // Info del servicio y "por qué Pomelos" van juntos: un solo mensaje
+  {
+    ...INFO_SERVICIO_STEP,
+    title: 'Info del servicio, opciones, precios y por qué Pomelos',
+    text: `${INFO_SERVICIO_TEXT}\n\n${pick('step-4-pomelos-info').text}`,
+  },
   pick('step-5-foto-rio-1'),
   pick('step-6-foto-rio-2'),
 ];
@@ -391,6 +396,24 @@ class RaftingWhatsappService {
       // Secuencia de "va con su auto" guardada antes de separar pre y post-compra:
       // se le sacan una vez los mensajes de venta, que ahora van en la pre-compra
       // Pre-compra guardada cuando todavía llevaba el contacto de Pomelos: se lo saca una vez
+      // Pre-compra guardada con la info y "por qué Pomelos" en dos mensajes: se unen una vez
+      if (template === 'pre' && !localStorage.getItem(STORAGE_KEY_PRE_MERGED)) {
+        localStorage.setItem(STORAGE_KEY_PRE_MERGED, '1');
+        const info = parsed.find((st: RaftingMessageStep) => st.id === INFO_STEP_ID);
+        const pomelos = parsed.find((st: RaftingMessageStep) => st.id === 'step-4-pomelos-info');
+        if (info && pomelos) {
+          const merged = parsed
+            .filter((st: RaftingMessageStep) => st.id !== pomelos.id)
+            .map((st: RaftingMessageStep) =>
+              st.id === info.id
+                ? { ...st, title: 'Info del servicio, opciones, precios y por qué Pomelos', enabled: info.enabled || pomelos.enabled,
+                    text: [info.enabled ? info.text : '', pomelos.enabled ? pomelos.text : ''].filter(Boolean).join('\n\n') }
+                : st
+            );
+          localStorage.setItem(STORAGE_KEY_STEPS_PRE, JSON.stringify(merged));
+          parsed.splice(0, parsed.length, ...merged);
+        }
+      }
       if (template === 'pre' && !localStorage.getItem(STORAGE_KEY_PRE_NO_CONTACT)) {
         localStorage.setItem(STORAGE_KEY_PRE_NO_CONTACT, '1');
         const migrated = parsed.filter((st: RaftingMessageStep) => st.id !== POMELOS_CONTACT_ID);

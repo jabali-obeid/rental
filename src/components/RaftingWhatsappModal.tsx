@@ -234,6 +234,54 @@ export const RaftingWhatsappModal: React.FC<Props> = ({
     }
   };
 
+  /**
+   * PRE-COMPRA en un toque: comparte el texto y las fotos juntos (menú de compartir del celular/tablet).
+   * Si el navegador no puede compartir fotos, abre el chat con el texto y muestra la galería.
+   */
+  const handlePreOneTap = async () => {
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    const text = raftingWhatsappService.buildCombinedFallbackText(template);
+    setIsSharingPhotos(true);
+    try {
+      const files: File[] = [];
+      for (let i = 0; i < imageSteps.length; i++) {
+        const res = await fetch(imageSteps[i].imageUrl!);
+        const blob = await res.blob();
+        files.push(new File([blob], `rafting-pomelos-${i + 1}.jpg`, { type: blob.type || 'image/jpeg' }));
+      }
+      const payload: ShareData = files.length > 0 ? { files, text } : { text };
+      if (navigator.share && (!navigator.canShare || navigator.canShare(payload))) {
+        await navigator.share(payload);
+        raftingWhatsappService.addHistory({
+          phone: phone || '(elegido al compartir)',
+          formattedPhone: formattedPhone || '',
+          clientLabel,
+          mode: 'manual-wa',
+          stepsCount: enabledSteps.length,
+          status: 'success',
+        });
+        setHistory(raftingWhatsappService.getHistory());
+        setStep1Done(true);
+        soundService.playSuccess();
+        return;
+      }
+      // Sin menú de compartir (p. ej. computadora): el texto va por wa.me y las fotos quedan a mano
+      if (!formattedPhone || formattedPhone.length < 10) {
+        setErrorMsg('Este navegador no comparte fotos. Escribí el número del cliente para abrir el chat con el texto.');
+        return;
+      }
+      handleDirectWhatsAppTexts();
+      if (imageSteps.length > 0) setShowPhotoGallery(true);
+    } catch (err: any) {
+      if (err?.name !== 'AbortError') {
+        setErrorMsg('No se pudo abrir el menú de compartir. Probá de nuevo o usá "Copiar todo el texto".');
+      }
+    } finally {
+      setIsSharingPhotos(false);
+    }
+  };
+
   const handleShareOrDownloadSinglePhoto = async (step: RaftingMessageStep, idx: number) => {
     if (!step.imageUrl) return;
     try {
@@ -673,13 +721,42 @@ export const RaftingWhatsappModal: React.FC<Props> = ({
                 <div className="p-4 rounded-2xl bg-[#FAF5E4] border border-black/[0.08] space-y-3">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-black uppercase tracking-wider text-eco-dark">
-                      {imageSteps.length > 0 ? 'Envío Express en 2 Toques (Sin Servidor)' : 'Envío Express (Sin Servidor)'}
+                      {isPre ? 'Envío Express en 1 Toque' : imageSteps.length > 0 ? 'Envío Express en 2 Toques (Sin Servidor)' : 'Envío Express (Sin Servidor)'}
                     </span>
                     <span className="text-xs font-bold text-[#166534] bg-[#DCFCE7] px-2 py-0.5 rounded-full">
                       100% Tablet PWA
                     </span>
                   </div>
 
+                  {/* PRE-COMPRA: un solo botón con texto y fotos */}
+                  {isPre ? (
+                  <button
+                    type="button"
+                    disabled={isSharingPhotos}
+                    onClick={handlePreOneTap}
+                    className="w-full min-h-[58px] py-3.5 px-5 rounded-2xl bg-eco-dark hover:bg-eco-forestLight text-white font-black text-sm shadow-md flex items-center justify-between gap-3 active:scale-[0.99] transition-all disabled:opacity-60"
+                  >
+                    <div className="flex items-center gap-3 text-left">
+                      <span className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 ${step1Done ? 'bg-eco-leaf text-white' : 'bg-eco-gold text-eco-dark'}`}>
+                        {step1Done ? <Check className="w-4 h-4 stroke-[3]" /> : <Send className="w-3.5 h-3.5" />}
+                      </span>
+                      <div>
+                        <div className="leading-tight">
+                          {isSharingPhotos
+                            ? 'Preparando el mensaje…'
+                            : imageSteps.length > 0
+                              ? `Mandar precios y ${imageSteps.length} fotos`
+                              : 'Mandar precios y opciones'}
+                        </div>
+                        <div className="text-xs font-medium text-white/70 mt-0.5">
+                          Elegí el chat en WhatsApp: va todo junto en un mensaje
+                        </div>
+                      </div>
+                    </div>
+                    <Share2 className="w-4 h-4 text-eco-gold shrink-0" />
+                  </button>
+                  ) : (
+                  <>
                   {/* STEP 1 BUTTON */}
                   <button
                     type="submit"
@@ -734,6 +811,8 @@ export const RaftingWhatsappModal: React.FC<Props> = ({
                     </div>
                     <Share2 className="w-4 h-4 text-eco-dark shrink-0" />
                   </button>
+                  )}
+                  </>
                   )}
 
                   {/* Quick secondary actions */}
