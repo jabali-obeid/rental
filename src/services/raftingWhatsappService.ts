@@ -80,6 +80,9 @@ const STORAGE_KEY_STEPS_TRASLADO = 'rentflow_rafting_steps_traslado_v2';
 const STORAGE_KEY_TEMPLATE = 'rentflow_rafting_template_v1';
 const STORAGE_KEY_ARRIVAL = 'rentflow_rafting_arrival_v1';
 const STORAGE_KEY_POST_SPLIT = 'rentflow_rafting_post_split_v1';
+const STORAGE_KEY_PRE_NO_CONTACT = 'rentflow_rafting_pre_no_contact_v1';
+/** En la pre-compra no se pasa el número de Pomelos Tour */
+const POMELOS_CONTACT_ID = 'step-12-contacto-pomelos';
 /** Mensajes de venta: ahora van en la pre-compra y salen de la secuencia de "va con su auto" */
 const PRE_ONLY_IDS = ['step-0-info-servicio', 'step-4-pomelos-info', 'step-5-foto-rio-1', 'step-6-foto-rio-2'];
 const INFO_STEP_ID = 'step-0-info-servicio';
@@ -235,7 +238,6 @@ export const DEFAULT_RAFTING_STEPS_PRE: RaftingMessageStep[] = [
   pick('step-4-pomelos-info'),
   pick('step-5-foto-rio-1'),
   pick('step-6-foto-rio-2'),
-  pick('step-12-contacto-pomelos'),
 ];
 
 /** Post-compra, va con su auto: cómo llegar a la base */
@@ -388,6 +390,15 @@ class RaftingWhatsappService {
       if (!Array.isArray(parsed) || parsed.length === 0) return defaults;
       // Secuencia de "va con su auto" guardada antes de separar pre y post-compra:
       // se le sacan una vez los mensajes de venta, que ahora van en la pre-compra
+      // Pre-compra guardada cuando todavía llevaba el contacto de Pomelos: se lo saca una vez
+      if (template === 'pre' && !localStorage.getItem(STORAGE_KEY_PRE_NO_CONTACT)) {
+        localStorage.setItem(STORAGE_KEY_PRE_NO_CONTACT, '1');
+        const migrated = parsed.filter((st: RaftingMessageStep) => st.id !== POMELOS_CONTACT_ID);
+        if (migrated.length !== parsed.length && migrated.length > 0) {
+          localStorage.setItem(STORAGE_KEY_STEPS_PRE, JSON.stringify(migrated));
+          return migrated;
+        }
+      }
       if (template === 'propio' && !localStorage.getItem(STORAGE_KEY_POST_SPLIT)) {
         localStorage.setItem(STORAGE_KEY_POST_SPLIT, '1');
         const migrated = parsed.filter((st: RaftingMessageStep) => !PRE_ONLY_IDS.includes(st.id));
