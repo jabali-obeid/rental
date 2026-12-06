@@ -31,6 +31,24 @@ function doPost(e) {
     }
 
     const ss = SpreadsheetApp.getActiveSpreadsheet();
+
+    // Bungee, Palestra, Agua, Funda, Reposera, Sombrilla, Lancha y Rafting van cada uno a su cuadro
+    const box = boxForTipo(data.tipo);
+    if (data.action === 'create' && box) {
+      return jsonResponse(writeToBox(ss, box, data));
+    }
+    if (data.rentalId && data.action !== 'create') {
+      const boxRow = findBoxRowById(ss, data.rentalId);
+      if (boxRow) {
+        if (data.action === 'delete' || data.action === 'cancel') {
+          deleteBoxRow(boxRow);
+          return jsonResponse({ ok: true, action: 'delete', box: boxRow.box.title || boxRow.box.sheet, row: boxRow.row });
+        }
+        // Terminar / cambiar horario no aplica a los cuadros de tickets y ventas
+        return jsonResponse({ ok: true, action: data.action, box: boxRow.box.title || boxRow.box.sheet, skipped: true });
+      }
+    }
+
     const sheetName = data.sheetName || 'CARROS';
     let sheet = findSheetByNameFlexible(ss, sheetName);
 
@@ -208,3 +226,275 @@ function jsonResponse(obj) {
     .setMimeType(ContentService.MimeType.JSON);
 }
 
+
+/* ------------------------------------------------------------------
+ * CUADROS: cada venta o ticket va al cuadro que tiene su nombre.
+ * - En la pestaña OTROS: REPOSERAS, SOMBRILLAS, FUNDAS y AGUA (cuadros lado a lado,
+ *   título en una fila y encabezados FECHA... en la de abajo).
+ * - Pestañas propias: BUNGY, MURO (palestra), LANCHA y RAFTING (encabezados en la fila 1).
+ * Si el cuadro o la pestaña no existe, se crea con sus encabezados.
+ * El id de la app queda como nota en la celda FECHA de la fila (así se puede borrar después).
+ * Nunca se escribe en una columna que tiene fórmula en la fila de arriba.
+ * ------------------------------------------------------------------ */
+
+const ID_NOTE_PREFIX = 'id:';
+
+const BOXES = [
+  {
+    key: 'bungee', match: ['BUNGEE', 'BUNGY'], sheet: 'BUNGY', title: null,
+    headers: ['FECHA', 'BUNGY', 'NUMERO INICIO', 'ULTIMO NUMERO', 'CANT. BUNGY', 'EFECTIVO', '$ ef', 'MP/TARJ', '$ mp'],
+    fill: function (d) { return { 0: d.fecha, 1: d.nombre, 5: d.monto, 6: d.ef, 7: d.mp }; },
+  },
+  {
+    key: 'palestra', match: ['PALESTRA', 'MURO'], sheet: 'MURO', title: null,
+    headers: ['FECHA', 'MURO', 'NUMERO INICIO', 'ULTIMO NUMERO', '', 'EFE', '$', 'MP', '$'],
+    fill: function (d) { return { 0: d.fecha, 1: d.nombre, 5: d.monto, 6: d.ef, 7: d.mp }; },
+  },
+  {
+    key: 'lancha', match: ['PASEO EN LANCHA', 'LANCHA'], sheet: 'LANCHA', title: null,
+    headers: ['FECHA', 'PAX', 'NOMBRE', 'CELU', 'TOTAL', 'SEÑA', 'EF/MP', 'PAGO A EZE', 'RESTA PAGAR'],
+    fill: function (d) { return { 0: d.fecha, 5: d.monto, 6: d.ef ? 'EF' : 'MP' }; },
+  },
+  {
+    key: 'rafting', match: ['RAFTING'], sheet: 'RAFTING', title: null,
+    headers: ['FECHA', 'NOMBRE', 'PAX', 'SEÑA', 'PAGO TOTAL', 'PAGARON ECO', 'MODO', 'PAGARON POMELO', 'FORMA', 'MARINA'],
+    fill: function (d) {
+      return { 0: d.fecha, 3: d.monto, 5: d.monto, 6: d.ef ? 'efectivo' : (d.mp === 'tar' ? 'tarjeta' : 'mp') };
+    },
+  },
+  {
+    key: 'reposera', match: ['REPOSERA'], sheet: 'OTROS', title: 'REPOSERAS',
+    headers: ['FECHA', 'NOMBRE', 'CANTIDAD', 'desde', 'hasta', '$', 'pago'],
+    fill: function (d) {
+      return { 0: d.fecha, 1: d.nombre, 2: d.cantidad, 3: d.desde, 4: d.hasta, 5: d.monto, 6: d.pago };
+    },
+  },
+  {
+    key: 'sombrilla', match: ['SOMBRILLA'], sheet: 'OTROS', title: 'SOMBRILLAS',
+    headers: ['FECHA', 'NOMBRE', 'CANTIDAD', 'desde', 'hasta', '$', 'pago'],
+    fill: function (d) {
+      return { 0: d.fecha, 1: d.nombre, 2: d.cantidad, 3: d.desde, 4: d.hasta, 5: d.monto, 6: d.pago };
+    },
+  },
+  {
+    key: 'funda', match: ['FUNDA', 'BOLSA'], sheet: 'OTROS', title: 'FUNDAS',
+    headers: ['FECHA', 'CANTIDAD', 'TOTAL', 'pago'],
+    fill: function (d) { return { 0: d.fecha, 1: d.cantidad, 2: d.monto, 3: d.pago }; },
+  },
+  {
+    key: 'agua', match: ['AGUA'], sheet: 'OTROS', title: 'AGUA',
+    headers: ['FECHA', 'CANTIDAD', 'EF', 'MP'],
+    fill: function (d) {
+      return { 0: d.fecha, 1: d.cantidad, 2: d.ef ? d.monto : '', 3: d.ef ? '' : d.monto };
+    },
+  },
+];
+
+function boxForTipo(tipo) {
+  const t = normalizeSheetKey(tipo);
+  if (!t) return null;
+  for (let i = 0; i < BOXES.length; i++) {
+    for (let j = 0; j < BOXES[i].match.length; j++) {
+      if (t.indexOf(BOXES[i].match[j]) === 0) return BOXES[i];
+    }
+  }
+  return null;
+}
+
+/** Pasa el pedido de la app (fecha, nombre, tipo, monto, ef, mp) a los datos del cuadro */
+function boxData(data) {
+  const qtyMatch = String(data.tipo || '').match(/x\s*(\d+)\s*$/i);
+  const ef = String(data.ef || '').trim();
+  const mp = String(data.mp || '').trim();
+  return {
+    fecha: data.fecha || '',
+    nombre: data.nombre && data.nombre !== '-' ? data.nombre : '',
+    cantidad: qtyMatch ? Number(qtyMatch[1]) : 1,
+    desde: data.desde || '',
+    hasta: data.hasta || '',
+    monto: Number(data.monto || 0),
+    ef: ef,
+    mp: mp,
+    pago: ef && mp ? 'ef+' + mp : ef || mp,
+  };
+}
+
+/** Ubica el cuadro: { sheet, col (primera columna), headerRow, width }. Lo crea si no existe. */
+function locateBox(ss, box, createIfMissing) {
+  let sheet = findSheetByNameFlexible(ss, box.sheet);
+  if (!sheet) {
+    if (!createIfMissing) return null;
+    sheet = ss.insertSheet(box.sheet);
+    sheet.getRange(1, 1, 1, box.headers.length).setValues([box.headers]).setFontWeight('bold');
+    return { sheet: sheet, col: 1, headerRow: 1, width: box.headers.length };
+  }
+
+  const lastCol = Math.max(sheet.getLastColumn(), 1);
+  const top = sheet.getRange(1, 1, Math.min(Math.max(sheet.getLastRow(), 1), 6), lastCol).getValues();
+
+  if (!box.title) {
+    // Pestaña propia: encabezados donde la columna A dice FECHA
+    for (let r = 0; r < top.length; r++) {
+      if (normalizeSheetKey(top[r][0]).indexOf('FECHA') === 0) {
+        return { sheet: sheet, col: 1, headerRow: r + 1, width: headerWidth(top[r], 0, true) };
+      }
+    }
+    return { sheet: sheet, col: 1, headerRow: 1, width: box.headers.length };
+  }
+
+  // Cuadro dentro de OTROS: buscar el título y debajo la fila con FECHA
+  const wanted = normalizeSheetKey(box.title);
+  for (let r = 0; r < top.length; r++) {
+    for (let c = 0; c < lastCol; c++) {
+      if (normalizeSheetKey(top[r][c]).indexOf(wanted) !== 0) continue;
+      for (let h = r + 1; h < top.length; h++) {
+        if (normalizeSheetKey(top[h][c]).indexOf('FECHA') === 0) {
+          return { sheet: sheet, col: c + 1, headerRow: h + 1, width: headerWidth(top[h], c, false) };
+        }
+      }
+    }
+  }
+
+  if (!createIfMissing) return null;
+  // No existe: se crea a la derecha de lo que ya hay, con una columna de separación
+  const startCol = lastCol + 2;
+  sheet.getRange(2, startCol).setValue(box.title).setFontWeight('bold');
+  sheet.getRange(3, startCol, 1, box.headers.length).setValues([box.headers]).setFontWeight('bold');
+  return { sheet: sheet, col: startCol, headerRow: 3, width: box.headers.length };
+}
+
+function headerWidth(row, startIdx, allowGap) {
+  let w = 0;
+  for (let c = startIdx; c < row.length; c++) {
+    if (String(row[c]).trim() === '' && w > 0) {
+      // MURO tiene una columna sin título en el medio: en pestañas propias se acepta
+      // un hueco de una columna. En OTROS no, porque el hueco separa un cuadro del otro.
+      if (allowGap && c + 1 < row.length && String(row[c + 1]).trim() !== '') { w++; continue; }
+      break;
+    }
+    w++;
+  }
+  return Math.max(w, 1);
+}
+
+/** Primera fila libre del cuadro (mirando solo las columnas que escribe la app) */
+function nextBoxRow(loc, offsets) {
+  const sheet = loc.sheet;
+  const firstData = loc.headerRow + 1;
+  const lastRow = Math.max(sheet.getLastRow(), firstData);
+  const values = sheet.getRange(firstData, loc.col, lastRow - firstData + 1, loc.width).getValues();
+  let lastUsed = firstData - 1;
+  for (let r = 0; r < values.length; r++) {
+    for (let k = 0; k < offsets.length; k++) {
+      if (offsets[k] < loc.width && String(values[r][offsets[k]]).trim() !== '') {
+        lastUsed = firstData + r;
+        break;
+      }
+    }
+  }
+  return lastUsed + 1;
+}
+
+function writeToBox(ss, box, data, existingNote) {
+  const loc = locateBox(ss, box, true);
+  const fields = box.fill(boxData(data));
+  const offsets = Object.keys(fields).map(Number).filter(function (o) {
+    return fields[o] !== '' && fields[o] !== undefined && fields[o] !== null;
+  });
+  const row = nextBoxRow(loc, offsets);
+
+  offsets.forEach(function (o) {
+    // No pisar columnas con fórmula (por ejemplo CANT. BUNGY)
+    if (row - 1 > loc.headerRow && loc.sheet.getRange(row - 1, loc.col + o).getFormula()) return;
+    const cell = loc.sheet.getRange(row, loc.col + o);
+    cell.setValue(fields[o]);
+    if (typeof fields[o] === 'number' && fields[o] >= 100) cell.setNumberFormat('"$ "#,##0.00');
+  });
+
+  const id = existingNote || (data.rentalId ? ID_NOTE_PREFIX + data.rentalId : '');
+  if (id) loc.sheet.getRange(row, loc.col).setNote(id);
+  return { ok: true, action: 'create', sheet: loc.sheet.getName(), box: box.title || box.sheet, row: row };
+}
+
+function findBoxRowById(ss, rentalId) {
+  const target = ID_NOTE_PREFIX + String(rentalId).trim();
+  for (let i = 0; i < BOXES.length; i++) {
+    const loc = locateBox(ss, BOXES[i], false);
+    if (!loc) continue;
+    const firstData = loc.headerRow + 1;
+    const lastRow = loc.sheet.getLastRow();
+    if (lastRow < firstData) continue;
+    const notes = loc.sheet.getRange(firstData, loc.col, lastRow - firstData + 1, 1).getNotes();
+    for (let r = notes.length - 1; r >= 0; r--) {
+      if (String(notes[r][0]).trim() === target) {
+        return { box: BOXES[i], loc: loc, row: firstData + r };
+      }
+    }
+  }
+  return null;
+}
+
+function deleteBoxRow(found) {
+  found.loc.sheet
+    .getRange(found.row, found.loc.col, 1, found.loc.width)
+    .deleteCells(SpreadsheetApp.Dimension.ROWS);
+}
+
+/**
+ * EJECUTAR UNA SOLA VEZ desde el editor de Apps Script (elegí esta función y tocá "Ejecutar").
+ * Mueve las filas que la app dejó en la pestaña OTROS (abajo de REPOSERAS, columnas A:H)
+ * a su cuadro: Bungee → BUNGY, Palestra → MURO, Agua → AGUA, Funda → FUNDAS,
+ * Sombrilla → SOMBRILLAS, Lancha → LANCHA, Rafting → RAFTING.
+ * Las reposeras que cargó la app se pasan al formato del cuadro REPOSERAS.
+ * Las filas cargadas a mano no se tocan.
+ */
+function moverOtrosASusCuadros() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const otros = findSheetByNameFlexible(ss, 'OTROS');
+  if (!otros) throw new Error('No encontré la pestaña OTROS');
+
+  const lastRow = otros.getLastRow();
+  if (lastRow < 4) return 'Nada para mover';
+  const values = otros.getRange(1, 1, lastRow, 8).getValues();
+  const ids = otros.getRange(1, ID_COL, lastRow, 1).getValues();
+
+  const moved = [];
+  // De abajo hacia arriba, para que borrar una fila no corra las que faltan
+  for (let r = lastRow - 1; r >= 3; r--) {
+    const row = values[r];
+    const tipo = String(row[2] || '').trim();
+    const box = boxForTipo(tipo);
+    const id = String(ids[r][0] || '').trim();
+    // Solo filas que cargó la app: tienen id en la columna Z y un tipo conocido en C
+    if (!box || !id) continue;
+    // Las reposeras cargadas a mano (sin id) quedan; las de la app se rehacen en formato del cuadro
+
+    const fecha = row[0] instanceof Date
+      ? Utilities.formatDate(row[0], ss.getSpreadsheetTimeZone(), 'dd/MM')
+      : String(row[0] || '');
+    const toTime = function (v) {
+      return v instanceof Date ? Utilities.formatDate(v, ss.getSpreadsheetTimeZone(), 'HH:mm') : String(v || '');
+    };
+
+    // Sacar la fila de OTROS primero (A:H y el id en Z), después escribir en su cuadro
+    otros.getRange(r + 1, 1, 1, 8).deleteCells(SpreadsheetApp.Dimension.ROWS);
+    otros.getRange(r + 1, ID_COL, 1, 1).deleteCells(SpreadsheetApp.Dimension.ROWS);
+
+    writeToBox(ss, box, {
+      rentalId: id,
+      fecha: fecha,
+      nombre: String(row[1] || ''),
+      tipo: tipo,
+      desde: toTime(row[3]),
+      hasta: toTime(row[4]),
+      monto: Number(row[5] || 0),
+      ef: String(row[6] || ''),
+      mp: String(row[7] || ''),
+    });
+    moved.unshift(tipo + ' ' + fecha);
+  }
+
+  const msg = moved.length ? 'Movidas ' + moved.length + ' filas: ' + moved.join(', ') : 'Nada para mover';
+  Logger.log(msg);
+  return msg;
+}
