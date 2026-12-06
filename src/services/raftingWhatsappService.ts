@@ -61,17 +61,27 @@ export interface SendProgressUpdate {
   error?: string;
 }
 
-/** 'propio': va con su auto (mapa, fotos del camino, poste). 'traslado': viaja en nuestra combi. */
-export type RaftingTemplateId = 'propio' | 'traslado';
+/**
+ * 'pre': antes de comprar (precios, opciones y fotos del río).
+ * 'propio': ya compró y va con su auto (mapa, aviso de señal, fotos del camino, poste).
+ * 'traslado': ya compró y viaja en nuestra combi.
+ */
+export type RaftingTemplateId = 'pre' | 'propio' | 'traslado';
+export type RaftingArrivalId = Exclude<RaftingTemplateId, 'pre'>;
 
-export const RAFTING_TEMPLATES: { id: RaftingTemplateId; label: string; hint: string }[] = [
+export const RAFTING_ARRIVALS: { id: RaftingArrivalId; label: string; hint: string }[] = [
   { id: 'propio', label: 'Va con su auto', hint: 'Mapa, aviso de señal y fotos del camino hasta la base' },
-  { id: 'traslado', label: 'Con traslado', hint: 'Sin indicaciones de ruta: viaja en nuestra combi' },
+  { id: 'traslado', label: 'Con traslado', hint: 'Horario de la combi, sin indicaciones de ruta' },
 ];
 
 const STORAGE_KEY_STEPS = 'rentflow_rafting_steps_v1';
-const STORAGE_KEY_STEPS_TRASLADO = 'rentflow_rafting_steps_traslado_v1';
+const STORAGE_KEY_STEPS_PRE = 'rentflow_rafting_steps_pre_v1';
+const STORAGE_KEY_STEPS_TRASLADO = 'rentflow_rafting_steps_traslado_v2';
 const STORAGE_KEY_TEMPLATE = 'rentflow_rafting_template_v1';
+const STORAGE_KEY_ARRIVAL = 'rentflow_rafting_arrival_v1';
+const STORAGE_KEY_POST_SPLIT = 'rentflow_rafting_post_split_v1';
+/** Mensajes de venta: ahora van en la pre-compra y salen de la secuencia de "va con su auto" */
+const PRE_ONLY_IDS = ['step-0-info-servicio', 'step-4-pomelos-info', 'step-5-foto-rio-1', 'step-6-foto-rio-2'];
 const INFO_STEP_ID = 'step-0-info-servicio';
 const STORAGE_KEY_HISTORY = 'rentflow_rafting_history_v1';
 const STORAGE_KEY_BRIDGE_CONFIG = 'rentflow_rafting_bridge_config_v1';
@@ -118,8 +128,7 @@ const INFO_SERVICIO_STEP: RaftingMessageStep = {
   text: INFO_SERVICIO_TEXT,
 };
 
-export const DEFAULT_RAFTING_STEPS: RaftingMessageStep[] = [
-  INFO_SERVICIO_STEP,
+const BASE_STEPS: RaftingMessageStep[] = [
   {
     id: 'step-1-maps-link',
     type: 'text',
@@ -214,15 +223,36 @@ export const DEFAULT_RAFTING_STEPS: RaftingMessageStep[] = [
   },
 ];
 
-const stepById = (id: string): RaftingMessageStep => {
-  const base = DEFAULT_RAFTING_STEPS.find((st) => st.id === id)!;
-  // Sin el número de la otra plantilla ("3. Recordatorio" → "Recordatorio")
+/** Toma un mensaje de la lista base sin su número ("3. Recordatorio" → "Recordatorio") */
+const pick = (id: string): RaftingMessageStep => {
+  const base = BASE_STEPS.find((st) => st.id === id)!;
   return { ...base, title: base.title.replace(/^\d+\.\s*/, '') };
 };
 
-/** Plantilla para quien viaja en la combi: sin mapa, sin aviso de señal y sin fotos del camino */
-export const DEFAULT_RAFTING_STEPS_TRASLADO: RaftingMessageStep[] = [
+/** Pre-compra: precios y opciones, por qué Pomelos y fotos del río */
+export const DEFAULT_RAFTING_STEPS_PRE: RaftingMessageStep[] = [
   INFO_SERVICIO_STEP,
+  pick('step-4-pomelos-info'),
+  pick('step-5-foto-rio-1'),
+  pick('step-6-foto-rio-2'),
+  pick('step-12-contacto-pomelos'),
+];
+
+/** Post-compra, va con su auto: cómo llegar a la base */
+export const DEFAULT_RAFTING_STEPS: RaftingMessageStep[] = [
+  pick('step-1-maps-link'),
+  pick('step-2-maps-pointer'),
+  pick('step-3-recordatorio'),
+  pick('step-7-maps-offline'),
+  pick('step-8-foto-camino-desvio'),
+  pick('step-9-foto-poste-combi'),
+  pick('step-10-foto-cartel-rafting'),
+  pick('step-11-texto-poste'),
+  pick('step-12-contacto-pomelos'),
+];
+
+/** Post-compra, con traslado: horario de la combi, sin indicaciones de ruta */
+export const DEFAULT_RAFTING_STEPS_TRASLADO: RaftingMessageStep[] = [
   {
     id: 'traslado-horarios',
     type: 'text',
@@ -230,19 +260,18 @@ export const DEFAULT_RAFTING_STEPS_TRASLADO: RaftingMessageStep[] = [
     enabled: true,
     text: 'Traslado: salimos 12:45 hs desde San Martín de los Andes o Junín de los Andes y volvemos 19:30 hs. Te confirmamos por este medio el punto de encuentro 🚐',
   },
-  stepById('step-3-recordatorio'),
-  stepById('step-4-pomelos-info'),
-  stepById('step-5-foto-rio-1'),
-  stepById('step-6-foto-rio-2'),
-  stepById('step-12-contacto-pomelos'),
+  pick('step-3-recordatorio'),
+  pick('step-12-contacto-pomelos'),
 ];
 
 const DEFAULT_STEPS_BY_TEMPLATE: Record<RaftingTemplateId, RaftingMessageStep[]> = {
+  pre: DEFAULT_RAFTING_STEPS_PRE,
   propio: DEFAULT_RAFTING_STEPS,
   traslado: DEFAULT_RAFTING_STEPS_TRASLADO,
 };
 
 const STEPS_KEY_BY_TEMPLATE: Record<RaftingTemplateId, string> = {
+  pre: STORAGE_KEY_STEPS_PRE,
   propio: STORAGE_KEY_STEPS,
   traslado: STORAGE_KEY_STEPS_TRASLADO,
 };
@@ -336,11 +365,18 @@ class RaftingWhatsappService {
   }
 
   public getTemplate(): RaftingTemplateId {
-    return localStorage.getItem(STORAGE_KEY_TEMPLATE) === 'traslado' ? 'traslado' : 'propio';
+    const raw = localStorage.getItem(STORAGE_KEY_TEMPLATE);
+    return raw === 'pre' || raw === 'traslado' ? raw : 'propio';
   }
 
   public setTemplate(template: RaftingTemplateId): void {
     localStorage.setItem(STORAGE_KEY_TEMPLATE, template);
+    if (template !== 'pre') localStorage.setItem(STORAGE_KEY_ARRIVAL, template);
+  }
+
+  /** Última opción de post-compra usada, para volver a ella al tocar "Post-compra" */
+  public getLastArrival(): RaftingArrivalId {
+    return localStorage.getItem(STORAGE_KEY_ARRIVAL) === 'traslado' ? 'traslado' : 'propio';
   }
 
   public getSteps(template: RaftingTemplateId = 'propio'): RaftingMessageStep[] {
@@ -350,11 +386,12 @@ class RaftingWhatsappService {
       if (!raw) return defaults;
       const parsed = JSON.parse(raw);
       if (!Array.isArray(parsed) || parsed.length === 0) return defaults;
-      // Secuencias guardadas antes de que existiera el mensaje de info del servicio: se lo agrega una vez
-      if (template === 'propio' && !localStorage.getItem('rentflow_rafting_info_added_v1')) {
-        localStorage.setItem('rentflow_rafting_info_added_v1', '1');
-        if (!parsed.some((st: RaftingMessageStep) => st.id === INFO_STEP_ID)) {
-          const migrated = [INFO_SERVICIO_STEP, ...parsed];
+      // Secuencia de "va con su auto" guardada antes de separar pre y post-compra:
+      // se le sacan una vez los mensajes de venta, que ahora van en la pre-compra
+      if (template === 'propio' && !localStorage.getItem(STORAGE_KEY_POST_SPLIT)) {
+        localStorage.setItem(STORAGE_KEY_POST_SPLIT, '1');
+        const migrated = parsed.filter((st: RaftingMessageStep) => !PRE_ONLY_IDS.includes(st.id));
+        if (migrated.length !== parsed.length && migrated.length > 0) {
           localStorage.setItem(STORAGE_KEY_STEPS, JSON.stringify(migrated));
           return migrated;
         }
