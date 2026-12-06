@@ -288,6 +288,8 @@ export const googleSheetsService = {
     amount: number;
     paymentMethod: Rental['paymentMethod'];
     createdAt?: string;
+    /** Datos extra para cuadros con más columnas (ej. rafting: total y resto) */
+    extra?: Record<string, string | number>;
   }): void {
     if (!isGoogleSheetsConfigured()) return;
     const { ef, mp } = mapPaymentColumns(params.paymentMethod);
@@ -305,6 +307,7 @@ export const googleSheetsService = {
       monto: params.amount,
       ef,
       mp,
+      ...(params.extra || {}),
     });
   },
 

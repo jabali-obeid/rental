@@ -264,8 +264,10 @@ const BOXES = [
         1: d.nombre === 'Rafting' ? '' : d.nombre,
         2: d.cantidad,
         3: d.monto,
+        4: d.total,
         5: d.monto,
         6: d.ef ? 'efectivo' : (d.mp === 'tar' ? 'tarjeta' : 'mp'),
+        7: d.resta,
       };
     },
   },
@@ -323,6 +325,9 @@ function boxData(data) {
     ef: ef,
     mp: mp,
     pago: ef && mp ? 'ef+' + mp : ef || mp,
+    // Rafting: total (precio por persona según traslado) y lo que resta pagar
+    total: data.total === undefined || data.total === '' ? undefined : Number(data.total),
+    resta: data.resta === undefined || data.resta === '' ? undefined : Number(data.resta),
   };
 }
 

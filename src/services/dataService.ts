@@ -19,6 +19,14 @@ import {
   INITIAL_RENTALS,
 } from './seedData';
 
+/** Precio del rafting por persona */
+export const RAFTING_PRICE_CON_TRASLADO = 120000;
+export const RAFTING_PRICE_SIN_TRASLADO = 85000;
+
+export function raftingTotal(pax: number, traslado: boolean): number {
+  return Math.max(0, Math.round(pax)) * (traslado ? RAFTING_PRICE_CON_TRASLADO : RAFTING_PRICE_SIN_TRASLADO);
+}
+
 class DataService {
   private listeners: Set<() => void> = new Set();
   private broadcastChannel: BroadcastChannel | null = null;
@@ -1809,14 +1817,26 @@ class DataService {
     label: 'Paseo en lancha' | 'Rafting',
     amount: number,
     paymentMethod: PaymentMethod = 'efectivo',
-    extra?: { pax?: number; nombre?: string }
+    extra?: { pax?: number; nombre?: string; traslado?: boolean }
   ): CashMovement | null {
     const value = Math.round(Number(amount) || 0);
     if (value <= 0) return null;
 
     const pax = extra?.pax && extra.pax > 0 ? Math.round(extra.pax) : 0;
     const nombre = extra?.nombre?.trim() || '';
-    const who = nombre ? ` · ${nombre}${pax ? ` (${pax} pax)` : ''}` : pax ? ` (${pax} pax)` : '';
+    const hasTraslado = typeof extra?.traslado === 'boolean';
+    const who =
+      (nombre ? ` · ${nombre}` : '') +
+      (pax ? ` (${pax} pax${hasTraslado ? (extra!.traslado ? ', con traslado' : ', sin traslado') : ''})` : '');
+
+    // Rafting: total según traslado y pasajeros; lo que falta lo paga el cliente a Pomelos
+    const sheetExtra: Record<string, string | number> = {};
+    if (label === 'Rafting' && pax && hasTraslado) {
+      const total = raftingTotal(pax, extra!.traslado!);
+      sheetExtra.total = total;
+      sheetExtra.resta = Math.max(0, total - value);
+      sheetExtra.traslado = extra!.traslado ? 'con traslado' : 'sin traslado';
+    }
 
     const movement = this.addCashMovement({
       type: 'ingreso_alquiler',
@@ -1832,6 +1852,7 @@ class DataService {
       // "Rafting x3": la planilla toma los pasajeros del "x3"
       tipoLabel: pax ? `${label} x${pax}` : label,
       customerLabel: nombre || label,
+      extra: sheetExtra,
       amount: value,
       paymentMethod,
       createdAt: movement.createdAt,

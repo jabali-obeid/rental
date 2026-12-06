@@ -2,7 +2,12 @@ import React, { useId, useRef, useState } from 'react';
 import { IconTicket, IconClose, IconChevronLeft, IconPrice, IconMinus, IconPlus } from './EcoIcons';
 import { Flame, Smartphone, Sailboat, Waves } from 'lucide-react';
 import { DailyTicketCounters, PaymentMethod, TicketPrices } from '../types';
-import { dataService } from '../services/dataService';
+import {
+  dataService,
+  raftingTotal,
+  RAFTING_PRICE_CON_TRASLADO,
+  RAFTING_PRICE_SIN_TRASLADO,
+} from '../services/dataService';
 import { soundService } from '../services/sound';
 import { uiFeedback } from '../services/uiFeedback';
 import { useDialogA11y } from '../hooks/useDialogA11y';
@@ -39,6 +44,7 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
   // Rafting: cuántos pasajeros y el nombre de uno de ellos
   const [raftingPax, setRaftingPax] = useState(1);
   const [raftingName, setRaftingName] = useState('');
+  const [raftingTraslado, setRaftingTraslado] = useState<boolean | null>(null);
   const raftingNameId = useId();
   const dialogRef = useDialogA11y(isOpen, () => {
     // Escape cierra primero el cuadro del monto, después el panel
@@ -91,6 +97,7 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
     setActivityError(null);
     setRaftingPax(1);
     setRaftingName('');
+    setRaftingTraslado(null);
   }
 
   const openActivitySale = (label: ActivityLabel) => {
@@ -100,11 +107,17 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
 
   const parsedActivityAmount = Number(activityAmount.replace(/\D/g, '')) || 0;
   const isRaftingSale = activitySale === 'Rafting';
+  const raftingTotalAmount = raftingTraslado === null ? 0 : raftingTotal(raftingPax, raftingTraslado);
+  const raftingResta = Math.max(0, raftingTotalAmount - parsedActivityAmount);
 
   const handleSubmitActivitySale = (e: React.FormEvent) => {
     e.preventDefault();
     if (!activitySale) return;
     const name = raftingName.trim();
+    if (isRaftingSale && raftingTraslado === null) {
+      setActivityError('Elegí si va con traslado o sin traslado.');
+      return;
+    }
     if (isRaftingSale && !name) {
       setActivityError('Escribí el nombre de uno de los pasajeros.');
       return;
@@ -117,7 +130,7 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
       activitySale,
       parsedActivityAmount,
       paymentMethod,
-      isRaftingSale ? { pax: raftingPax, nombre: name } : undefined
+      isRaftingSale ? { pax: raftingPax, nombre: name, traslado: raftingTraslado === true } : undefined
     );
     soundService.playCashRegister();
     const who = isRaftingSale ? ` · ${name} (${raftingPax} pax)` : '';
@@ -483,6 +496,48 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
               </div>
 
               {isRaftingSale && (
+                <div className="space-y-1.5">
+                  <span id={`${raftingNameId}-traslado`} className="block text-sm font-bold">
+                    ¿Con traslado?
+                  </span>
+                  <div
+                    role="radiogroup"
+                    aria-labelledby={`${raftingNameId}-traslado`}
+                    className="grid grid-cols-2 gap-2"
+                  >
+                    {[
+                      { value: true, label: 'Con traslado', price: RAFTING_PRICE_CON_TRASLADO },
+                      { value: false, label: 'Sin traslado', price: RAFTING_PRICE_SIN_TRASLADO },
+                    ].map((opt) => {
+                      const selected = raftingTraslado === opt.value;
+                      return (
+                        <button
+                          key={opt.label}
+                          type="button"
+                          role="radio"
+                          aria-checked={selected}
+                          onClick={() => {
+                            setRaftingTraslado(opt.value);
+                            setActivityError(null);
+                          }}
+                          className={`min-h-[52px] px-3 py-2 rounded-xl border-2 text-left transition-colors ${
+                            selected
+                              ? 'bg-eco-dark border-eco-dark text-white'
+                              : 'bg-white border-black/[0.1] text-eco-dark hover:border-black/[0.25]'
+                          }`}
+                        >
+                          <span className="block text-sm font-black leading-tight">{opt.label}</span>
+                          <span className={`block text-xs font-mono ${selected ? 'text-eco-gold' : 'text-eco-creamDark'}`}>
+                            ${opt.price.toLocaleString('es-AR')} c/u
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {isRaftingSale && (
                 <div className="grid grid-cols-[auto_1fr] gap-3 items-end">
                   <div className="space-y-1.5">
                     <span id={`${raftingNameId}-pax`} className="block text-sm font-bold">
@@ -539,7 +594,7 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
 
               <div className="space-y-1.5">
                 <label htmlFor={activityAmountId} className="block text-sm font-bold">
-                  ¿Cuánto se pagó?
+                  {isRaftingSale ? '¿Cuánto te dejaron de seña?' : '¿Cuánto se pagó?'}
                 </label>
                 <div className="relative">
                   <span className="absolute left-4 top-1/2 -translate-y-1/2 text-lg font-extrabold text-eco-creamDark">
@@ -563,6 +618,28 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
                 <p className="text-xs text-eco-creamDark">
                   Se cobra en <strong>{PAYMENT_LABELS[paymentMethod] || paymentMethod}</strong> (lo cambiás arriba).
                 </p>
+                {isRaftingSale && raftingTraslado !== null && (
+                  <dl className="mt-2 grid grid-cols-3 gap-1.5 text-center">
+                    <div className="rounded-xl bg-eco-surface px-2 py-2">
+                      <dt className="text-xs text-eco-creamDark">Total</dt>
+                      <dd className="text-sm font-extrabold font-mono tabular-nums">
+                        ${raftingTotalAmount.toLocaleString('es-AR')}
+                      </dd>
+                    </div>
+                    <div className="rounded-xl bg-eco-surface px-2 py-2">
+                      <dt className="text-xs text-eco-creamDark">Seña</dt>
+                      <dd className="text-sm font-extrabold font-mono tabular-nums">
+                        ${parsedActivityAmount.toLocaleString('es-AR')}
+                      </dd>
+                    </div>
+                    <div className="rounded-xl bg-eco-gold/30 px-2 py-2">
+                      <dt className="text-xs text-eco-creamDark">Resta</dt>
+                      <dd className="text-sm font-extrabold font-mono tabular-nums">
+                        ${raftingResta.toLocaleString('es-AR')}
+                      </dd>
+                    </div>
+                  </dl>
+                )}
               </div>
 
               {activityError && (
