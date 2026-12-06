@@ -164,6 +164,17 @@ CREATE POLICY "Public and auth access to cash_movements" ON public.cash_movement
 DROP POLICY IF EXISTS "Public and auth access to daily_closings" ON public.daily_closings;
 CREATE POLICY "Public and auth access to daily_closings" ON public.daily_closings FOR ALL USING (true) WITH CHECK (true);
 
+-- 9b. AJUSTES COMPARTIDOS ENTRE DISPOSITIVOS (PIN de Caja y Métricas)
+-- Guarda el hash del PIN (nunca el PIN en texto). Si no hay fila, el PIN es 1234.
+CREATE TABLE IF NOT EXISTS public.app_settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+ALTER TABLE public.app_settings ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Public and auth access to app_settings" ON public.app_settings;
+CREATE POLICY "Public and auth access to app_settings" ON public.app_settings FOR ALL USING (true) WITH CHECK (true);
+
 -- 10. CARGA INICIAL DE CATEGORÍAS (Tarifas y Mora en bloques de 10 min de Eco Aventura)
 INSERT INTO public.categories (id, name, slug, icon, color, default_rate_30m, default_rate_60m, penalty_rate_10min, penalty_rate_per_min)
 VALUES
