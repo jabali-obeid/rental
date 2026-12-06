@@ -6,6 +6,9 @@ import {
   dataService,
   raftingTotal,
   lanchaTotal,
+  lanchaSena,
+  LANCHA_PRICE_NINO,
+  LANCHA_SENA_NINO,
   RAFTING_PRICE_CON_TRASLADO,
   RAFTING_PRICE_SIN_TRASLADO,
 } from '../services/dataService';
@@ -39,6 +42,8 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
   // Cobro de actividad con monto libre (lancha / rafting): cuadro dentro del panel
   const [activitySale, setActivitySale] = useState<ActivityLabel | null>(null);
   const [activityAmount, setActivityAmount] = useState('');
+  // La seña de la lancha se completa sola ($25.000 c/u) hasta que se escribe otra
+  const [activityAmountEdited, setActivityAmountEdited] = useState(false);
   const [activityError, setActivityError] = useState<string | null>(null);
   const activityTitleId = useId();
   const activityAmountId = useId();
@@ -46,6 +51,8 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
   const [raftingPax, setRaftingPax] = useState(1);
   const [raftingName, setRaftingName] = useState('');
   const [raftingTraslado, setRaftingTraslado] = useState<boolean | null>(null);
+  // Lancha: chiquitos pagan la mitad
+  const [lanchaNinos, setLanchaNinos] = useState(0);
   const raftingNameId = useId();
   const dialogRef = useDialogA11y(isOpen, () => {
     // Escape cierra primero el cuadro del monto, después el panel
@@ -95,10 +102,12 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
   function closeActivitySale() {
     setActivitySale(null);
     setActivityAmount('');
+    setActivityAmountEdited(false);
     setActivityError(null);
     setRaftingPax(1);
     setRaftingName('');
     setRaftingTraslado(null);
+    setLanchaNinos(0);
   }
 
   const openActivitySale = (label: ActivityLabel) => {
@@ -106,11 +115,15 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
     setActivitySale(label);
   };
 
-  const parsedActivityAmount = Number(activityAmount.replace(/\D/g, '')) || 0;
   const isRaftingSale = activitySale === 'Rafting';
   const isLanchaSale = activitySale === 'Paseo en lancha';
+  // Lancha: la seña se completa sola ($25.000 adulto, $12.500 chiquito) hasta que se escribe otra
+  const parsedActivityAmount =
+    isLanchaSale && !activityAmountEdited
+      ? lanchaSena(raftingPax, lanchaNinos)
+      : Number(activityAmount.replace(/\D/g, '')) || 0;
   const raftingTotalAmount = isLanchaSale
-    ? lanchaTotal(raftingPax)
+    ? lanchaTotal(raftingPax, lanchaNinos)
     : raftingTraslado === null
       ? 0
       : raftingTotal(raftingPax, raftingTraslado);
@@ -138,10 +151,11 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
       paymentMethod,
       isRaftingSale
         ? { pax: raftingPax, nombre: name, traslado: raftingTraslado === true }
-        : { pax: raftingPax, nombre: name }
+        : { pax: raftingPax, ninos: lanchaNinos, nombre: name }
     );
     soundService.playCashRegister();
-    const who = ` · ${name} (${raftingPax} pax)`;
+    const kids = isLanchaSale && lanchaNinos ? ` + ${lanchaNinos} ${lanchaNinos === 1 ? 'niño' : 'niños'}` : '';
+    const who = ` · ${name} (${raftingPax} pax${kids})`;
     uiFeedback.toast(
       `${activitySale}${who} ($${parsedActivityAmount.toLocaleString('es-AR')}) sumado a caja.`,
       'success'
@@ -549,7 +563,7 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
                 <div className="grid grid-cols-[auto_1fr] gap-3 items-end">
                   <div className="space-y-1.5">
                     <span id={`${raftingNameId}-pax`} className="block text-sm font-bold">
-                      Pasajeros
+                      {isLanchaSale ? 'Adultos' : 'Pasajeros'}
                     </span>
                     <div
                       role="group"
@@ -600,6 +614,43 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
                 </div>
               )}
 
+              {isLanchaSale && (
+                <div className="flex items-center justify-between gap-3">
+                  <span id={`${raftingNameId}-ninos`} className="text-sm font-bold leading-tight">
+                    Chiquitos
+                    <span className="block text-xs font-medium text-eco-creamDark">
+                      ${LANCHA_PRICE_NINO.toLocaleString('es-AR')} c/u · seña ${LANCHA_SENA_NINO.toLocaleString('es-AR')}
+                    </span>
+                  </span>
+                  <div
+                    role="group"
+                    aria-labelledby={`${raftingNameId}-ninos`}
+                    className="flex items-center rounded-xl border-2 border-black/[0.1] bg-white shrink-0"
+                  >
+                    <button
+                      type="button"
+                      aria-label="Un chiquito menos"
+                      disabled={lanchaNinos <= 0}
+                      onClick={() => setLanchaNinos((n) => Math.max(0, n - 1))}
+                      className="w-11 h-[46px] flex items-center justify-center text-eco-dark disabled:opacity-30"
+                    >
+                      <IconMinus className="w-4 h-4" />
+                    </button>
+                    <span className="w-8 text-center text-xl font-extrabold font-mono tabular-nums" aria-live="polite">
+                      {lanchaNinos}
+                    </span>
+                    <button
+                      type="button"
+                      aria-label="Un chiquito más"
+                      onClick={() => setLanchaNinos((n) => Math.min(30, n + 1))}
+                      className="w-11 h-[46px] flex items-center justify-center text-eco-dark"
+                    >
+                      <IconPlus className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              )}
+
               <div className="space-y-1.5">
                 <label htmlFor={activityAmountId} className="block text-sm font-bold">
                   ¿Cuánto te dejaron de seña?
@@ -617,6 +668,7 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
                     value={parsedActivityAmount ? parsedActivityAmount.toLocaleString('es-AR') : ''}
                     onChange={(e) => {
                       setActivityAmount(e.target.value);
+                      setActivityAmountEdited(true);
                       setActivityError(null);
                     }}
                     className="w-full pl-9 pr-4 py-3.5 rounded-xl bg-white border-2 border-black/[0.1] focus:border-eco-dark text-xl font-extrabold font-mono tabular-nums placeholder:text-eco-creamMuted focus:outline-none"

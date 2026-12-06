@@ -329,7 +329,8 @@ function boxData(data) {
   return {
     fecha: data.fecha || '',
     nombre: data.nombre && data.nombre !== '-' ? data.nombre : '',
-    cantidad: qtyMatch ? Number(qtyMatch[1]) : 1,
+    // Pasajeros: la app los manda en "pax" (un chiquito cuenta 0.5); si no, se toman del "x3" del tipo
+    cantidad: data.pax !== undefined && data.pax !== '' ? Number(data.pax) : qtyMatch ? Number(qtyMatch[1]) : 1,
     desde: data.desde || '',
     hasta: data.hasta || '',
     monto: Number(data.monto || 0),

@@ -25,9 +25,18 @@ export const RAFTING_PRICE_SIN_TRASLADO = 85000;
 
 /** Precio del paseo en lancha por persona */
 export const LANCHA_PRICE = 65000;
+/** Seña del paseo en lancha por persona (el resto se le paga al de la lancha) */
+export const LANCHA_SENA = 25000;
+/** Chiquitos: pagan la mitad (paseo $32.500, seña $12.500) */
+export const LANCHA_PRICE_NINO = 32500;
+export const LANCHA_SENA_NINO = 12500;
 
-export function lanchaTotal(pax: number): number {
-  return Math.max(0, Math.round(pax)) * LANCHA_PRICE;
+export function lanchaTotal(adultos: number, ninos = 0): number {
+  return Math.max(0, Math.round(adultos)) * LANCHA_PRICE + Math.max(0, Math.round(ninos)) * LANCHA_PRICE_NINO;
+}
+
+export function lanchaSena(adultos: number, ninos = 0): number {
+  return Math.max(0, Math.round(adultos)) * LANCHA_SENA + Math.max(0, Math.round(ninos)) * LANCHA_SENA_NINO;
 }
 
 export function raftingTotal(pax: number, traslado: boolean): number {
@@ -1824,17 +1833,19 @@ class DataService {
     label: 'Paseo en lancha' | 'Rafting',
     amount: number,
     paymentMethod: PaymentMethod = 'efectivo',
-    extra?: { pax?: number; nombre?: string; traslado?: boolean }
+    extra?: { pax?: number; ninos?: number; nombre?: string; traslado?: boolean }
   ): CashMovement | null {
     const value = Math.round(Number(amount) || 0);
     if (value <= 0) return null;
 
     const pax = extra?.pax && extra.pax > 0 ? Math.round(extra.pax) : 0;
+    const ninos = extra?.ninos && extra.ninos > 0 ? Math.round(extra.ninos) : 0;
     const nombre = extra?.nombre?.trim() || '';
     const hasTraslado = typeof extra?.traslado === 'boolean';
+    const paxText = pax ? `${pax} pax${ninos ? ` + ${ninos} ${ninos === 1 ? 'niño' : 'niños'}` : ''}` : '';
     const who =
       (nombre ? ` · ${nombre}` : '') +
-      (pax ? ` (${pax} pax${hasTraslado ? (extra!.traslado ? ', con traslado' : ', sin traslado') : ''})` : '');
+      (paxText ? ` (${paxText}${hasTraslado ? (extra!.traslado ? ', con traslado' : ', sin traslado') : ''})` : '');
 
     // Total por pasajeros; lo que falta lo paga el cliente a Pomelos (rafting) o al de la lancha
     const sheetExtra: Record<string, string | number> = {};
@@ -1843,13 +1854,15 @@ class DataService {
         ? pax && hasTraslado
           ? raftingTotal(pax, extra!.traslado!)
           : 0
-        : pax
-          ? lanchaTotal(pax)
+        : pax || ninos
+          ? lanchaTotal(pax, ninos)
           : 0;
     if (total) {
       sheetExtra.total = total;
       sheetExtra.resta = Math.max(0, total - value);
     }
+    // Un chiquito cuenta como medio pasajero (en la planilla: 2 y medio = 2.5)
+    if (pax || ninos) sheetExtra.pax = pax + ninos * 0.5;
     if (hasTraslado) sheetExtra.traslado = extra!.traslado ? 'con traslado' : 'sin traslado';
 
     const movement = this.addCashMovement({
