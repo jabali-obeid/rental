@@ -47,6 +47,7 @@ export const FinishRentalModal: React.FC<Props> = ({
       : { suggestedPenalty: 0, penaltyLabel: '' };
 
   const [penaltyPrice, setPenaltyPrice] = useState<number>(defaultPenalty);
+  const [applyPenalty, setApplyPenalty] = useState<boolean>(false);
   const [discount, setDiscount] = useState<number>(0);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(rental?.paymentMethod || 'efectivo');
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
@@ -58,15 +59,21 @@ export const FinishRentalModal: React.FC<Props> = ({
     setPaymentMethod(rental.paymentMethod || 'efectivo');
   }, [rental, defaultPenalty]);
 
+  // El recargo solo se cobra si se lo agrega a mano con el botón
+  useEffect(() => {
+    setApplyPenalty(false);
+  }, [rental?.id]);
+
   if (!isOpen || !rental) return null;
 
-  const finalTotal = Math.max(0, rental.basePrice + penaltyPrice - discount);
+  const appliedPenalty = applyPenalty ? penaltyPrice : 0;
+  const finalTotal = Math.max(0, rental.basePrice + appliedPenalty - discount);
 
   const handleConfirmFinish = () => {
     setIsSubmitting(true);
     try {
       dataService.finishRental(rental.id, {
-        penaltyPrice,
+        penaltyPrice: appliedPenalty,
         discount,
         totalFinalPrice: finalTotal,
         paymentMethod,
@@ -198,21 +205,43 @@ export const FinishRentalModal: React.FC<Props> = ({
 
             {/* Penalty adjustment */}
             <div className="flex items-center justify-between gap-3 text-sm">
-              <label htmlFor="penalty-input" className="text-[#991B1B] font-medium flex items-center gap-1">
-                <span>Recargo por mora / retraso:</span>
-              </label>
-              <div className="flex items-center gap-1.5 w-32">
-                <span className="text-[#991B1B] font-bold">$</span>
-                <input
-                  id="penalty-input"
-                  type="number"
-                  min="0"
-                  step="100"
-                  value={penaltyPrice}
-                  onChange={(e) => setPenaltyPrice(Math.max(0, Number(e.target.value) || 0))}
-                  className="w-full bg-white border border-black/[0.08] rounded-xl px-2.5 py-1 text-right text-eco-dark font-bold focus:outline-none focus:border-rose-500 text-sm"
-                />
-              </div>
+              <button
+                type="button"
+                aria-pressed={applyPenalty}
+                onClick={() => setApplyPenalty((v) => !v)}
+                className={`flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-bold transition-colors active:scale-95 ${
+                  applyPenalty
+                    ? 'bg-[#991B1B] border-[#991B1B] text-white'
+                    : 'bg-white border-[#FCA5A5] text-[#991B1B] hover:bg-[#FEE2E2]'
+                }`}
+              >
+                <span
+                  aria-hidden="true"
+                  className={`flex h-4 w-4 items-center justify-center rounded border ${
+                    applyPenalty ? 'bg-white border-white text-[#991B1B]' : 'border-[#991B1B]'
+                  }`}
+                >
+                  {applyPenalty && <CheckCircle2 className="h-3.5 w-3.5" />}
+                </span>
+                <span>{applyPenalty ? 'Recargo por mora agregado' : 'Agregar recargo por mora'}</span>
+              </button>
+              {applyPenalty ? (
+                <div className="flex items-center gap-1.5 w-32">
+                  <span className="text-[#991B1B] font-bold">$</span>
+                  <input
+                    id="penalty-input"
+                    type="number"
+                    min="0"
+                    step="100"
+                    aria-label="Monto del recargo por mora"
+                    value={penaltyPrice}
+                    onChange={(e) => setPenaltyPrice(Math.max(0, Number(e.target.value) || 0))}
+                    className="w-full bg-white border border-black/[0.08] rounded-xl px-2.5 py-1 text-right text-eco-dark font-bold focus:outline-none focus:border-rose-500 text-sm"
+                  />
+                </div>
+              ) : (
+                <span className="text-eco-creamMuted text-xs font-semibold">No se suma</span>
+              )}
             </div>
 
             {/* Discount */}
@@ -248,7 +277,7 @@ export const FinishRentalModal: React.FC<Props> = ({
           {/* Smooth Sliding Payment Method Selector (Only when there is a surcharge / mora) */}
           <div
             className={`transition-all duration-500 ease-out overflow-hidden ${
-              penaltyPrice > 0
+              appliedPenalty > 0
                 ? 'max-h-72 opacity-100 translate-y-0 pt-1 pointer-events-auto'
                 : 'max-h-0 opacity-0 -translate-y-4 pointer-events-none'
             }`}
@@ -257,7 +286,7 @@ export const FinishRentalModal: React.FC<Props> = ({
               <div className="flex items-center justify-between">
                 <label className="text-xs font-bold uppercase tracking-wider text-[#92400E] flex items-center gap-1.5">
                   <Banknote className="w-4 h-4 text-[#92400E]" />
-                  <span>Método de Pago para la Mora (${penaltyPrice.toLocaleString()})</span>
+                  <span>Método de Pago para la Mora (${appliedPenalty.toLocaleString()})</span>
                 </label>
                 <span className="text-[10px] text-[#92400E] font-mono font-bold">A Cobrar</span>
               </div>
@@ -315,8 +344,8 @@ export const FinishRentalModal: React.FC<Props> = ({
           >
             <CheckCircle2 className="w-5 h-5 stroke-[2.5] text-eco-gold" />
             <span>
-              {penaltyPrice > 0
-                ? `COBRAR MORA ($${penaltyPrice.toLocaleString()}) Y LIBERAR`
+              {appliedPenalty > 0
+                ? `COBRAR MORA ($${appliedPenalty.toLocaleString()}) Y LIBERAR`
                 : 'CONFIRMAR DEVOLUCIÓN Y LIBERAR UNIDAD'}
             </span>
             <Sparkles className="w-4 h-4 text-eco-gold" />
