@@ -21,6 +21,8 @@ import {
 import {
   raftingWhatsappService,
   RaftingMessageStep,
+  RaftingTemplateId,
+  RAFTING_TEMPLATES,
   BridgeLiveState,
   SendProgressUpdate,
   RaftingSendHistoryItem,
@@ -52,8 +54,9 @@ export const RaftingWhatsappModal: React.FC<Props> = ({
   const [bridgeState, setBridgeState] = useState<BridgeLiveState>(
     raftingWhatsappService.getBridgeState()
   );
+  const [template, setTemplate] = useState<RaftingTemplateId>(() => raftingWhatsappService.getTemplate());
   const [steps, setSteps] = useState<RaftingMessageStep[]>(() =>
-    raftingWhatsappService.getSteps()
+    raftingWhatsappService.getSteps(raftingWhatsappService.getTemplate())
   );
   const [history, setHistory] = useState<RaftingSendHistoryItem[]>(() =>
     raftingWhatsappService.getHistory()
@@ -77,7 +80,9 @@ export const RaftingWhatsappModal: React.FC<Props> = ({
   useEffect(() => {
     if (isOpen) {
       setActiveTab(initialTab);
-      setSteps(raftingWhatsappService.getSteps());
+      const currentTemplate = raftingWhatsappService.getTemplate();
+      setTemplate(currentTemplate);
+      setSteps(raftingWhatsappService.getSteps(currentTemplate));
       setHistory(raftingWhatsappService.getHistory());
       setBridgeConfig(raftingWhatsappService.getBridgeConfig());
       raftingWhatsappService.checkBridgeNow();
@@ -96,6 +101,20 @@ export const RaftingWhatsappModal: React.FC<Props> = ({
   const formattedPhone = normalizeWhatsappPhone(phone);
   const enabledSteps = steps.filter((s) => s.enabled);
   const imageSteps = enabledSteps.filter((s) => s.type === 'image' && s.imageUrl);
+  const isTraslado = template === 'traslado';
+  const photosLabel = isTraslado ? 'Fotos del Río' : 'Fotos del Camino';
+
+  const handleChangeTemplate = (next: RaftingTemplateId) => {
+    if (next === template) return;
+    raftingWhatsappService.setTemplate(next);
+    setTemplate(next);
+    setSteps(raftingWhatsappService.getSteps(next));
+    setStep1Done(false);
+    setStep2Done(false);
+    setShowPhotoGallery(false);
+    setErrorMsg(null);
+    setSuccessMsg(null);
+  };
 
   const handleAutoSend = async () => {
     setErrorMsg(null);
@@ -118,7 +137,7 @@ export const RaftingWhatsappModal: React.FC<Props> = ({
     try {
       await raftingWhatsappService.sendRaftingSequence(phone, clientLabel, (update) => {
         setProgress(update);
-      });
+      }, template);
       soundService.playSuccess();
       setSuccessMsg(
         `¡Se enviaron los ${enabledSteps.length} mensajes, fotos y ubicación al +${formattedPhone}!`
@@ -147,7 +166,7 @@ export const RaftingWhatsappModal: React.FC<Props> = ({
       setErrorMsg('Ingresá primero el número de WhatsApp del cliente (ej: 2944 556677).');
       return;
     }
-    const text = raftingWhatsappService.buildCombinedFallbackText();
+    const text = raftingWhatsappService.buildCombinedFallbackText(template);
     const url = `https://wa.me/${formattedPhone}?text=${encodeURIComponent(text)}`;
     raftingWhatsappService.addHistory({
       phone,
@@ -185,8 +204,8 @@ export const RaftingWhatsappModal: React.FC<Props> = ({
 
       if (navigator.canShare && navigator.canShare({ files })) {
         await navigator.share({
-          title: 'Fotos Camino y Base Rafting - Pomelos Tour',
-          text: 'En el poste blanco y negro doblar a la izqr, son 200 metros',
+          title: isTraslado ? 'Fotos Rafting - Pomelos Tour' : 'Fotos Camino y Base Rafting - Pomelos Tour',
+          text: isTraslado ? undefined : 'En el poste blanco y negro doblar a la izqr, son 200 metros',
           files,
         });
         setStep2Done(true);
@@ -242,7 +261,7 @@ export const RaftingWhatsappModal: React.FC<Props> = ({
   };
 
   const handleCopyAllText = () => {
-    const text = raftingWhatsappService.buildCombinedFallbackText();
+    const text = raftingWhatsappService.buildCombinedFallbackText(template);
     navigator.clipboard.writeText(text);
     setCopiedId('ALL');
     soundService.playSuccess();
@@ -269,13 +288,13 @@ export const RaftingWhatsappModal: React.FC<Props> = ({
   const handleToggleStep = (id: string) => {
     const next = steps.map((s) => (s.id === id ? { ...s, enabled: !s.enabled } : s));
     setSteps(next);
-    raftingWhatsappService.saveSteps(next);
+    raftingWhatsappService.saveSteps(next, template);
   };
 
   const handleUpdateStepField = (id: string, field: keyof RaftingMessageStep, value: string) => {
     const next = steps.map((s) => (s.id === id ? { ...s, [field]: value } : s));
     setSteps(next);
-    raftingWhatsappService.saveSteps(next);
+    raftingWhatsappService.saveSteps(next, template);
   };
 
   const handleMoveStep = (index: number, direction: -1 | 1) => {
@@ -286,7 +305,7 @@ export const RaftingWhatsappModal: React.FC<Props> = ({
     next[index] = next[target];
     next[target] = temp;
     setSteps(next);
-    raftingWhatsappService.saveSteps(next);
+    raftingWhatsappService.saveSteps(next, template);
   };
 
   const handleDeleteStep = async (id: string) => {
@@ -299,7 +318,7 @@ export const RaftingWhatsappModal: React.FC<Props> = ({
     if (!confirmed) return;
     const next = steps.filter((s) => s.id !== id);
     setSteps(next);
-    raftingWhatsappService.saveSteps(next);
+    raftingWhatsappService.saveSteps(next, template);
     uiFeedback.toast('Mensaje eliminado de la secuencia.', 'info');
   };
 
@@ -321,7 +340,7 @@ export const RaftingWhatsappModal: React.FC<Props> = ({
     };
     const next = [...steps, newStep];
     setSteps(next);
-    raftingWhatsappService.saveSteps(next);
+    raftingWhatsappService.saveSteps(next, template);
   };
 
   const handleUploadImageForStep = (stepId: string, file: File | undefined) => {
@@ -338,11 +357,11 @@ export const RaftingWhatsappModal: React.FC<Props> = ({
   const handleResetDefaultSteps = async () => {
     const confirmed = await uiFeedback.confirm({
       title: 'Restaurar secuencia original',
-      message: '¿Restaurar los 12 mensajes, fotos del poste blanco y negro y ubicación originales de Pomelos Tour?',
+      message: `¿Restaurar los mensajes y fotos originales de la plantilla "${isTraslado ? 'Con traslado' : 'Va con su auto'}"? Se pierden los cambios que le hiciste.`,
       confirmLabel: 'Restaurar',
     });
     if (confirmed) {
-      const defaults = raftingWhatsappService.resetStepsToDefault();
+      const defaults = raftingWhatsappService.resetStepsToDefault(template);
       setSteps(defaults);
       soundService.playSuccess();
       uiFeedback.toast('Secuencia restaurada a valores originales.', 'success');
@@ -463,6 +482,39 @@ export const RaftingWhatsappModal: React.FC<Props> = ({
             <span>Avanzado</span>
           </button>
         </div>
+
+        {(activeTab === 'send' || activeTab === 'steps') && (
+          <div className="px-4 sm:px-5 pt-3.5">
+            <p id={`${titleId}-tpl`} className="text-xs font-extrabold uppercase tracking-wider text-eco-dark mb-1.5">
+              ¿Cómo llega el cliente?
+            </p>
+            <div role="radiogroup" aria-labelledby={`${titleId}-tpl`} className="grid grid-cols-2 gap-1.5">
+              {RAFTING_TEMPLATES.map((tpl) => {
+                const selected = template === tpl.id;
+                return (
+                  <button
+                    key={tpl.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    disabled={isSending}
+                    onClick={() => handleChangeTemplate(tpl.id)}
+                    className={`min-h-[52px] px-3 py-2 rounded-2xl border-2 text-left transition-colors disabled:opacity-50 ${
+                      selected
+                        ? 'bg-eco-dark border-eco-dark text-white'
+                        : 'bg-white border-black/[0.1] text-eco-dark hover:bg-eco-surface'
+                    }`}
+                  >
+                    <span className="block text-sm font-black leading-tight">{tpl.label}</span>
+                    <span className={`block text-xs mt-0.5 ${selected ? 'text-white/75' : 'text-eco-creamDark'}`}>
+                      {tpl.hint}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         {/* Body Content */}
         <div className="p-4 sm:p-5 overflow-y-auto space-y-4 flex-1">
@@ -602,7 +654,7 @@ export const RaftingWhatsappModal: React.FC<Props> = ({
                         {step1Done ? <Check className="w-4 h-4 stroke-[3]" /> : '1'}
                       </span>
                       <div>
-                        <div className="leading-tight">Abrir WhatsApp con Textos, Mapa y Contacto</div>
+                        <div className="leading-tight">{isTraslado ? 'Abrir WhatsApp con Textos y Contacto' : 'Abrir WhatsApp con Textos, Mapa y Contacto'}</div>
                         <div className="text-xs font-medium text-white/70 mt-0.5">
                           Abre el chat del cliente listo para tocar Enviar
                         </div>
@@ -630,10 +682,12 @@ export const RaftingWhatsappModal: React.FC<Props> = ({
                         <div className="leading-tight">
                           {isSharingPhotos
                             ? `Preparando las ${imageSteps.length} fotos...`
-                            : `Compartir las ${imageSteps.length} Fotos del Camino a WhatsApp`}
+                            : `Compartir las ${imageSteps.length} ${photosLabel} a WhatsApp`}
                         </div>
                         <div className="text-xs font-semibold text-eco-dark/70 mt-0.5">
-                          Elegí el chat en WhatsApp y se mandan juntas con la indicación del poste
+                          {isTraslado
+                            ? 'Elegí el chat en WhatsApp y se mandan juntas'
+                            : 'Elegí el chat en WhatsApp y se mandan juntas con la indicación del poste'}
                         </div>
                       </div>
                     </div>
@@ -672,7 +726,7 @@ export const RaftingWhatsappModal: React.FC<Props> = ({
                 <div className="p-3.5 rounded-2xl bg-eco-surface border border-black/[0.06] space-y-2.5">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-extrabold text-eco-dark">
-                      Fotos del Camino y Río (tocá cualquiera para compartir o guardar)
+                      {photosLabel} (tocá cualquiera para compartir o guardar)
                     </span>
                   </div>
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">

@@ -61,11 +61,65 @@ export interface SendProgressUpdate {
   error?: string;
 }
 
+/** 'propio': va con su auto (mapa, fotos del camino, poste). 'traslado': viaja en nuestra combi. */
+export type RaftingTemplateId = 'propio' | 'traslado';
+
+export const RAFTING_TEMPLATES: { id: RaftingTemplateId; label: string; hint: string }[] = [
+  { id: 'propio', label: 'Va con su auto', hint: 'Mapa, aviso de señal y fotos del camino hasta la base' },
+  { id: 'traslado', label: 'Con traslado', hint: 'Sin indicaciones de ruta: viaja en nuestra combi' },
+];
+
 const STORAGE_KEY_STEPS = 'rentflow_rafting_steps_v1';
+const STORAGE_KEY_STEPS_TRASLADO = 'rentflow_rafting_steps_traslado_v1';
+const STORAGE_KEY_TEMPLATE = 'rentflow_rafting_template_v1';
+const INFO_STEP_ID = 'step-0-info-servicio';
 const STORAGE_KEY_HISTORY = 'rentflow_rafting_history_v1';
 const STORAGE_KEY_BRIDGE_CONFIG = 'rentflow_rafting_bridge_config_v1';
 
+const INFO_SERVICIO_TEXT = `ECO Aventura
+Servicio de Rafting
+
+Bajada en el Río Chimehuin, río clase 2 + apto para todo público*.
+
+Predio equipo PomelosTour cuenta con vista al Lago Huechulafquen y al Volcán Lanin, con baños, cambiadores, deck sobre el rio, y estacionamiento sin cargo.
+Duración: 2 hs promedio en el agua.
+INCLUIMOS trajes y MEDIAS de neoprene, rompe vientos, casco y chaleco de flotación, además nos encargamos del transporte interno (del final de la actividad a nuestro predio).
+
+Rafting OPCIONES
+Opción A
+
+2do turno 14:30 hs nos encontramos en nuestro predio. (Boca del Rio Chimehuin)
+Podes ir con tu vehículo, dista 67 km desde SMA, el camino es pavimento excepto los últimos 7 km de ripio. Debiendo partir 13 hs de San Martín de los Andes. Culmina la actividad a las 18:30 hs.
+VALOR: $ 85.000.- por persona. Incluye merienda de cortesía.
+
+OPCION B:
+Servicio con traslado incluido en nuestras combis desde San Martín de los Andes o Junín de los Andes. Partiendo 12:45 hs y regresando 19:30 hs.
+VALOR CON TRASLADO: ADICIONAL $35.000.- por persona.
+
+Incluye merienda de cortesía.
+
+Opción C (Sujeto a disponibilidad)
+
+1 er turno, solo con auto propio. Nos encontramos en la base a las 10:30 (recomendamos salir 1:20 hs antes desde SMA) Al agua entramos 11:30hs. PRECIO: $70 mil
+No incluye refrigerio.
+La actividad culmina 13:30 hs
+
+Contamos con servicio de fotografía profesional.
+
+*En todos los casos se debe Informar si tienen algún impedimento físico, por embarazo, afección cardíaca y/u otras.
+
+TE ESPERAMOS . 🤗`;
+
+const INFO_SERVICIO_STEP: RaftingMessageStep = {
+  id: INFO_STEP_ID,
+  type: 'text',
+  title: 'Info del servicio, opciones y precios',
+  enabled: true,
+  text: INFO_SERVICIO_TEXT,
+};
+
 export const DEFAULT_RAFTING_STEPS: RaftingMessageStep[] = [
+  INFO_SERVICIO_STEP,
   {
     id: 'step-1-maps-link',
     type: 'text',
@@ -160,6 +214,39 @@ export const DEFAULT_RAFTING_STEPS: RaftingMessageStep[] = [
   },
 ];
 
+const stepById = (id: string): RaftingMessageStep => {
+  const base = DEFAULT_RAFTING_STEPS.find((st) => st.id === id)!;
+  // Sin el número de la otra plantilla ("3. Recordatorio" → "Recordatorio")
+  return { ...base, title: base.title.replace(/^\d+\.\s*/, '') };
+};
+
+/** Plantilla para quien viaja en la combi: sin mapa, sin aviso de señal y sin fotos del camino */
+export const DEFAULT_RAFTING_STEPS_TRASLADO: RaftingMessageStep[] = [
+  INFO_SERVICIO_STEP,
+  {
+    id: 'traslado-horarios',
+    type: 'text',
+    title: 'Horario del traslado',
+    enabled: true,
+    text: 'Traslado: salimos 12:45 hs desde San Martín de los Andes o Junín de los Andes y volvemos 19:30 hs. Te confirmamos por este medio el punto de encuentro 🚐',
+  },
+  stepById('step-3-recordatorio'),
+  stepById('step-4-pomelos-info'),
+  stepById('step-5-foto-rio-1'),
+  stepById('step-6-foto-rio-2'),
+  stepById('step-12-contacto-pomelos'),
+];
+
+const DEFAULT_STEPS_BY_TEMPLATE: Record<RaftingTemplateId, RaftingMessageStep[]> = {
+  propio: DEFAULT_RAFTING_STEPS,
+  traslado: DEFAULT_RAFTING_STEPS_TRASLADO,
+};
+
+const STEPS_KEY_BY_TEMPLATE: Record<RaftingTemplateId, string> = {
+  propio: STORAGE_KEY_STEPS,
+  traslado: STORAGE_KEY_STEPS_TRASLADO,
+};
+
 const DEFAULT_BRIDGE_CONFIG: WhatsappBridgeConfig = {
   provider: 'bridge',
   bridgeHttpUrl: 'http://localhost:3100',
@@ -248,24 +335,44 @@ class RaftingWhatsappService {
     this.pollBridgeStatus();
   }
 
-  public getSteps(): RaftingMessageStep[] {
+  public getTemplate(): RaftingTemplateId {
+    return localStorage.getItem(STORAGE_KEY_TEMPLATE) === 'traslado' ? 'traslado' : 'propio';
+  }
+
+  public setTemplate(template: RaftingTemplateId): void {
+    localStorage.setItem(STORAGE_KEY_TEMPLATE, template);
+  }
+
+  public getSteps(template: RaftingTemplateId = 'propio'): RaftingMessageStep[] {
+    const defaults = DEFAULT_STEPS_BY_TEMPLATE[template];
     try {
-      const raw = localStorage.getItem(STORAGE_KEY_STEPS);
-      if (!raw) return DEFAULT_RAFTING_STEPS;
+      const raw = localStorage.getItem(STEPS_KEY_BY_TEMPLATE[template]);
+      if (!raw) return defaults;
       const parsed = JSON.parse(raw);
-      return Array.isArray(parsed) && parsed.length > 0 ? parsed : DEFAULT_RAFTING_STEPS;
+      if (!Array.isArray(parsed) || parsed.length === 0) return defaults;
+      // Secuencias guardadas antes de que existiera el mensaje de info del servicio: se lo agrega una vez
+      if (template === 'propio' && !localStorage.getItem('rentflow_rafting_info_added_v1')) {
+        localStorage.setItem('rentflow_rafting_info_added_v1', '1');
+        if (!parsed.some((st: RaftingMessageStep) => st.id === INFO_STEP_ID)) {
+          const migrated = [INFO_SERVICIO_STEP, ...parsed];
+          localStorage.setItem(STORAGE_KEY_STEPS, JSON.stringify(migrated));
+          return migrated;
+        }
+      }
+      return parsed;
     } catch {
-      return DEFAULT_RAFTING_STEPS;
+      return defaults;
     }
   }
 
-  public saveSteps(steps: RaftingMessageStep[]): void {
-    localStorage.setItem(STORAGE_KEY_STEPS, JSON.stringify(steps));
+  public saveSteps(steps: RaftingMessageStep[], template: RaftingTemplateId = 'propio'): void {
+    localStorage.setItem(STEPS_KEY_BY_TEMPLATE[template], JSON.stringify(steps));
   }
 
-  public resetStepsToDefault(): RaftingMessageStep[] {
-    localStorage.setItem(STORAGE_KEY_STEPS, JSON.stringify(DEFAULT_RAFTING_STEPS));
-    return DEFAULT_RAFTING_STEPS;
+  public resetStepsToDefault(template: RaftingTemplateId = 'propio'): RaftingMessageStep[] {
+    const defaults = DEFAULT_STEPS_BY_TEMPLATE[template];
+    localStorage.setItem(STEPS_KEY_BY_TEMPLATE[template], JSON.stringify(defaults));
+    return defaults;
   }
 
   public getBridgeConfig(): WhatsappBridgeConfig {
@@ -460,14 +567,15 @@ class RaftingWhatsappService {
   public async sendRaftingSequence(
     rawPhone: string,
     clientLabel: string,
-    onProgress: (update: SendProgressUpdate) => void
+    onProgress: (update: SendProgressUpdate) => void,
+    template: RaftingTemplateId = 'propio'
   ): Promise<void> {
     const formattedPhone = normalizeWhatsappPhone(rawPhone);
     if (!formattedPhone || formattedPhone.length < 10) {
       throw new Error('Ingresá un número de teléfono válido (ej: 2944 123456 o 11 2345 6789).');
     }
 
-    const activeSteps = this.getSteps().filter((s) => s.enabled);
+    const activeSteps = this.getSteps(template).filter((s) => s.enabled);
     if (activeSteps.length === 0) {
       throw new Error('No hay mensajes activos en la secuencia de Rafting.');
     }
@@ -711,8 +819,8 @@ class RaftingWhatsappService {
   /**
    * Builds a combined WhatsApp text message for instant fallback via wa.me
    */
-  public buildCombinedFallbackText(): string {
-    const activeSteps = this.getSteps().filter((s) => s.enabled);
+  public buildCombinedFallbackText(template: RaftingTemplateId = 'propio'): string {
+    const activeSteps = this.getSteps(template).filter((s) => s.enabled);
     const blocks: string[] = [];
 
     for (const step of activeSteps) {
