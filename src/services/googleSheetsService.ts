@@ -311,9 +311,10 @@ export const googleSheetsService = {
     });
   },
 
-  /** Fila de cierre del día en BUNGY: números de ticket y cantidad */
-  syncBungeeDayClose(params: {
+  /** Fila de cierre del día en BUNGY (bungee) o MURO (palestra): números de ticket y cantidad */
+  syncTicketDayClose(params: {
     id: string;
+    tipo: 'Bungee' | 'Palestra';
     cantidad: number;
     numeroInicio: number | null;
     ultimoNumero: number | null;
@@ -323,11 +324,11 @@ export const googleSheetsService = {
     void sendToAppsScript({
       action: 'create',
       rentalId: params.id,
-      sheetName: 'BUNGY',
-      tipo: 'Bungee',
+      sheetName: params.tipo === 'Bungee' ? 'BUNGY' : 'MURO',
+      tipo: params.tipo,
       resumen: true,
       fecha: formatDateDDMM(params.createdAt),
-      nombre: `Cierre del día (${params.cantidad} ${params.cantidad === 1 ? 'bungee' : 'bungees'})`,
+      nombre: `Cierre del día (${params.cantidad} ${params.tipo === 'Bungee' ? 'bungee' : 'palestra'}${params.cantidad === 1 ? '' : 's'})`,
       numInicio: params.numeroInicio ?? '',
       numFin: params.ultimoNumero ?? '',
       cant: params.cantidad,

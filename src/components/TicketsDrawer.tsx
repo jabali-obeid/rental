@@ -6,6 +6,7 @@ import {
   dataService,
   raftingTotal,
   lanchaTotal,
+  type ParkTicketType,
   lanchaSena,
   LANCHA_PRICE_NINO,
   LANCHA_SENA_NINO,
@@ -24,6 +25,58 @@ interface TicketsDrawerProps {
 }
 
 type ActivityLabel = 'Paseo en lancha' | 'Rafting';
+
+/**
+ * Número del primer ticket físico del día (bungee / palestra).
+ * Con eso cada ticket queda numerado y al cerrar caja se anota inicio, último y cantidad en el Excel.
+ */
+const TicketStartInput: React.FC<{
+  type: ParkTicketType;
+  label: string;
+  count: number;
+  updatedAt?: string;
+}> = ({ type, label, count, updatedAt }) => {
+  const id = useId();
+  const [value, setValue] = useState<string>(() => {
+    const n = dataService.getTicketStartNumber(type);
+    return n ? String(n) : '';
+  });
+  // Al cerrar caja el número se borra: reflejarlo en el campo
+  useEffect(() => {
+    const saved = dataService.getTicketStartNumber(type);
+    setValue((cur) => (saved ? (cur === String(saved) ? cur : String(saved)) : ''));
+  }, [type, updatedAt]);
+
+  const start = Number(value);
+  const hint = !start
+    ? 'Número del primer ticket de hoy'
+    : count === 0
+      ? `Próximo: N°${start}`
+      : `Último: N°${start + count - 1} · próximo N°${start + count}`;
+
+  return (
+    <div className="-mt-1 rounded-[20px] bg-white border border-black/[0.08] px-3.5 py-3 flex items-center gap-3">
+      <label htmlFor={id} className="text-sm font-bold leading-tight flex-1 min-w-0">
+        {label}
+        <span className="block text-xs font-medium text-eco-creamDark">{hint}</span>
+      </label>
+      <input
+        id={id}
+        type="text"
+        inputMode="numeric"
+        autoComplete="off"
+        placeholder="Ej: 56"
+        value={value}
+        onChange={(e) => {
+          const digits = e.target.value.replace(/\D/g, '').slice(0, 7);
+          setValue(digits);
+          dataService.setTicketStartNumber(type, digits ? Number(digits) : null);
+        }}
+        className="w-24 px-3 py-2.5 rounded-xl bg-eco-surface border-2 border-black/[0.08] focus:border-eco-dark focus:bg-white text-lg font-extrabold font-mono tabular-nums text-right placeholder:text-eco-creamMuted placeholder:font-medium placeholder:text-base focus:outline-none"
+      />
+    </div>
+  );
+};
 
 const PAYMENT_LABELS: Partial<Record<PaymentMethod, string>> = {
   efectivo: 'Efectivo',
@@ -53,17 +106,7 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
   const [raftingTraslado, setRaftingTraslado] = useState<boolean | null>(null);
   // Lancha: chiquitos pagan la mitad
   const [lanchaNinos, setLanchaNinos] = useState(0);
-  // Bungee: número del primer ticket físico de hoy
-  const [bungeeStart, setBungeeStart] = useState<string>(() => {
-    const n = dataService.getBungeeStartNumber();
-    return n ? String(n) : '';
-  });
-  const bungeeStartId = useId();
-  // Al cerrar caja el número se borra: reflejarlo en el campo
-  useEffect(() => {
-    const saved = dataService.getBungeeStartNumber();
-    setBungeeStart((cur) => (saved ? (cur === String(saved) ? cur : String(saved)) : ''));
-  }, [counters.updatedAt]);
+
   const raftingNameId = useId();
   const dialogRef = useDialogA11y(isOpen, () => {
     // Escape cierra primero el cuadro del monto, después el panel
@@ -476,34 +519,12 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
               onDecrement={() => dataService.adjustTicketCounter('bungee', -1)}
             />
 
-            {/* Números de ticket de bungee: al cerrar caja se anotan en BUNGY */}
-            <div className="-mt-1 rounded-[20px] bg-white border border-black/[0.08] px-3.5 py-3 flex items-center gap-3">
-              <label htmlFor={bungeeStartId} className="text-sm font-bold leading-tight flex-1 min-w-0">
-                Primer ticket de hoy
-                <span className="block text-xs font-medium text-eco-creamDark">
-                  {(() => {
-                    const start = Number(bungeeStart);
-                    if (!start) return 'Número del primer ticket de bungee';
-                    if (counters.bungee === 0) return `Próximo: N°${start}`;
-                    return `Último: N°${start + counters.bungee - 1} · próximo N°${start + counters.bungee}`;
-                  })()}
-                </span>
-              </label>
-              <input
-                id={bungeeStartId}
-                type="text"
-                inputMode="numeric"
-                autoComplete="off"
-                placeholder="Ej: 56"
-                value={bungeeStart}
-                onChange={(e) => {
-                  const digits = e.target.value.replace(/\D/g, '').slice(0, 7);
-                  setBungeeStart(digits);
-                  dataService.setBungeeStartNumber(digits ? Number(digits) : null);
-                }}
-                className="w-24 px-3 py-2.5 rounded-xl bg-eco-surface border-2 border-black/[0.08] focus:border-eco-dark focus:bg-white text-lg font-extrabold font-mono tabular-nums text-right placeholder:text-eco-creamMuted placeholder:font-medium placeholder:text-base focus:outline-none"
-              />
-            </div>
+            <TicketStartInput
+              type="bungee"
+              label="Primer ticket de bungee"
+              count={counters.bungee}
+              updatedAt={counters.updatedAt}
+            />
 
             <TicketCounterCard
               title="Palestra"
@@ -515,6 +536,13 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
                 soundService.playCashRegister();
               }}
               onDecrement={() => dataService.adjustTicketCounter('palestra', -1)}
+            />
+
+            <TicketStartInput
+              type="palestra"
+              label="Primer ticket de palestra"
+              count={counters.palestra}
+              updatedAt={counters.updatedAt}
             />
           </div>
         </div>

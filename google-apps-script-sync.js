@@ -252,7 +252,11 @@ const BOXES = [
   {
     key: 'palestra', match: ['PALESTRA', 'MURO'], sheet: 'MURO', title: null,
     headers: ['FECHA', 'MURO', 'NUMERO INICIO', 'ULTIMO NUMERO', '', 'EFE', '$', 'MP', '$'],
-    fill: function (d) { return { 0: d.fecha, 1: d.nombre, 5: d.monto, 6: d.ef, 7: d.mp }; },
+    fill: function (d) {
+      // Cierre de caja: una fila con NUMERO INICIO, ULTIMO NUMERO y la cantidad del día
+      if (d.resumen) return { 0: d.fecha, 1: d.nombre, 2: d.numInicio, 3: d.numFin, 4: d.cant };
+      return { 0: d.fecha, 1: d.nombre, 5: d.monto, 6: d.ef, 7: d.mp };
+    },
   },
   {
     key: 'lancha', match: ['PASEO EN LANCHA', 'LANCHA'], sheet: 'LANCHA', title: null,

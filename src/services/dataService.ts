@@ -19,8 +19,12 @@ import {
   INITIAL_RENTALS,
 } from './seedData';
 
-/** Número del primer ticket físico de bungee del día (se borra al cerrar caja) */
-const STORAGE_KEY_BUNGEE_START = 'rentflow_bungee_start_v1';
+/** Número del primer ticket físico del día de bungee y palestra (se borra al cerrar caja) */
+export type ParkTicketType = 'bungee' | 'palestra';
+const STORAGE_KEY_TICKET_START: Record<ParkTicketType, string> = {
+  bungee: 'rentflow_bungee_start_v1',
+  palestra: 'rentflow_palestra_start_v1',
+};
 
 /** Precio del rafting por persona */
 export const RAFTING_PRICE_CON_TRASLADO = 120000;
@@ -1314,7 +1318,8 @@ class DataService {
       localStorage.setItem(STORAGE_KEY_CASH, JSON.stringify([]));
       localStorage.setItem(STORAGE_KEY_LAST_CLOSING_AT, closing.closedAt);
       localStorage.removeItem(STORAGE_KEY_DELETED_CASH);
-      this.syncBungeeDayClose(now);
+      this.syncTicketDayClose('bungee', now);
+      this.syncTicketDayClose('palestra', now);
       this.resetTicketCountersInternal();
 
       // Mantener solo los alquileres que aún estén activos en curso para no cortar servicios
@@ -2040,32 +2045,33 @@ class DataService {
     return next;
   }
 
-  /** Primer ticket físico de bungee de hoy (null si no se cargó) */
-  public getBungeeStartNumber(): number | null {
-    const raw = localStorage.getItem(STORAGE_KEY_BUNGEE_START);
+  /** Primer ticket físico de hoy de bungee o palestra (null si no se cargó) */
+  public getTicketStartNumber(type: ParkTicketType): number | null {
+    const raw = localStorage.getItem(STORAGE_KEY_TICKET_START[type]);
     const n = raw === null ? NaN : Number(raw);
     return Number.isFinite(n) && n > 0 ? Math.round(n) : null;
   }
 
-  public setBungeeStartNumber(value: number | null): void {
-    if (value && value > 0) localStorage.setItem(STORAGE_KEY_BUNGEE_START, String(Math.round(value)));
-    else localStorage.removeItem(STORAGE_KEY_BUNGEE_START);
+  public setTicketStartNumber(type: ParkTicketType, value: number | null): void {
+    if (value && value > 0) localStorage.setItem(STORAGE_KEY_TICKET_START[type], String(Math.round(value)));
+    else localStorage.removeItem(STORAGE_KEY_TICKET_START[type]);
     this.notify();
   }
 
   /** "Ticket Bungee N°57" si se cargó el primer número del día; si no, "Ticket Bungee #2" */
   private ticketCustomerName(type: QuickItemKey, label: string, countToday: number): string {
-    const start = type === 'bungee' ? this.getBungeeStartNumber() : null;
+    const start = type === 'bungee' || type === 'palestra' ? this.getTicketStartNumber(type) : null;
     return start ? `Ticket ${label} N°${start + countToday - 1}` : `Ticket ${label} #${countToday}`;
   }
 
-  /** Al cerrar caja: una fila en BUNGY con NUMERO INICIO, ULTIMO NUMERO y la cantidad del día */
-  private syncBungeeDayClose(now: Date): void {
-    const cant = this.getTicketCounters().bungee;
+  /** Al cerrar caja: una fila en BUNGY / MURO con NUMERO INICIO, ULTIMO NUMERO y la cantidad del día */
+  private syncTicketDayClose(type: ParkTicketType, now: Date): void {
+    const cant = this.getTicketCounters()[type];
     if (cant <= 0) return;
-    const start = this.getBungeeStartNumber();
-    googleSheetsService.syncBungeeDayClose({
-      id: 'bungee-cierre-' + now.getTime(),
+    const start = this.getTicketStartNumber(type);
+    googleSheetsService.syncTicketDayClose({
+      id: `${type}-cierre-${now.getTime()}`,
+      tipo: type === 'bungee' ? 'Bungee' : 'Palestra',
       cantidad: cant,
       numeroInicio: start,
       // Como en la planilla: ULTIMO NUMERO - NUMERO INICIO = CANT. BUNGY (56 a 58 = 2)
@@ -2083,7 +2089,8 @@ class DataService {
       updatedAt: new Date().toISOString(),
     };
     localStorage.setItem(STORAGE_KEY_TICKET_COUNTERS, JSON.stringify(empty));
-    localStorage.removeItem(STORAGE_KEY_BUNGEE_START);
+    localStorage.removeItem(STORAGE_KEY_TICKET_START.bungee);
+    localStorage.removeItem(STORAGE_KEY_TICKET_START.palestra);
   }
 }
 
