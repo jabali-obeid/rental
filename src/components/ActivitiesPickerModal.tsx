@@ -1,5 +1,5 @@
 import React, { useId } from 'react';
-import { Waves, Sailboat, X, ChevronRight } from 'lucide-react';
+import { Waves, Sailboat, Kayak, X, ChevronRight } from 'lucide-react';
 import { useDialogA11y } from '../hooks/useDialogA11y';
 
 export type ActivityId = 'rafting' | 'lancha';
@@ -69,6 +69,21 @@ export const ActivitiesPickerModal: React.FC<Props> = ({ isOpen, onClose, onPick
               <ChevronRight className="w-5 h-5 text-eco-creamMuted shrink-0" aria-hidden="true" />
             </button>
           ))}
+
+          {/* Visible pero todavía no disponible */}
+          <div
+            aria-disabled="true"
+            className="w-full min-h-[68px] px-4 py-3 rounded-2xl border-2 border-dashed border-black/[0.12] flex items-center gap-3.5 text-left cursor-not-allowed select-none"
+          >
+            <span className="w-11 h-11 rounded-full bg-black/[0.06] text-eco-creamDark flex items-center justify-center shrink-0">
+              <Kayak className="w-5 h-5" aria-hidden="true" />
+            </span>
+            <span className="flex-1 min-w-0">
+              <span className="block text-base font-black leading-tight text-eco-creamDark">Kayak guiado</span>
+              <span className="block text-xs text-eco-creamDark mt-0.5">Sin info todavía</span>
+            </span>
+            <span className="px-2.5 py-1 rounded-full bg-eco-gold text-eco-dark text-xs font-black shrink-0">Próximamente</span>
+          </div>
         </div>
       </div>
     </div>
