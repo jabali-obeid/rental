@@ -21,6 +21,12 @@ import {
 
 /** Número del primer ticket físico del día de bungee y palestra (se borra al cerrar caja) */
 export type ParkTicketType = 'bungee' | 'palestra';
+// Reservas compartidas entre dispositivos: cada reserva es una fila de app_settings
+// con clave 'reserva:<id>' y el JSON de la reserva como valor.
+const RESERVA_PREFIX = 'reserva:';
+const STORAGE_KEY_PENDING_RESERVATIONS = 'rentflow_data_pending_reservation_ids';
+const STORAGE_KEY_RESERVATIONS_MIGRATED = 'rentflow_data_reservations_en_nube';
+
 const STORAGE_KEY_TICKET_START: Record<ParkTicketType, string> = {
   bungee: 'rentflow_bungee_start_v1',
   palestra: 'rentflow_palestra_start_v1',
@@ -337,6 +343,14 @@ class DataService {
           { event: '*', schema: 'public', table: 'categories' },
           () => {
             this.syncFromSupabase();
+          }
+        )
+        .on(
+          'postgres_changes',
+          { event: '*', schema: 'public', table: 'app_settings' },
+          (payload: any) => {
+            const key = payload?.new?.key || payload?.old?.key || '';
+            if (!key || String(key).startsWith(RESERVA_PREFIX)) this.syncFromSupabase();
           }
         )
         .subscribe((status) => {
@@ -853,7 +867,7 @@ class DataService {
 
   public createReservation(data: Omit<Reservation, 'id' | 'createdAt' | 'status'>): Reservation {
     const reservations = this.getReservations();
-    const id = 'res-' + Date.now();
+    const id = 'res-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
     const reservation: Reservation = {
       ...data,
       id,
@@ -863,6 +877,7 @@ class DataService {
 
     reservations.unshift(reservation);
     localStorage.setItem(STORAGE_KEY_RESERVATIONS, JSON.stringify(reservations));
+    this.pushReservationToSupabase(reservation);
 
     // Cobro anticipado: Registrar inmediatamente en la caja del día
     this.addCashMovement({
@@ -889,6 +904,8 @@ class DataService {
       r.id === reservationId ? { ...r, status: 'despachado' as const, dispatchedAt: new Date().toISOString() } : r
     );
     localStorage.setItem(STORAGE_KEY_RESERVATIONS, JSON.stringify(updatedReservations));
+    const dispatched = updatedReservations.find((r) => r.id === reservationId);
+    if (dispatched) this.pushReservationToSupabase(dispatched);
 
     // Iniciar alquiler oficial (el cobro ya se computó en caja al reservar)
     const rentals = this.getRentals();
@@ -942,6 +959,8 @@ class DataService {
       r.id === reservationId ? { ...r, status: 'cancelado' as const } : r
     );
     localStorage.setItem(STORAGE_KEY_RESERVATIONS, JSON.stringify(reservations));
+    const cancelled = reservations.find((r) => r.id === reservationId);
+    if (cancelled) this.pushReservationToSupabase(cancelled);
     this.notify();
   }
 
@@ -1374,6 +1393,7 @@ class DataService {
     localStorage.setItem(STORAGE_KEY_CASH, JSON.stringify([]));
     localStorage.setItem(STORAGE_KEY_CLOSINGS, JSON.stringify([]));
     localStorage.setItem(STORAGE_KEY_RESERVATIONS, JSON.stringify([]));
+    localStorage.removeItem(STORAGE_KEY_PENDING_RESERVATIONS);
     localStorage.removeItem(STORAGE_KEY_DELETED_CASH);
     this.resetTicketCountersInternal();
     this.notify();
@@ -1407,6 +1427,9 @@ class DataService {
           await supabase.from('daily_closings').delete().in('id', existingClosings.map((c) => c.id));
         }
         await supabase.from('daily_closings').delete().neq('id', '__none__');
+
+        // Borrar las reservas
+        await supabase.from('app_settings').delete().like('key', `${RESERVA_PREFIX}%`);
       } catch (e) {
         console.warn('Error limpiando historial en Supabase:', e);
       }
@@ -1417,6 +1440,40 @@ class DataService {
 
   public resetToDefaultDemo(): void {
     this.resetToCleanState();
+  }
+
+  // Reservas pendientes de subir (creadas o cambiadas sin confirmación de Supabase)
+  private getPendingReservationIds(): Set<string> {
+    const raw = localStorage.getItem(STORAGE_KEY_PENDING_RESERVATIONS);
+    return new Set(raw ? JSON.parse(raw) : []);
+  }
+
+  private setReservationPending(id: string, pending: boolean): void {
+    const ids = this.getPendingReservationIds();
+    if (pending) ids.add(id);
+    else ids.delete(id);
+    localStorage.setItem(STORAGE_KEY_PENDING_RESERVATIONS, JSON.stringify([...ids]));
+  }
+
+  private async pushReservationToSupabase(reservation: Reservation): Promise<void> {
+    if (!isSupabaseConfigured()) return;
+    this.setReservationPending(reservation.id, true);
+    const supabase = getSupabase();
+    if (!supabase) return;
+    try {
+      const { error } = await supabase.from('app_settings').upsert({
+        key: RESERVA_PREFIX + reservation.id,
+        value: JSON.stringify(reservation),
+        updated_at: new Date().toISOString(),
+      });
+      if (error) {
+        console.error('Error de Supabase al guardar la reserva:', error);
+      } else {
+        this.setReservationPending(reservation.id, false);
+      }
+    } catch (e) {
+      console.warn('Supabase reservation sync warning:', e);
+    }
   }
 
   // Supabase Cloud Sync Methods (Non-blocking, local-first)
@@ -1543,12 +1600,13 @@ class DataService {
     if (!supabase || this.isSyncing || this.isClosingCash) return false;
     this.isSyncing = true;
     try {
-      const [unitsRes, rentalsRes, cashRes, closingsRes, categoriesRes] = await Promise.all([
+      const [unitsRes, rentalsRes, cashRes, closingsRes, categoriesRes, reservasRes] = await Promise.all([
         supabase.from('units').select('*'),
         supabase.from('rentals').select('*').order('created_at', { ascending: false }),
         supabase.from('cash_movements').select('*').order('created_at', { ascending: false }),
         supabase.from('daily_closings').select('*').order('closed_at', { ascending: false }),
         supabase.from('categories').select('*'),
+        supabase.from('app_settings').select('key, value').like('key', `${RESERVA_PREFIX}%`),
       ]);
 
       if (cashRes.error) {
@@ -1703,6 +1761,44 @@ class DataService {
         }));
         localStorage.setItem(STORAGE_KEY_CLOSINGS, JSON.stringify(remoteClosings));
         hasChanges = true;
+      }
+
+      if (reservasRes.data && !reservasRes.error) {
+        // Las reservas que existían solo en este dispositivo (antes de guardarse en la nube)
+        // se suben una única vez.
+        if (!localStorage.getItem(STORAGE_KEY_RESERVATIONS_MIGRATED)) {
+          this.getReservations().forEach((r) => this.setReservationPending(r.id, true));
+          localStorage.setItem(STORAGE_KEY_RESERVATIONS_MIGRATED, '1');
+        }
+
+        const remoteReservations: Reservation[] = [];
+        reservasRes.data.forEach((row: any) => {
+          try {
+            const r = JSON.parse(row.value);
+            if (r && r.id) remoteReservations.push(r);
+          } catch {}
+        });
+
+        // Lo que este dispositivo cambió y todavía no confirmó Supabase gana sobre la nube.
+        const pendingIds = this.getPendingReservationIds();
+        const localPending = this.getReservations().filter((r) => pendingIds.has(r.id));
+        const localPendingIds = new Set(localPending.map((r) => r.id));
+        pendingIds.forEach((id) => {
+          if (!localPendingIds.has(id)) this.setReservationPending(id, false);
+        });
+
+        const merged = [
+          ...localPending,
+          ...remoteReservations.filter((r) => !localPendingIds.has(r.id)),
+        ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+        localStorage.setItem(STORAGE_KEY_RESERVATIONS, JSON.stringify(merged));
+        hasChanges = true;
+
+        if (localPending.length > 0) {
+          setTimeout(() => {
+            localPending.forEach((r) => this.pushReservationToSupabase(r));
+          }, 0);
+        }
       }
 
       if (categoriesRes.data && categoriesRes.data.length > 0) {
