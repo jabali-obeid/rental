@@ -18,42 +18,56 @@ export interface PrintTicketOptions {
   createdAt: string;
 }
 
-export function printThermalTicket(opts: PrintTicketOptions) {
-  // Create an isolated printable iframe for silent or standard POS thermal printer dialog
-  const printWindow = window.open('', '_blank', 'width=350,height=500');
-  if (!printWindow) {
-    // Fallback: create invisible iframe
-    const iframe = document.createElement('iframe');
-    iframe.style.position = 'fixed';
-    iframe.style.right = '0';
-    iframe.style.bottom = '0';
-    iframe.style.width = '0';
-    iframe.style.height = '0';
-    iframe.style.border = '0';
-    document.body.appendChild(iframe);
+const PX_A_MM = 25.4 / 96;
 
-    const doc = iframe.contentWindow?.document;
-    if (doc) {
-      doc.open();
-      doc.write(getTicketHtml(opts));
-      doc.close();
-      setTimeout(() => {
-        iframe.contentWindow?.focus();
-        iframe.contentWindow?.print();
-        setTimeout(() => document.body.removeChild(iframe), 2000);
-      }, 300);
-    }
+/**
+ * Imprime un ticket en papel de 58 mm (Xprinter XP-58).
+ * Mide el largo real del ticket y pide una hoja de exactamente ese largo: sin esto la impresora
+ * usa el tamaño del driver (rollo de 3 m) y sigue tirando papel en blanco.
+ */
+export function imprimirTicket58(html: string) {
+  const iframe = document.createElement('iframe');
+  Object.assign(iframe.style, { position: 'fixed', right: '0', bottom: '0', width: '58mm', height: '10px', border: '0', visibility: 'hidden' });
+  iframe.setAttribute('aria-hidden', 'true');
+  document.body.appendChild(iframe);
+  const win = iframe.contentWindow;
+  const doc = win?.document;
+  if (!win || !doc) {
+    iframe.remove();
     return;
   }
+  doc.open();
+  doc.write(html);
+  doc.close();
 
-  printWindow.document.open();
-  printWindow.document.write(getTicketHtml(opts));
-  printWindow.document.close();
-  printWindow.focus();
-  setTimeout(() => {
-    printWindow.print();
-    printWindow.close();
-  }, 400);
+  const imprimir = () => {
+    const altoMm = Math.ceil(doc.documentElement.scrollHeight * PX_A_MM) + 6;
+    const estilo = doc.createElement('style');
+    estilo.textContent = `@page { size: 58mm ${altoMm}mm; margin: 0; } html, body { margin-top: 0; margin-bottom: 0; }`;
+    doc.head.appendChild(estilo);
+    win.focus();
+    win.print();
+    setTimeout(() => iframe.remove(), 2000);
+  };
+
+  // Esperar a que carguen las imágenes (el QR) para medir el largo correcto.
+  const imagenes = Array.from(doc.images).filter((img) => !img.complete);
+  if (!imagenes.length) setTimeout(imprimir, 100);
+  else {
+    let faltan = imagenes.length;
+    const listo = () => {
+      faltan -= 1;
+      if (faltan === 0) imprimir();
+    };
+    imagenes.forEach((img) => {
+      img.addEventListener('load', listo, { once: true });
+      img.addEventListener('error', listo, { once: true });
+    });
+  }
+}
+
+export function printThermalTicket(opts: PrintTicketOptions) {
+  imprimirTicket58(getTicketHtml(opts));
 }
 
 function getTicketHtml(opts: PrintTicketOptions): string {
@@ -68,8 +82,7 @@ function getTicketHtml(opts: PrintTicketOptions): string {
   <title>Ticket ${opts.type} - ${opts.unitCode}</title>
   <style>
     @page {
-      margin: 0;
-      size: 58mm auto; /* Formato estándar comandera 58mm */
+      margin: 0; /* el largo exacto lo pone imprimirTicket58 */
     }
     body {
       font-family: 'Courier New', Courier, monospace;
@@ -77,8 +90,8 @@ function getTicketHtml(opts: PrintTicketOptions): string {
       line-height: 1.25;
       color: #000;
       background: #fff;
-      width: 58mm;
-      max-width: 58mm;
+      width: 48mm; /* ancho imprimible del papel de 58 mm */
+      max-width: 48mm;
       margin: 0 auto;
       padding: 6px 4px;
       box-sizing: border-box;
@@ -124,9 +137,6 @@ function getTicketHtml(opts: PrintTicketOptions): string {
     .footer {
       font-size: 10px;
       margin-top: 8px;
-    }
-    @media print {
-      body { width: 100%; max-width: 100%; }
     }
   </style>
 </head>

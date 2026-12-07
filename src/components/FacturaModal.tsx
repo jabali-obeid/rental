@@ -4,6 +4,7 @@ import { FileText, X, Printer, Share2, Loader2, AlertTriangle } from 'lucide-rea
 import type { CashMovement } from '../types';
 import { useDialogA11y } from '../hooks/useDialogA11y';
 import { soundService } from '../services/sound';
+import { imprimirTicket58 } from '../services/printerService';
 import {
   invoiceService,
   descripcionCobro,
@@ -43,7 +44,7 @@ function facturaHtml(f: Factura, qrDataUrl: string): string {
       : '';
   return `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Factura ${f.tipo} ${numeroFactura(f)}</title>
 <style>
-  @page { size: 58mm auto; margin: 0; }
+  @page { margin: 0; }
   body { font-family: Arial, Helvetica, sans-serif; font-size: 10px; line-height: 1.25; color: #000; width: 48mm; margin: 0 auto; padding: 2mm 0 6mm; overflow-wrap: anywhere; }
   h1 { font-size: 12px; margin: 0; } .c { text-align: center; } .r { text-align: right; }
   .box { border: 1px solid #000; padding: 3px; margin: 5px 0; }
@@ -69,22 +70,6 @@ ${f.tipo === 'B' ? `<p><small>Régimen de Transparencia Fiscal al Consumidor (Le
 <div class="box">CAE ${f.cae}<br>Vto. CAE ${fechaLegible(f.caeVto)}</div>
 <img src="${qrDataUrl}" alt="QR ARCA"><div class="c"><small>Comprobante autorizado por ARCA</small></div>
 </body></html>`;
-}
-
-function imprimir(html: string) {
-  const iframe = document.createElement('iframe');
-  Object.assign(iframe.style, { position: 'fixed', right: '0', bottom: '0', width: '0', height: '0', border: '0' });
-  document.body.appendChild(iframe);
-  const doc = iframe.contentWindow?.document;
-  if (!doc) return;
-  doc.open();
-  doc.write(html);
-  doc.close();
-  setTimeout(() => {
-    iframe.contentWindow?.focus();
-    iframe.contentWindow?.print();
-    setTimeout(() => iframe.remove(), 2000);
-  }, 300);
 }
 
 export const FacturaModal: React.FC<Props> = ({ movement, onClose }) => {
@@ -398,7 +383,7 @@ export const FacturaModal: React.FC<Props> = ({ movement, onClose }) => {
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
-                onClick={() => imprimir(facturaHtml(factura, qr))}
+                onClick={() => imprimirTicket58(facturaHtml(factura, qr))}
                 disabled={!qr}
                 className="min-h-[50px] rounded-2xl bg-eco-dark text-white font-black text-sm flex items-center justify-center gap-2 disabled:opacity-40"
               >
