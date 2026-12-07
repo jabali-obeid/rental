@@ -43,15 +43,16 @@ function facturaHtml(f: Factura, qrDataUrl: string): string {
       : '';
   return `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Factura ${f.tipo} ${numeroFactura(f)}</title>
 <style>
-  @page { size: 80mm auto; margin: 4mm; }
-  body { font-family: Arial, Helvetica, sans-serif; font-size: 11px; color: #000; width: 72mm; margin: 0 auto; }
-  h1 { font-size: 13px; margin: 0; } .c { text-align: center; } .r { text-align: right; }
-  .box { border: 1px solid #000; padding: 4px; margin: 6px 0; }
+  @page { size: 58mm auto; margin: 0; }
+  body { font-family: Arial, Helvetica, sans-serif; font-size: 10px; line-height: 1.25; color: #000; width: 48mm; margin: 0 auto; padding: 2mm 0 6mm; overflow-wrap: anywhere; }
+  h1 { font-size: 12px; margin: 0; } .c { text-align: center; } .r { text-align: right; }
+  .box { border: 1px solid #000; padding: 3px; margin: 5px 0; }
+  td.r { white-space: nowrap; padding-left: 4px; }
   .tipo { font-size: 22px; font-weight: 900; border: 2px solid #000; width: 34px; margin: 4px auto 0; }
-  table { width: 100%; border-collapse: collapse; } td { padding: 2px 0; vertical-align: top; }
-  .tot td { font-size: 14px; font-weight: 900; border-top: 1px solid #000; padding-top: 4px; }
+  table { width: 100%; border-collapse: collapse; font-size: inherit; } td { padding: 2px 0; vertical-align: top; }
+  .tot td { font-size: 12px; font-weight: 900; border-top: 1px solid #000; padding-top: 4px; }
   .prueba { border: 2px dashed #000; padding: 4px; font-weight: 900; text-align: center; margin-bottom: 6px; }
-  img { width: 38mm; height: 38mm; display: block; margin: 6px auto 0; }
+  img { width: 32mm; height: 32mm; display: block; margin: 6px auto 0; }
   small { font-size: 9px; }
 </style></head><body>
 ${prueba ? '<div class="prueba">COMPROBANTE DE PRUEBA — SIN VALIDEZ FISCAL</div>' : ''}
@@ -62,7 +63,7 @@ ${prueba ? '<div class="prueba">COMPROBANTE DE PRUEBA — SIN VALIDEZ FISCAL</di
 <div class="tipo">${f.tipo}</div><small>Cód. ${COD_TIPO[f.tipo]}</small>
 <div><b>FACTURA ${f.tipo}</b> N° ${numeroFactura(f)}</div><div>Fecha ${fechaLegible(f.fecha)}</div></div>
 <div class="box">${escHtml(receptorTexto(f))}<br>${escHtml(CONDICION[f.condicionReceptor] || '')}</div>
-<table><tr><td>${escHtml(f.descripcion)}</td><td class="r">${peso(f.total)}</td></tr>
+<table><tr><td colspan="2">${escHtml(f.descripcion)}</td></tr><tr><td>Cant. 1</td><td class="r">${peso(f.total)}</td></tr>
 ${filas}<tr class="tot"><td>TOTAL</td><td class="r">${peso(f.total)}</td></tr></table>
 ${f.tipo === 'B' ? `<p><small>Régimen de Transparencia Fiscal al Consumidor (Ley 27.743)<br>IVA contenido: ${peso(f.iva)}</small></p>` : ''}
 <div class="box">CAE ${f.cae}<br>Vto. CAE ${fechaLegible(f.caeVto)}</div>
