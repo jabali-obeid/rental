@@ -6,8 +6,8 @@ export default {
   nombreFantasia: 'EcoAventura',
   cuit: '23-21495953-4',
   domicilio: 'Villegas y Av. Costanera - San Martín de los Andes, Neuquén',
-  ingresosBrutos: '',
-  inicioActividades: '', // dd/mm/aaaa
+  ingresosBrutos: '23-21495953-4 (Rég. Simplificado Neuquén)',
+  inicioActividades: '01/08/2025', // dd/mm/aaaa
   condicionIva: 'Responsable Monotributo',
   puntoDeVenta: 5, // el punto de venta "Factura Electronica - Monotributo - Web Services"
   alicuotaIva: 21, // solo para Responsable Inscripto (Factura A/B); el monotributo no discrimina IVA
