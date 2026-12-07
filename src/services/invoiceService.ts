@@ -12,8 +12,8 @@ const SETTINGS_TA = 'arca_ta';
 const SETTINGS_FACTURA_PREFIX = 'factura:';
 const API = '/api/arca';
 
-export type TipoFactura = 'A' | 'B';
-export type CondicionReceptorA = 'responsable_inscripto' | 'monotributo';
+export type TipoFactura = 'A' | 'B' | 'C';
+export type CondicionReceptorA = 'responsable_inscripto' | 'monotributo' | 'exento' | 'consumidor_final';
 
 export interface NegocioFiscal {
   razonSocial: string;
@@ -23,6 +23,8 @@ export interface NegocioFiscal {
   ingresosBrutos: string;
   inicioActividades: string;
   condicionIva: string;
+  /** Monotributista: emite solo Factura C, sin IVA. */
+  monotributo?: boolean;
 }
 
 export interface Factura {
@@ -57,7 +59,7 @@ export interface EstadoArca {
   faltan: string[];
   negocio: NegocioFiscal;
   servidores: { app?: string; db?: string; auth?: string; error?: string } | null;
-  ultimos: { A: number; B: number } | null;
+  ultimos: Partial<Record<TipoFactura, number>> | null;
   error?: string;
 }
 

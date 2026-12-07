@@ -21,7 +21,7 @@ interface Props {
 }
 
 const peso = (n: number) => n.toLocaleString('es-AR', { style: 'currency', currency: 'ARS', minimumFractionDigits: 2 });
-const COD_TIPO: Record<TipoFactura, string> = { A: '001', B: '006' };
+const COD_TIPO: Record<TipoFactura, string> = { A: '001', B: '006', C: '011' };
 const CONDICION: Record<number, string> = { 1: 'IVA Responsable Inscripto', 4: 'IVA Exento', 5: 'Consumidor Final', 6: 'Responsable Monotributo' };
 const DOC: Record<number, string> = { 80: 'CUIT', 96: 'DNI' };
 
@@ -124,6 +124,7 @@ export const FacturaModal: React.FC<Props> = ({ movement, onClose }) => {
       .estado()
       .then((e) => {
         setEstado(e);
+        if (e.negocio?.monotributo) setTipo('C');
         setPaso('form');
         if (!e.ok && e.error) setError(e.error);
       })
@@ -140,6 +141,23 @@ export const FacturaModal: React.FC<Props> = ({ movement, onClose }) => {
 
   if (!movement) return null;
 
+  const monotributo = !!estado?.negocio?.monotributo;
+  const cuitCargado = docNro.replace(/\D/g, '').length === 11;
+  // La condición frente al IVA del cliente: obligatoria en la A; en la C solo si se cargó un CUIT.
+  const pideCondicion = tipo === 'A' || (tipo === 'C' && cuitCargado);
+  const opcionesCondicion: [CondicionReceptorA, string][] =
+    tipo === 'A'
+      ? [
+          ['responsable_inscripto', 'Resp. Inscripto'],
+          ['monotributo', 'Monotributista'],
+        ]
+      : [
+          ['responsable_inscripto', 'Resp. Inscripto'],
+          ['monotributo', 'Monotributista'],
+          ['exento', 'Exento'],
+          ['consumidor_final', 'Consumidor final'],
+        ];
+
   const handleEmitir = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -148,7 +166,7 @@ export const FacturaModal: React.FC<Props> = ({ movement, onClose }) => {
       setError('Para Factura A escribí el CUIT del cliente (11 números).');
       return;
     }
-    if (tipo === 'B' && limpio && !(limpio.length === 11 || (limpio.length >= 7 && limpio.length <= 8))) {
+    if (tipo !== 'A' && limpio && !(limpio.length === 11 || (limpio.length >= 7 && limpio.length <= 8))) {
       setError('El DNI tiene 7 u 8 números y el CUIT 11. Si no lo tenés, dejalo vacío.');
       return;
     }
@@ -157,7 +175,7 @@ export const FacturaModal: React.FC<Props> = ({ movement, onClose }) => {
       const f = await invoiceService.emitir(movement, {
         tipo,
         docNro: limpio,
-        condicionReceptor: tipo === 'A' ? condicion : undefined,
+        condicionReceptor: pideCondicion ? condicion : undefined,
         receptorNombre: nombre,
       });
       soundService.playSuccess();
@@ -252,6 +270,7 @@ export const FacturaModal: React.FC<Props> = ({ movement, onClose }) => {
               </div>
             )}
 
+            {!monotributo && (
             <div role="radiogroup" aria-label="Tipo de factura" className="grid grid-cols-2 gap-2">
               {(['B', 'A'] as TipoFactura[]).map((t) => (
                 <button
@@ -271,6 +290,7 @@ export const FacturaModal: React.FC<Props> = ({ movement, onClose }) => {
                 </button>
               ))}
             </div>
+            )}
 
             <div className="space-y-1.5">
               <label htmlFor={docId} className="block text-xs font-bold text-eco-dark">
@@ -289,7 +309,7 @@ export const FacturaModal: React.FC<Props> = ({ movement, onClose }) => {
 
             <div className="space-y-1.5">
               <label htmlFor={nombreId} className="block text-xs font-bold text-eco-dark">
-                {tipo === 'A' ? 'Razón social del cliente' : 'Nombre del cliente (opcional)'}
+                {tipo === 'A' ? 'Razón social del cliente' : cuitCargado ? 'Razón social del cliente (opcional)' : 'Nombre del cliente (opcional)'}
               </label>
               <input
                 id={nombreId}
@@ -300,14 +320,9 @@ export const FacturaModal: React.FC<Props> = ({ movement, onClose }) => {
               />
             </div>
 
-            {tipo === 'A' && (
+            {pideCondicion && (
               <div role="radiogroup" aria-label="Condición frente al IVA del cliente" className="grid grid-cols-2 gap-2">
-                {(
-                  [
-                    ['responsable_inscripto', 'Resp. Inscripto'],
-                    ['monotributo', 'Monotributista'],
-                  ] as [CondicionReceptorA, string][]
-                ).map(([v, label]) => (
+                {opcionesCondicion.map(([v, label]) => (
                   <button
                     key={v}
                     type="button"
@@ -364,9 +379,9 @@ export const FacturaModal: React.FC<Props> = ({ movement, onClose }) => {
                   <div className="flex justify-between"><span>Neto gravado</span><span className="font-mono">{peso(factura.neto)}</span></div>
                   <div className="flex justify-between"><span>IVA {factura.alicuota}%</span><span className="font-mono">{peso(factura.iva)}</span></div>
                 </div>
-              ) : (
+              ) : factura.tipo === 'B' ? (
                 <p className="text-xs text-eco-creamDark">IVA contenido (Ley 27.743): {peso(factura.iva)}</p>
-              )}
+              ) : null}
               <div className="flex justify-between border-t border-black/[0.1] pt-2 font-black text-base">
                 <span>Total</span>
                 <span className="font-mono">{peso(factura.total)}</span>

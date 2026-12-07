@@ -48,7 +48,7 @@ const NEGOCIO_DEMO = {
   domicilio: 'Dirección de prueba',
   ingresosBrutos: '0000000',
   inicioActividades: '01/01/2020',
-  condicionIva: 'IVA Responsable Inscripto',
+  condicionIva: 'Responsable Monotributo',
   puntoDeVenta: 1,
   alicuotaIva: 21,
 };

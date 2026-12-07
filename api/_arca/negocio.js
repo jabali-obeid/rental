@@ -8,7 +8,7 @@ export default {
   domicilio: '',
   ingresosBrutos: '',
   inicioActividades: '', // dd/mm/aaaa
-  condicionIva: 'IVA Responsable Inscripto',
-  puntoDeVenta: 0, // el punto de venta "RECE para aplicativo y web services"
-  alicuotaIva: 21, // 21 o 10.5
+  condicionIva: 'Responsable Monotributo',
+  puntoDeVenta: 0, // el punto de venta "Factura Electronica - Monotributo - Web Services"
+  alicuotaIva: 21, // solo para Responsable Inscripto (Factura A/B); el monotributo no discrimina IVA
 };

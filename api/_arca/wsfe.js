@@ -4,7 +4,7 @@ import { ArcaError } from './wsaa.js';
 
 const NS = 'http://ar.gov.afip.dif.FEV1/';
 
-export const TIPOS = { A: 1, B: 6 };
+export const TIPOS = { A: 1, B: 6, C: 11 };
 export const ALICUOTAS = { 21: 5, 10.5: 4, 27: 6, 5: 8, 2.5: 9 };
 /** Condición frente al IVA del receptor (obligatoria desde 2025). */
 export const CONDICION_RECEPTOR = { consumidor_final: 5, responsable_inscripto: 1, monotributo: 6, exento: 4 };
@@ -99,7 +99,10 @@ export async function solicitarCAE(cfg, ta, det) {
       : '') +
     '<ar:MonId>PES</ar:MonId><ar:MonCotiz>1</ar:MonCotiz>' +
     `<ar:CondicionIVAReceptorId>${det.condicionReceptor}</ar:CondicionIVAReceptorId>` +
-    `<ar:Iva><ar:AlicIva><ar:Id>${det.alicuotaId}</ar:Id><ar:BaseImp>${n2(det.neto)}</ar:BaseImp><ar:Importe>${n2(det.iva)}</ar:Importe></ar:AlicIva></ar:Iva>` +
+    // La Factura C (monotributo) no lleva detalle de IVA.
+    (det.tipo === 'C'
+      ? ''
+      : `<ar:Iva><ar:AlicIva><ar:Id>${det.alicuotaId}</ar:Id><ar:BaseImp>${n2(det.neto)}</ar:BaseImp><ar:Importe>${n2(det.iva)}</ar:Importe></ar:AlicIva></ar:Iva>`) +
     '</ar:FECAEDetRequest></ar:FeDetReq></ar:FeCAEReq>';
 
   const x = await llamar(cfg, 'FECAESolicitar', cuerpo);

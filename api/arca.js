@@ -51,6 +51,11 @@ export function urlQR(cfg, f) {
   return `https://www.afip.gob.ar/fe/qr/?p=${Buffer.from(JSON.stringify(datos)).toString('base64')}`;
 }
 
+/** Los monotributistas emiten solo Factura C, sin IVA. */
+export function esMonotributo(cfg) {
+  return /monotrib/i.test(String(cfg.negocio.condicionIva || ''));
+}
+
 function negocioPublico(cfg) {
   const n = cfg.negocio;
   return {
@@ -61,14 +66,16 @@ function negocioPublico(cfg) {
     ingresosBrutos: n.ingresosBrutos,
     inicioActividades: n.inicioActividades,
     condicionIva: n.condicionIva,
+    monotributo: esMonotributo(cfg),
   };
 }
 
 /** Valida y normaliza el pedido de factura que manda la app. */
 function armarPedido(cfg, b) {
-  const tipo = b.tipo === 'A' ? 'A' : 'B';
   const total = Number(b.total);
   if (!(total > 0) || total > 1e9) throw new ArcaError('El importe de la factura no es válido.', { codigo: 'datos' });
+  if (esMonotributo(cfg)) return armarPedidoC(cfg, b, total);
+  const tipo = b.tipo === 'A' ? 'A' : 'B';
   const alicuota = Number(cfg.negocio.alicuotaIva) || 21;
   const alicuotaId = ALICUOTAS[alicuota];
   if (!alicuotaId) throw new ArcaError(`Alícuota de IVA no soportada: ${alicuota}%`, { codigo: 'datos' });
@@ -101,6 +108,41 @@ function armarPedido(cfg, b) {
     alicuotaId,
     fecha: hoyAR(),
     ...importes(total, alicuota),
+  };
+}
+
+/** Factura C: total sin IVA discriminado; el cliente se identifica solo si lo pide. */
+function armarPedidoC(cfg, b, total) {
+  let docTipo = DOC.sin_identificar;
+  let docNro = '0';
+  let condicion = CONDICION_RECEPTOR.consumidor_final;
+  const nroLimpio = String(b.docNro || '').replace(/\D/g, '');
+  if (nroLimpio) {
+    if (nroLimpio.length === 11) {
+      docTipo = DOC.cuit;
+      condicion = CONDICION_RECEPTOR[b.condicionReceptor] || CONDICION_RECEPTOR.consumidor_final;
+    } else if (nroLimpio.length >= 7 && nroLimpio.length <= 8) {
+      docTipo = DOC.dni;
+    } else {
+      throw new ArcaError('El DNI o CUIT del cliente no es válido.', { codigo: 'datos' });
+    }
+    docNro = nroLimpio;
+  }
+  const t = Math.round(total * 100) / 100;
+  return {
+    tipo: 'C',
+    cbteTipo: TIPOS.C,
+    ptoVta: Number(cfg.negocio.puntoDeVenta),
+    concepto: Number(b.concepto) === 1 ? 1 : 2,
+    docTipo,
+    docNro,
+    condicionReceptor: condicion,
+    alicuota: 0,
+    alicuotaId: 0,
+    fecha: hoyAR(),
+    total: t,
+    neto: t,
+    iva: 0,
   };
 }
 
@@ -169,7 +211,9 @@ async function estado(cfg, body) {
       const { ta, nuevoBlob } = await obtenerTA(cfg, body.ta);
       out.ta = nuevoBlob;
       const pv = Number(cfg.negocio.puntoDeVenta);
-      out.ultimos = { A: await ultimoAutorizado(cfg, ta, pv, TIPOS.A), B: await ultimoAutorizado(cfg, ta, pv, TIPOS.B) };
+      out.ultimos = esMonotributo(cfg)
+        ? { C: await ultimoAutorizado(cfg, ta, pv, TIPOS.C) }
+        : { A: await ultimoAutorizado(cfg, ta, pv, TIPOS.A), B: await ultimoAutorizado(cfg, ta, pv, TIPOS.B) };
     } catch (err) {
       out.ok = false;
       out.error = err.message;
