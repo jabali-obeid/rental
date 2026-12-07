@@ -8,40 +8,36 @@ import { BottomNavigation, ActiveTab } from './components/BottomNavigation';
 import { FeedbackHost } from './components/FeedbackHost';
 import { TicketsDrawer } from './components/TicketsDrawer';
 import { SESSION_KEY_MAIN_PIN, SESSION_KEY_ADMIN_PIN } from './services/pinService';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { cargador, precargar } from './services/cargaModulos';
 
-const InventoryModule = lazy(() =>
-  import('./components/InventoryModule').then((m) => ({ default: m.InventoryModule }))
-);
-const CashRegisterModule = lazy(() =>
-  import('./components/CashRegisterModule').then((m) => ({ default: m.CashRegisterModule }))
-);
-const StatsReportsModule = lazy(() =>
-  import('./components/StatsReportsModule').then((m) => ({ default: m.StatsReportsModule }))
-);
-const NewRentalModal = lazy(() =>
-  import('./components/NewRentalModal').then((m) => ({ default: m.NewRentalModal }))
-);
-const FinishRentalModal = lazy(() =>
-  import('./components/FinishRentalModal').then((m) => ({ default: m.FinishRentalModal }))
-);
+const cargadores = {
+  inventory: cargador(() => import('./components/InventoryModule')),
+  cash: cargador(() => import('./components/CashRegisterModule')),
+  stats: cargador(() => import('./components/StatsReportsModule')),
+  newRental: cargador(() => import('./components/NewRentalModal')),
+  finish: cargador(() => import('./components/FinishRentalModal')),
+  reserve: cargador(() => import('./components/ReserveActiveVehicleModal')),
+  settings: cargador(() => import('./components/SettingsModal')),
+  activities: cargador(() => import('./components/ActivitiesPickerModal')),
+  lancha: cargador(() => import('./components/LanchaInfoModal')),
+  rafting: cargador(() => import('./components/RaftingWhatsappModal')),
+  prices: cargador(() => import('./components/PricesPanelModal')),
+};
+
+const InventoryModule = lazy(() => cargadores.inventory().then((m) => ({ default: m.InventoryModule })));
+const CashRegisterModule = lazy(() => cargadores.cash().then((m) => ({ default: m.CashRegisterModule })));
+const StatsReportsModule = lazy(() => cargadores.stats().then((m) => ({ default: m.StatsReportsModule })));
+const NewRentalModal = lazy(() => cargadores.newRental().then((m) => ({ default: m.NewRentalModal })));
+const FinishRentalModal = lazy(() => cargadores.finish().then((m) => ({ default: m.FinishRentalModal })));
 const ReserveActiveVehicleModal = lazy(() =>
-  import('./components/ReserveActiveVehicleModal').then((m) => ({ default: m.ReserveActiveVehicleModal }))
+  cargadores.reserve().then((m) => ({ default: m.ReserveActiveVehicleModal }))
 );
-const SettingsModal = lazy(() =>
-  import('./components/SettingsModal').then((m) => ({ default: m.SettingsModal }))
-);
-const ActivitiesPickerModal = lazy(() =>
-  import('./components/ActivitiesPickerModal').then((m) => ({ default: m.ActivitiesPickerModal }))
-);
-const LanchaInfoModal = lazy(() =>
-  import('./components/LanchaInfoModal').then((m) => ({ default: m.LanchaInfoModal }))
-);
-const RaftingWhatsappModal = lazy(() =>
-  import('./components/RaftingWhatsappModal').then((m) => ({ default: m.RaftingWhatsappModal }))
-);
-const PricesPanelModal = lazy(() =>
-  import('./components/PricesPanelModal').then((m) => ({ default: m.PricesPanelModal }))
-);
+const SettingsModal = lazy(() => cargadores.settings().then((m) => ({ default: m.SettingsModal })));
+const ActivitiesPickerModal = lazy(() => cargadores.activities().then((m) => ({ default: m.ActivitiesPickerModal })));
+const LanchaInfoModal = lazy(() => cargadores.lancha().then((m) => ({ default: m.LanchaInfoModal })));
+const RaftingWhatsappModal = lazy(() => cargadores.rafting().then((m) => ({ default: m.RaftingWhatsappModal })));
+const PricesPanelModal = lazy(() => cargadores.prices().then((m) => ({ default: m.PricesPanelModal })));
 
 export function App() {
   const [, setVersion] = useState<number>(0);
@@ -83,6 +79,23 @@ export function App() {
   const [isLanchaOpen, setIsLanchaOpen] = useState<boolean>(false);
   const [isPricesOpen, setIsPricesOpen] = useState<boolean>(false);
   const [raftingInitialTab, setRaftingInitialTab] = useState<'send' | 'steps' | 'qr' | 'history'>('send');
+
+  const cerrarVentanas = useCallback(() => {
+    setIsNewRentalOpen(false);
+    setFinishRentalTarget(null);
+    setReserveRentalTarget(null);
+    setIsSettingsOpen(false);
+    setIsRaftingOpen(false);
+    setIsActivitiesOpen(false);
+    setIsLanchaOpen(false);
+    setIsPricesOpen(false);
+  }, []);
+
+  // Bajar en segundo plano todos los menús y ventanas: después abren sin depender de la señal
+  // ni de que la app se haya actualizado mientras estaba abierta.
+  useEffect(() => {
+    precargar(Object.values(cargadores));
+  }, []);
 
   // Subscribe to real-time data mutations
   useEffect(() => {
@@ -146,6 +159,7 @@ export function App() {
           />
         )}
 
+        <ErrorBoundary key={activeTab} variante="seccion" salida={{ texto: 'Volver al inicio', accion: () => setActiveTab('dashboard') }}>
         <Suspense
           fallback={
             <div className="py-12 text-center text-xs font-semibold text-eco-creamMuted">
@@ -170,6 +184,7 @@ export function App() {
             />
           )}
         </Suspense>
+        </ErrorBoundary>
       </main>
 
       {/* Bottom Sticky Navigation */}
@@ -181,6 +196,7 @@ export function App() {
       />
 
       {/* Lazy-loaded Modals (chunks fetched only when opened) */}
+      <ErrorBoundary variante="ventana" salida={{ texto: 'Cerrar', accion: cerrarVentanas }}>
       <Suspense fallback={null}>
         {isNewRentalOpen && (
           <NewRentalModal
@@ -263,6 +279,7 @@ export function App() {
           />
         )}
       </Suspense>
+      </ErrorBoundary>
 
       {/* Right-to-Left Slide-Over Drawer for Bungee & Palestra Tickets (hidden while PIN locked) */}
       {!isLocked && (

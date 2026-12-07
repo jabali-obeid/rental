@@ -2,6 +2,10 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.tsx'
+import { ErrorBoundary } from './components/ErrorBoundary'
+import { escucharErroresDeCarga } from './services/cargaModulos'
+
+escucharErroresDeCarga()
 
 // Solicitar persistencia de almacenamiento para evitar purgas del navegador
 if (typeof window !== 'undefined' && navigator.storage && navigator.storage.persist) {
@@ -10,6 +14,8 @@ if (typeof window !== 'undefined' && navigator.storage && navigator.storage.pers
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <ErrorBoundary variante="pantalla">
+      <App />
+    </ErrorBoundary>
   </StrictMode>,
 )
