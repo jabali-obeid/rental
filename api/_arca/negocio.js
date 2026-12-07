@@ -2,13 +2,13 @@
 // así que no son secretos. Completar con la constancia de inscripción de ARCA.
 // El certificado y su clave NO van acá: van en las variables de entorno de Vercel.
 export default {
-  razonSocial: '',
-  nombreFantasia: 'Eco Aventura',
-  cuit: '', // 11 dígitos, con o sin guiones
-  domicilio: '',
+  razonSocial: 'SANZ MARINA',
+  nombreFantasia: 'EcoAventura',
+  cuit: '23-21495953-4',
+  domicilio: 'Villegas y Av. Costanera - San Martín de los Andes, Neuquén',
   ingresosBrutos: '',
   inicioActividades: '', // dd/mm/aaaa
   condicionIva: 'Responsable Monotributo',
-  puntoDeVenta: 0, // el punto de venta "Factura Electronica - Monotributo - Web Services"
+  puntoDeVenta: 5, // el punto de venta "Factura Electronica - Monotributo - Web Services"
   alicuotaIva: 21, // solo para Responsable Inscripto (Factura A/B); el monotributo no discrimina IVA
 };
