@@ -1,4 +1,4 @@
-import React, { useState, useId } from 'react';
+import React, { useState, useId, useEffect, useReducer } from 'react';
 import { CashMovement, PaymentMethod, DailyClosing } from '../types';
 import { dataService } from '../services/dataService';
 import { soundService } from '../services/sound';
@@ -8,6 +8,8 @@ import { isRentalWaitingStart } from '../hooks/useRentalTimer';
 import { ClosingsHistoryTab } from './cash/ClosingsHistoryTab';
 import { ShiftClosingModal, cashDifferenceLabel } from './cash/ShiftClosingModal';
 import { ClosingDetailModal } from './cash/ClosingDetailModal';
+import { FacturaModal } from './FacturaModal';
+import { invoiceService, numeroFactura } from '../services/invoiceService';
 import {
   Banknote,
   Smartphone,
@@ -20,6 +22,7 @@ import {
   Lock,
   Trash2,
   KeyRound,
+  FileText,
   X
 } from 'lucide-react';
 
@@ -36,6 +39,16 @@ export const CashRegisterModule: React.FC<Props> = ({ movements, onLockAdmin }) 
   const [subTab, setSubTab] = useState<'today' | 'history'>('today');
 
   const [filterType, setFilterType] = useState<'all' | 'ingresos' | 'egresos'>('all');
+  const [facturaMv, setFacturaMv] = useState<CashMovement | null>(null);
+  const [, refrescarFacturas] = useReducer((n: number) => n + 1, 0);
+
+  useEffect(() => {
+    const off = invoiceService.subscribe(refrescarFacturas);
+    void invoiceService.sincronizar();
+    return () => {
+      off();
+    };
+  }, []);
   const [isShiftClosingOpen, setIsShiftClosingOpen] = useState<boolean>(false);
   const [closeStep, setCloseStep] = useState<'summary' | 'confirm'>('summary');
   const [operatorName, setOperatorName] = useState<string>(
@@ -676,9 +689,9 @@ export const CashRegisterModule: React.FC<Props> = ({ movements, onLockAdmin }) 
                   return (
                     <div
                       key={mv.id}
-                      className="py-3 first:pt-1 last:pb-1 flex items-center justify-between gap-3"
+                      className="py-3 first:pt-1 last:pb-1 flex items-start justify-between gap-3"
                     >
-                      <div className="flex items-center gap-3">
+                      <div className="flex items-start gap-3 min-w-0">
                         <div
                           className={`w-9 h-9 rounded-full flex items-center justify-center font-black shrink-0 ${
                             isIngreso
@@ -689,15 +702,14 @@ export const CashRegisterModule: React.FC<Props> = ({ movements, onLockAdmin }) 
                           {isIngreso ? <TrendingUp className="w-4 h-4" /> : <TrendingDown className="w-4 h-4" />}
                         </div>
 
-                        <div>
-                          <div className="text-xs font-bold text-eco-dark leading-tight">
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold text-eco-dark leading-tight [overflow-wrap:anywhere]">
                             {mv.description}
                           </div>
-                          <div className="flex items-center gap-2 mt-0.5 text-xs text-eco-creamMuted">
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-0.5 text-xs text-eco-creamMuted">
                             <span>{timeStr}</span>
                             <span>•</span>
                             <span className="capitalize">{mv.category}</span>
-                            <span>•</span>
                             <button
                               type="button"
                               onClick={() => handleCyclePaymentMethod(mv)}
@@ -710,7 +722,8 @@ export const CashRegisterModule: React.FC<Props> = ({ movements, onLockAdmin }) 
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-col items-end gap-1.5 shrink-0">
+                        <div className="flex items-center gap-1">
                         <span
                           className={`px-3 py-1 rounded-full text-xs font-extrabold font-mono ${
                             isIngreso
@@ -730,6 +743,25 @@ export const CashRegisterModule: React.FC<Props> = ({ movements, onLockAdmin }) 
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
+                        </div>
+                        {isIngreso && mv.amount > 0 && (() => {
+                          const fac = invoiceService.getFactura(mv.id);
+                          return (
+                            <button
+                              type="button"
+                              onClick={() => setFacturaMv(mv)}
+                              className={`min-h-[32px] px-2.5 rounded-full text-xs font-bold flex items-center gap-1 border transition-colors ${
+                                fac
+                                  ? 'bg-white border-black/[0.12] text-eco-dark hover:bg-eco-surface font-mono'
+                                  : 'bg-eco-dark border-eco-dark text-white hover:bg-black'
+                              }`}
+                              aria-label={fac ? `Ver factura ${fac.tipo} ${numeroFactura(fac)}` : `Facturar ${mv.description}`}
+                            >
+                              <FileText className={`w-3.5 h-3.5 ${fac ? '' : 'text-eco-accent'}`} aria-hidden="true" />
+                              {fac ? `${fac.tipo} ${fac.ptoVta}-${fac.nro}` : 'Facturar'}
+                            </button>
+                          );
+                        })()}
                       </div>
                     </div>
                   );
@@ -782,6 +814,7 @@ export const CashRegisterModule: React.FC<Props> = ({ movements, onLockAdmin }) 
         onShareWhatsApp={handleShareWhatsApp}
         generateReport={generateHistoricWhatsAppReport}
       />
+      <FacturaModal movement={facturaMv} onClose={() => setFacturaMv(null)} />
     </div>
   );
 };

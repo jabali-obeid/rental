@@ -25,3 +25,11 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Certificados y claves de ARCA: nunca al repositorio (van solo en Vercel)
+*.key
+*.crt
+*.csr
+*.pem
+*.p12
+arca/
