@@ -1,13 +1,11 @@
 // Facturación electrónica ARCA desde la app.
 // La app nunca habla directo con ARCA: llama a /api/arca (función de Vercel), que firma con el
 // certificado guardado en Vercel. Acá solo se guarda:
-//  - la clave de facturación de este celular,
 //  - el permiso de acceso de ARCA, cifrado (lo comparte entre celulares por Supabase),
 //  - las facturas emitidas, una por cobro (local y en Supabase si está configurado).
 import type { CashMovement } from '../types';
 import { getSupabase, isSupabaseConfigured } from './supabaseClient';
 
-const KEY_CLAVE = 'rentflow_arca_clave';
 const KEY_TA = 'rentflow_arca_ta';
 const KEY_FACTURAS = 'rentflow_facturas_v1';
 const SETTINGS_TA = 'arca_ta';
@@ -116,14 +114,12 @@ async function leerTA(): Promise<string | null> {
 }
 
 async function llamar<T>(body: Record<string, unknown>): Promise<T> {
-  const clave = invoiceService.getClave();
-  if (!clave) throw new FacturaError('Falta la clave de facturación de este celular.', 401);
   let res: Response;
   try {
     res = await fetch(API, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...body, clave, ta: await leerTA() }),
+      body: JSON.stringify({ ...body, ta: await leerTA() }),
     });
   } catch {
     throw new FacturaError('Sin conexión a internet. El cobro quedó guardado: facturalo cuando vuelva la señal.', 0);
@@ -164,30 +160,6 @@ export const invoiceService = {
   subscribe(fn: () => void) {
     listeners.add(fn);
     return () => listeners.delete(fn);
-  },
-
-  getClave(): string {
-    return localStorage.getItem(KEY_CLAVE) || '';
-  },
-
-  /** Guarda la clave solo si el servidor la acepta. Devuelve el estado de ARCA. */
-  async probarClave(clave: string): Promise<EstadoArca> {
-    const anterior = this.getClave();
-    localStorage.setItem(KEY_CLAVE, clave.trim());
-    try {
-      return await llamar<EstadoArca>({ accion: 'estado' });
-    } catch (err) {
-      if (err instanceof FacturaError && err.status === 401) {
-        if (anterior) localStorage.setItem(KEY_CLAVE, anterior);
-        else localStorage.removeItem(KEY_CLAVE);
-      }
-      throw err;
-    }
-  },
-
-  olvidarClave() {
-    localStorage.removeItem(KEY_CLAVE);
-    notify();
   },
 
   estado(): Promise<EstadoArca> {

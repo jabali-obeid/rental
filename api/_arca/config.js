@@ -3,7 +3,7 @@
 // El certificado, su clave y la clave de la app van SOLO en variables de entorno de Vercel:
 //   ARCA_CERT        certificado .crt (texto PEM completo)
 //   ARCA_KEY         clave privada .key (texto PEM completo)
-//   ARCA_CLAVE_APP   clave que se carga en cada celular para poder facturar
+//   ARCA_CLAVE_APP   (opcional) si se carga, la app pide esta clave para facturar
 //   ARCA_PRODUCCION  "true" para facturar de verdad; cualquier otro valor = ambiente de prueba
 //   ARCA_SIMULAR     "true" para no conectarse a ARCA (CAE inventado, solo para desarrollo)
 import negocio from './negocio.js';

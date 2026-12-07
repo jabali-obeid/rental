@@ -3,7 +3,7 @@ import { defineConfig, type Plugin } from 'vite'
 
 /**
  * En la compu (npm run dev) atiende /api/arca igual que Vercel, pero en modo simulado:
- * no se conecta con ARCA y la clave de facturación es "prueba".
+ * no se conecta con ARCA.
  */
 function arcaDev(): Plugin {
   return {
@@ -20,7 +20,7 @@ function arcaDev(): Plugin {
           /* cuerpo inválido */
         }
         const { manejar } = await server.ssrLoadModule('/api/arca.js')
-        const env = { ...process.env, ARCA_SIMULAR: process.env.ARCA_SIMULAR ?? 'true', ARCA_CLAVE_APP: process.env.ARCA_CLAVE_APP ?? 'prueba' }
+        const env = { ...process.env, ARCA_SIMULAR: process.env.ARCA_SIMULAR ?? 'true' }
         const [status, data] = req.method === 'POST' ? await manejar(body, env) : [405, { ok: false, error: 'Usar POST.' }]
         res.statusCode = status
         res.setHeader('Content-Type', 'application/json')

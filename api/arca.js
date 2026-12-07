@@ -1,6 +1,6 @@
 // POST /api/arca — facturación electrónica con ARCA (ex AFIP).
-// Cuerpo JSON: { clave, accion: 'estado' | 'facturar', ta?, ...datos }
-// La clave (ARCA_CLAVE_APP) evita que cualquiera que conozca esta dirección facture a tu nombre.
+// Cuerpo JSON: { accion: 'estado' | 'facturar', ta?, clave?, ...datos }
+// Sin clave: la app factura directo. Si se carga ARCA_CLAVE_APP en Vercel, se exige esa clave.
 import crypto from 'node:crypto';
 import { getConfig, faltantes } from './_arca/config.js';
 import { obtenerTA, ArcaError } from './_arca/wsaa.js';
@@ -9,7 +9,8 @@ import { dummy, ultimoAutorizado, solicitarCAE, consultar, TIPOS, ALICUOTAS, CON
 const DOC = { cuit: 80, dni: 96, sin_identificar: 99 };
 
 function claveOk(cfg, clave) {
-  if (!cfg.claveApp || typeof clave !== 'string') return false;
+  if (!cfg.claveApp) return true;
+  if (typeof clave !== 'string') return false;
   const a = crypto.createHash('sha256').update(cfg.claveApp).digest();
   const b = crypto.createHash('sha256').update(clave).digest();
   return crypto.timingSafeEqual(a, b);
@@ -179,7 +180,6 @@ async function estado(cfg, body) {
 
 export async function manejar(body, env = process.env) {
   const cfg = getConfig(env);
-  if (!cfg.claveApp) return [503, { ok: false, error: 'Falta configurar ARCA_CLAVE_APP en Vercel.' }];
   if (!claveOk(cfg, body?.clave)) return [401, { ok: false, error: 'Clave de facturación incorrecta.' }];
   try {
     if (body.accion === 'estado') return [200, await estado(cfg, body)];
@@ -200,6 +200,20 @@ export default async function handler(req, res) {
   if (req.method !== 'POST') {
     res.status(405).json({ ok: false, error: 'Usar POST.' });
     return;
+  }
+  // Solo la propia app puede usarla desde un navegador (otra página web no).
+  const origen = req.headers.origin;
+  if (origen) {
+    let host = '';
+    try {
+      host = new URL(origen).host;
+    } catch {
+      /* origen inválido */
+    }
+    if (host !== req.headers.host) {
+      res.status(403).json({ ok: false, error: 'No permitido.' });
+      return;
+    }
   }
   let body = req.body;
   if (typeof body === 'string') {

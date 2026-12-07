@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useState } from 'react';
 import QRCode from 'qrcode';
-import { FileText, X, Printer, Share2, KeyRound, Loader2, AlertTriangle } from 'lucide-react';
+import { FileText, X, Printer, Share2, Loader2, AlertTriangle } from 'lucide-react';
 import type { CashMovement } from '../types';
 import { useDialogA11y } from '../hooks/useDialogA11y';
 import { soundService } from '../services/sound';
@@ -9,7 +9,6 @@ import {
   descripcionCobro,
   numeroFactura,
   fechaLegible,
-  FacturaError,
   type Factura,
   type TipoFactura,
   type CondicionReceptorA,
@@ -90,14 +89,12 @@ function imprimir(html: string) {
 export const FacturaModal: React.FC<Props> = ({ movement, onClose }) => {
   const isOpen = !!movement;
   const titleId = useId();
-  const claveId = useId();
   const docId = useId();
   const nombreId = useId();
   const dialogRef = useDialogA11y(isOpen, onClose);
 
-  const [paso, setPaso] = useState<'cargando' | 'clave' | 'form' | 'factura'>('cargando');
+  const [paso, setPaso] = useState<'cargando' | 'form' | 'factura'>('cargando');
   const [estado, setEstado] = useState<EstadoArca | null>(null);
-  const [clave, setClave] = useState('');
   const [tipo, setTipo] = useState<TipoFactura>('B');
   const [docNro, setDocNro] = useState('');
   const [nombre, setNombre] = useState('');
@@ -121,10 +118,6 @@ export const FacturaModal: React.FC<Props> = ({ movement, onClose }) => {
       return;
     }
     setFactura(null);
-    if (!invoiceService.getClave()) {
-      setPaso('clave');
-      return;
-    }
     setPaso('cargando');
     invoiceService
       .estado()
@@ -134,14 +127,8 @@ export const FacturaModal: React.FC<Props> = ({ movement, onClose }) => {
         if (!e.ok && e.error) setError(e.error);
       })
       .catch((err: unknown) => {
-        if (err instanceof FacturaError && err.status === 401) {
-          invoiceService.olvidarClave();
-          setPaso('clave');
-          setError('La clave de facturación cambió. Cargala de nuevo.');
-        } else {
-          setPaso('form');
-          setError(err instanceof Error ? err.message : 'No se pudo conectar con la facturación.');
-        }
+        setPaso('form');
+        setError(err instanceof Error ? err.message : 'No se pudo conectar con la facturación.');
       });
   }, [movement]);
 
@@ -151,24 +138,6 @@ export const FacturaModal: React.FC<Props> = ({ movement, onClose }) => {
   }, [factura]);
 
   if (!movement) return null;
-
-  const handleClave = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!clave.trim()) return;
-    setEnviando(true);
-    setError(null);
-    try {
-      const e2 = await invoiceService.probarClave(clave);
-      setEstado(e2);
-      setClave('');
-      setPaso('form');
-      if (!e2.ok && e2.error) setError(e2.error);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo verificar la clave.');
-    } finally {
-      setEnviando(false);
-    }
-  };
 
   const handleEmitir = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -249,7 +218,7 @@ export const FacturaModal: React.FC<Props> = ({ movement, onClose }) => {
           </button>
         </div>
 
-        {paso !== 'clave' && prueba && (paso !== 'cargando' || factura) && (
+        {prueba && (paso !== 'cargando' || factura) && (
           <p className="px-3 py-2 rounded-xl bg-[#FEF3C7] border border-[#FDE68A] text-[#92400E] text-xs font-bold">{ambienteTexto}</p>
         )}
 
@@ -267,33 +236,6 @@ export const FacturaModal: React.FC<Props> = ({ movement, onClose }) => {
           <p className="flex items-center gap-2 text-sm text-eco-creamDark py-4 justify-center">
             <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> Conectando con la facturación…
           </p>
-        )}
-
-        {paso === 'clave' && (
-          <form onSubmit={handleClave} className="space-y-3">
-            <p className="text-sm text-eco-creamDark">
-              Este celular todavía no tiene la clave de facturación. Es la que cargaste en Vercel como <b>ARCA_CLAVE_APP</b>; se pide una sola vez.
-            </p>
-            <label htmlFor={claveId} className="block text-xs font-bold text-eco-dark">
-              Clave de facturación
-            </label>
-            <input
-              id={claveId}
-              type="password"
-              autoComplete="off"
-              value={clave}
-              onChange={(e) => setClave(e.target.value)}
-              className="w-full min-h-[48px] px-4 rounded-2xl bg-eco-surface border border-black/[0.08] text-base focus:border-eco-dark focus:outline-none"
-            />
-            <button
-              type="submit"
-              disabled={enviando || !clave.trim()}
-              className="w-full min-h-[50px] rounded-2xl bg-eco-dark text-white font-black text-sm flex items-center justify-center gap-2 disabled:opacity-40"
-            >
-              {enviando ? <Loader2 className="w-4 h-4 animate-spin" /> : <KeyRound className="w-4 h-4 text-eco-accent" />}
-              Guardar clave
-            </button>
-          </form>
         )}
 
         {paso === 'form' && (
@@ -397,12 +339,6 @@ export const FacturaModal: React.FC<Props> = ({ movement, onClose }) => {
               {enviando ? 'Pidiendo CAE a ARCA…' : `Emitir Factura ${tipo} por ${peso(movement.amount)}`}
             </button>
           </form>
-        )}
-
-        {paso === 'clave' && error && (
-          <p role="alert" className="px-3 py-2.5 rounded-xl bg-[#FEE2E2] border border-[#FCA5A5] text-[#991B1B] text-xs font-semibold">
-            {error}
-          </p>
         )}
 
         {paso === 'factura' && factura && (
