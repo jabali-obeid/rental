@@ -93,7 +93,8 @@ export const FacturaModal: React.FC<Props> = ({ movement, onClose }) => {
   useEffect(() => {
     if (!movement) return;
     setError(null);
-    setTipo('B');
+    // Hasta saber la condición del negocio se asume monotributo (Factura C), que es lo que es hoy.
+    setTipo('C');
     setDocNro('');
     setNombre('');
     setCondicion('responsable_inscripto');
@@ -109,7 +110,7 @@ export const FacturaModal: React.FC<Props> = ({ movement, onClose }) => {
       .estado()
       .then((e) => {
         setEstado(e);
-        if (e.negocio?.monotributo) setTipo('C');
+        setTipo(e.negocio && !e.negocio.monotributo ? 'B' : 'C');
         setPaso('form');
         if (!e.ok && e.error) setError(e.error);
       })
@@ -126,7 +127,8 @@ export const FacturaModal: React.FC<Props> = ({ movement, onClose }) => {
 
   if (!movement) return null;
 
-  const monotributo = !!estado?.negocio?.monotributo;
+  // A y B solo se ofrecen si el servidor confirmó que el negocio es Responsable Inscripto.
+  const monotributo = !estado?.negocio || !!estado.negocio.monotributo;
   const cuitCargado = docNro.replace(/\D/g, '').length === 11;
   // La condición frente al IVA del cliente: obligatoria en la A; en la C solo si se cargó un CUIT.
   const pideCondicion = tipo === 'A' || (tipo === 'C' && cuitCargado);
