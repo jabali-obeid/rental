@@ -1,6 +1,7 @@
 // WSFEv1: factura electrónica. Pide el último número, solicita el CAE y consulta comprobantes.
 import { esc, tag, tags } from './xml.js';
 import { ArcaError } from './wsaa.js';
+import { postSoap } from './http.js';
 
 const NS = 'http://ar.gov.afip.dif.FEV1/';
 
@@ -13,18 +14,12 @@ async function llamar(cfg, metodo, cuerpo) {
   const body =
     `<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:ar="${NS}">` +
     `<soapenv:Header/><soapenv:Body><ar:${metodo}>${cuerpo}</ar:${metodo}></soapenv:Body></soapenv:Envelope>`;
-  let res;
+  let text;
   try {
-    res = await fetch(cfg.urls.wsfe, {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/xml; charset=utf-8', SOAPAction: `"${NS}${metodo}"` },
-      body,
-      signal: AbortSignal.timeout(25000),
-    });
+    ({ text } = await postSoap(cfg.urls.wsfe, { 'Content-Type': 'text/xml; charset=utf-8', SOAPAction: `"${NS}${metodo}"` }, body, 25000));
   } catch (err) {
     throw new ArcaError('No hubo respuesta de ARCA (sin conexión o ARCA caído).', { codigo: 'red', detalle: String(err) });
   }
-  const text = await res.text();
   const fault = tag(text, 'faultstring');
   if (fault) throw new ArcaError(`ARCA devolvió un error: ${fault}`, { codigo: 'wsfe', detalle: fault });
   return text;
