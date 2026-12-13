@@ -228,7 +228,7 @@ export const CashRegisterModule: React.FC<Props> = ({ movements, onLockAdmin }) 
       const countLine = `Arqueo: efectivo contado $${counted.toLocaleString('es-AR')} (debía haber $${summary.totalEfectivo.toLocaleString('es-AR')}). ${cashDifferenceLabel(diff)}.`;
       const notes = [countLine, closingNotes.trim()].filter(Boolean).join('\n');
       const name = operatorName.trim();
-      const closed = await dataService.closeDailyCash(name, notes);
+      const closed = await dataService.closeDailyCash(name, notes, counted);
       localStorage.setItem('rentflow_last_operator', name);
       soundService.playCashRegister();
       setIsShiftClosingOpen(false);

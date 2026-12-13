@@ -17,6 +17,7 @@ function doGet() {
     ok: true,
     service: 'eco-aventura-sync',
     message: 'Web App activa y lista para sincronizar.',
+    archivoCierres: closingsFileUrl(),
   });
 }
 
@@ -31,6 +32,11 @@ function doPost(e) {
     }
 
     const ss = SpreadsheetApp.getActiveSpreadsheet();
+
+    // Cierre de caja: resumen del turno en CIERRES y cada movimiento en CIERRES DETALLE
+    if (data.action === 'cierre_caja') {
+      return jsonResponse(writeClosing(getClosingsSpreadsheet(), data));
+    }
 
     // Bungee, Palestra, Agua, Funda, Reposera, Sombrilla, Lancha y Rafting van cada uno a su cuadro
     const box = boxForTipo(data.tipo);
@@ -537,4 +543,115 @@ function moverOtrosASusCuadros() {
   const msg = moved.length ? 'Movidas ' + moved.length + ' filas: ' + moved.join(', ') : 'Nada para mover';
   Logger.log(msg);
   return msg;
+}
+
+// ---------------------------------------------------------------------------
+// Cierres de caja
+// ---------------------------------------------------------------------------
+const CIERRES_SHEET = 'CIERRES';
+const CIERRES_DETALLE_SHEET = 'CIERRES DETALLE';
+const CIERRES_HEADERS = [
+  'Fecha', 'Hora', 'Cerró', 'Alquileres', 'Carritos', 'Detalle de alquileres', 'Ventas',
+  'Efectivo', 'Transferencia', 'Tarjeta', 'Total ingresos', 'Gastos', 'Neto',
+  'Efectivo contado', 'Diferencia', 'Notas', 'ID cierre'
+];
+const DETALLE_HEADERS = ['Fecha', 'Hora', 'Tipo', 'Concepto', 'Medio de pago', 'Monto', 'ID cierre'];
+const MONEY_FORMAT = '"$ "#,##0';
+
+// Los cierres van a un archivo aparte (no a la planilla de alquileres).
+// La primera vez se crea solo en tu Google Drive y se recuerda su ID.
+const CIERRES_FILE_NAME = 'Cierres de caja - Eco Aventura';
+const CIERRES_FILE_PROP = 'CIERRES_FILE_ID';
+
+function getClosingsSpreadsheet() {
+  const props = PropertiesService.getScriptProperties();
+  const id = props.getProperty(CIERRES_FILE_PROP);
+  if (id) {
+    try {
+      const existing = SpreadsheetApp.openById(id);
+      if (!DriveApp.getFileById(id).isTrashed()) return existing;
+    } catch (err) {
+      // Si lo borraron o no se puede abrir, se crea uno nuevo
+    }
+  }
+  const created = SpreadsheetApp.create(CIERRES_FILE_NAME);
+  created.getSheets()[0].setName(CIERRES_SHEET);
+  props.setProperty(CIERRES_FILE_PROP, created.getId());
+  return created;
+}
+
+/** Correlo a mano desde el editor de Apps Script para ver el link del archivo de cierres */
+function closingsFileUrl() {
+  const id = PropertiesService.getScriptProperties().getProperty(CIERRES_FILE_PROP);
+  return id ? 'https://docs.google.com/spreadsheets/d/' + id + '/edit' : 'todavía no hay cierres';
+}
+
+function linkArchivoCierres() {
+  const url = getClosingsSpreadsheet().getUrl();
+  Logger.log(url);
+  return url;
+}
+
+function getOrCreateSheetWithHeaders(ss, name, headers) {
+  let sheet = ss.getSheetByName(name);
+  if (!sheet) {
+    sheet = ss.insertSheet(name);
+  }
+  if (sheet.getLastRow() === 0) {
+    sheet.getRange(1, 1, 1, headers.length).setValues([headers])
+      .setFontWeight('bold').setBackground('#1f3b2d').setFontColor('#ffffff');
+    sheet.setFrozenRows(1);
+  }
+  return sheet;
+}
+
+function closingAlreadyWritten(sheet, idCol, closingId) {
+  const last = sheet.getLastRow();
+  if (last < 2 || !closingId) return false;
+  const ids = sheet.getRange(2, idCol, last - 1, 1).getValues();
+  for (let i = 0; i < ids.length; i++) {
+    if (String(ids[i][0]) === String(closingId)) return true;
+  }
+  return false;
+}
+
+function writeClosing(ss, data) {
+  const resumen = getOrCreateSheetWithHeaders(ss, CIERRES_SHEET, CIERRES_HEADERS);
+  const detalle = getOrCreateSheetWithHeaders(ss, CIERRES_DETALLE_SHEET, DETALLE_HEADERS);
+  const idCol = CIERRES_HEADERS.length;
+
+  // Si el mismo cierre llega dos veces (reintento), no se duplica
+  if (closingAlreadyWritten(resumen, idCol, data.closingId)) {
+    return { ok: true, action: 'cierre_caja', skipped: 'ya estaba anotado' };
+  }
+
+  const num = (v) => (typeof v === 'number' && isFinite(v) ? v : '');
+  const row = [
+    data.fecha || '', data.hora || '', data.operador || '',
+    num(data.alquileres), num(data.carritos), data.detalleAlquileres || '', num(data.ventas),
+    num(data.efectivo), num(data.transferencia), num(data.tarjeta), num(data.totalIngresos),
+    num(data.gastos), num(data.neto), num(data.contado), num(data.diferencia),
+    data.notas || '', data.closingId || ''
+  ];
+  const r = resumen.getLastRow() + 1;
+  resumen.getRange(r, 1).setNumberFormat('@');
+  resumen.getRange(r, 1, 1, row.length).setValues([row]);
+  resumen.getRange(r, 8, 1, 8).setNumberFormat(MONEY_FORMAT);
+  if (typeof data.diferencia === 'number' && data.diferencia !== 0) {
+    resumen.getRange(r, 15).setFontColor(data.diferencia < 0 ? '#b91c1c' : '#92400e');
+  }
+
+  const movs = Array.isArray(data.movimientos) ? data.movimientos : [];
+  if (movs.length > 0) {
+    const rows = movs.map((m) => [
+      data.fecha || '', m.hora || '', m.tipo || '', m.concepto || '', m.medio || '',
+      typeof m.monto === 'number' ? m.monto : 0, data.closingId || ''
+    ]);
+    const d = detalle.getLastRow() + 1;
+    detalle.getRange(d, 1, rows.length, 1).setNumberFormat('@');
+    detalle.getRange(d, 1, rows.length, rows[0].length).setValues(rows);
+    detalle.getRange(d, 6, rows.length, 1).setNumberFormat(MONEY_FORMAT);
+  }
+
+  return { ok: true, action: 'cierre_caja', row: r, movimientos: movs.length };
 }

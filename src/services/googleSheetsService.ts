@@ -188,7 +188,40 @@ async function sendToAppsScript(
   }
 }
 
+export interface ClosingSheetPayload {
+  closingId: string;
+  fecha: string;
+  hora: string;
+  operador: string;
+  alquileres: number;
+  carritos: number;
+  detalleAlquileres: string;
+  ventas: number;
+  efectivo: number;
+  transferencia: number;
+  tarjeta: number;
+  totalIngresos: number;
+  gastos: number;
+  neto: number;
+  contado: number | null;
+  diferencia: number | null;
+  notas: string;
+  movimientos: Array<{
+    hora: string;
+    tipo: string;
+    concepto: string;
+    medio: string;
+    monto: number;
+  }>;
+}
+
 export const googleSheetsService = {
+  /** Al cerrar la caja: una fila en CIERRES y el detalle de movimientos en CIERRES DETALLE */
+  syncDailyClosing(payload: ClosingSheetPayload): void {
+    if (!isGoogleSheetsConfigured()) return;
+    void sendToAppsScript({ action: 'cierre_caja', ...payload });
+  },
+
   syncRentalCreate(rental: Rental, category?: Category, quantity = 1, totalAmount?: number): void {
     if (!isGoogleSheetsConfigured()) return;
     const target = resolveSheetTarget(category, rental);

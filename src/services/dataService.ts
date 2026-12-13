@@ -1212,6 +1212,71 @@ class DataService {
     };
   }
 
+  private syncClosingToSheet(closing: DailyClosing, summary: CashShiftSummary, countedCash?: number): void {
+    try {
+      const pad = (n: number) => String(n).padStart(2, '0');
+      const d = new Date(closing.closedAt);
+      const hhmm = (iso: string) => {
+        const t = new Date(iso);
+        return `${pad(t.getHours())}:${pad(t.getMinutes())}`;
+      };
+      const norm = (v: string) => v.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      const byCategory = summary.rentalsByCategory || [];
+      const carritos = byCategory
+        .filter((c) => norm(`${c.categoryId} ${c.categoryName}`).includes('carrito'))
+        .reduce((acc, c) => acc + c.count, 0);
+      const tipoLabel: Record<string, string> = {
+        ingreso_alquiler: 'Venta',
+        ingreso_recargo: 'Recargo',
+        egreso_gasto: 'Gasto',
+        apertura_caja: 'Apertura',
+        cierre_caja: 'Retiro',
+      };
+      const medioLabel: Record<string, string> = {
+        efectivo: 'Efectivo',
+        transferencia: 'Transferencia',
+        tarjeta: 'Tarjeta',
+        mixto: 'Mixto',
+      };
+      const hasCount = typeof countedCash === 'number' && Number.isFinite(countedCash);
+      const movimientos = [...closing.movementsSnapshot]
+        .sort((a, b) => (a.createdAt || '').localeCompare(b.createdAt || ''))
+        .map((m) => ({
+          hora: m.createdAt ? hhmm(m.createdAt) : '',
+          tipo: tipoLabel[m.type] || m.type,
+          concepto: [m.category, m.description].filter(Boolean).join(' · '),
+          medio: medioLabel[m.paymentMethod] || m.paymentMethod,
+          monto: m.type.startsWith('egreso') || m.type === 'cierre_caja' ? -m.amount : m.amount,
+        }));
+
+      googleSheetsService.syncDailyClosing({
+        closingId: closing.id,
+        fecha: `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`,
+        hora: hhmm(closing.closedAt),
+        operador: closing.closedBy,
+        alquileres: summary.countAlquileres,
+        carritos,
+        detalleAlquileres: byCategory
+          .filter((c) => c.count > 0)
+          .map((c) => `${c.categoryName} x${c.count}`)
+          .join(', '),
+        ventas: movimientos.filter((m) => m.tipo === 'Venta' || m.tipo === 'Recargo').length,
+        efectivo: closing.totalEfectivo,
+        transferencia: closing.totalTransferencia,
+        tarjeta: closing.totalTarjeta,
+        totalIngresos: closing.totalIngresos,
+        gastos: closing.totalEgresos,
+        neto: closing.balanceNeto,
+        contado: hasCount ? countedCash! : null,
+        diferencia: hasCount ? countedCash! - closing.totalEfectivo : null,
+        notas: closing.notes || '',
+        movimientos,
+      });
+    } catch (e) {
+      console.warn('No se pudo anotar el cierre en la planilla:', e);
+    }
+  }
+
   // Daily Closings & Sales History
   public getDailyClosings(): DailyClosing[] {
     const raw = localStorage.getItem(STORAGE_KEY_CLOSINGS);
@@ -1293,7 +1358,11 @@ class DataService {
   }
 
 
-  public async closeDailyCash(operatorName: string = 'Operador', notes?: string): Promise<DailyClosing> {
+  public async closeDailyCash(
+    operatorName: string = 'Operador',
+    notes?: string,
+    countedCash?: number
+  ): Promise<DailyClosing> {
     this.isClosingCash = true;
     try {
       const summary = this.getCashShiftSummary();
@@ -1327,6 +1396,9 @@ class DataService {
         rentalsSnapshot: [...finishedRentals],
         createdAt: now.toISOString(),
       };
+
+      // 0. Anotar el cierre en la planilla de Google (pestañas CIERRES y CIERRES DETALLE)
+      this.syncClosingToSheet(closing, summary, countedCash);
 
       // 1. Guardar en historial de cierres local
       const closings = this.getDailyClosings();
