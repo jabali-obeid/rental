@@ -1125,53 +1125,53 @@ class DataService {
 
     movements.forEach((mv) => {
       if (mv.type !== 'ingreso_alquiler') return;
-
-      let matchedCategory: Category | undefined;
-
-      // 1. Try matching by rentalId
-      if (mv.rentalId) {
-        const rental = rentals.find((r) => r.id === mv.rentalId);
-        if (rental) {
-          matchedCategory = categories.find((c) => c.id === rental.categoryId);
-        }
-      }
-
-      // 2. Try matching by unit code in description (e.g. "Alquiler MP-01 - ..." or "Reserva CD-02 - ...")
-      if (!matchedCategory && mv.description) {
-        const matchedUnit = units.find((u) => mv.description.includes(u.codeNumber));
-        if (matchedUnit) {
-          matchedCategory = categories.find((c) => c.id === matchedUnit.categoryId);
-        }
-      }
-
-      // 3. Try matching by mv.category name
-      if (!matchedCategory && mv.category) {
-        matchedCategory = categories.find(
-          (c) => c.name.toLowerCase() === mv.category.toLowerCase()
-        );
-      }
-
-      if (matchedCategory) {
-        const existing = breakdownMap.get(matchedCategory.id)!;
-        existing.count += 1;
-        existing.totalAmount += mv.amount;
-      } else {
-        const label = mv.category && mv.category !== 'Alquiler' ? mv.category : 'Otros';
-        const fallbackId = 'cat-extra-' + label.toLowerCase().replace(/\s+/g, '-');
-        const existing = breakdownMap.get(fallbackId) || {
-          categoryId: fallbackId,
-          categoryName: label,
-          count: 0,
-          totalAmount: 0,
-          color: '#10b981',
-        };
-        existing.count += 1;
-        existing.totalAmount += mv.amount;
-        breakdownMap.set(fallbackId, existing);
-      }
+      const service = this.resolveMovementService(mv, rentals, categories, units);
+      const existing = breakdownMap.get(service.id) || {
+        categoryId: service.id,
+        categoryName: service.name,
+        count: 0,
+        totalAmount: 0,
+        color: service.color,
+      };
+      existing.count += 1;
+      existing.totalAmount += mv.amount;
+      breakdownMap.set(service.id, existing);
     });
 
     return Array.from(breakdownMap.values());
+  }
+
+  /** A qué servicio corresponde un cobro (categoría del alquiler, o el nombre de la venta rápida) */
+  private resolveMovementService(
+    mv: CashMovement,
+    rentals: Rental[],
+    categories: Category[],
+    units: Unit[]
+  ): { id: string; name: string; color: string } {
+    let matchedCategory: Category | undefined;
+
+    // 1. Por el alquiler vinculado
+    if (mv.rentalId) {
+      const rental = rentals.find((r) => r.id === mv.rentalId);
+      if (rental) matchedCategory = categories.find((c) => c.id === rental.categoryId);
+    }
+
+    // 2. Por el código de unidad en la descripción (p. ej. "Alquiler MP-01 - ...")
+    if (!matchedCategory && mv.description) {
+      const matchedUnit = units.find((u) => mv.description.includes(u.codeNumber));
+      if (matchedUnit) matchedCategory = categories.find((c) => c.id === matchedUnit.categoryId);
+    }
+
+    // 3. Por el nombre de la categoría
+    if (!matchedCategory && mv.category) {
+      matchedCategory = categories.find((c) => c.name.toLowerCase() === mv.category.toLowerCase());
+    }
+
+    if (matchedCategory) {
+      return { id: matchedCategory.id, name: matchedCategory.name, color: matchedCategory.color || '#2ea06e' };
+    }
+    const label = mv.category && mv.category !== 'Alquiler' ? mv.category : 'Otros';
+    return { id: 'cat-extra-' + label.toLowerCase().replace(/\s+/g, '-'), name: label, color: '#10b981' };
   }
 
   public getCashShiftSummary(): CashShiftSummary {
@@ -1249,6 +1249,37 @@ class DataService {
           monto: m.type.startsWith('egreso') || m.type === 'cierre_caja' ? -m.amount : m.amount,
         }));
 
+      // Cada servicio por separado (carritos, kayak, bungee, palestra, agua caliente, rafting...)
+      const rentalsAll = [...this.getRentals(), ...(closing.rentalsSnapshot || [])];
+      const categoriesAll = this.getCategories();
+      const unitsAll = this.getUnits();
+      const serviceMap = new Map<
+        string,
+        { servicio: string; cantidad: number; efectivo: number; transferencia: number; tarjeta: number; total: number }
+      >();
+      closing.movementsSnapshot.forEach((m) => {
+        if (m.type !== 'ingreso_alquiler' && m.type !== 'ingreso_recargo') return;
+        const name =
+          m.type === 'ingreso_recargo'
+            ? 'Recargos por demora'
+            : this.resolveMovementService(m, rentalsAll, categoriesAll, unitsAll).name;
+        const row = serviceMap.get(name) || {
+          servicio: name,
+          cantidad: 0,
+          efectivo: 0,
+          transferencia: 0,
+          tarjeta: 0,
+          total: 0,
+        };
+        row.cantidad += 1;
+        row.total += m.amount;
+        if (m.paymentMethod === 'efectivo') row.efectivo += m.amount;
+        else if (m.paymentMethod === 'transferencia') row.transferencia += m.amount;
+        else if (m.paymentMethod === 'tarjeta') row.tarjeta += m.amount;
+        serviceMap.set(name, row);
+      });
+      const servicios = [...serviceMap.values()].sort((a, b) => b.total - a.total);
+
       googleSheetsService.syncDailyClosing({
         closingId: closing.id,
         fecha: `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`,
@@ -1270,6 +1301,7 @@ class DataService {
         contado: hasCount ? countedCash! : null,
         diferencia: hasCount ? countedCash! - closing.totalEfectivo : null,
         notas: closing.notes || '',
+        servicios,
         movimientos,
       });
     } catch (e) {
@@ -1413,8 +1445,9 @@ class DataService {
       this.syncTicketDayClose('palestra', now);
       this.resetTicketCountersInternal();
 
-      // Mantener solo los alquileres que aún estén activos en curso para no cortar servicios
-      const activeRentals = rentals.filter((r) => r.status === 'activo');
+      // Mantener solo los alquileres que aún estén activos en curso para no cortar servicios.
+      // Los tickets de bungee / palestra son del día: se van con el cierre aunque sigan "activos".
+      const activeRentals = rentals.filter((r) => r.status === 'activo' && !isParkTicketRental(r));
       localStorage.setItem(STORAGE_KEY_RENTALS, JSON.stringify(activeRentals));
 
       // 3. Sincronizar Cierre con Supabase
@@ -1805,6 +1838,10 @@ class DataService {
         );
         localStorage.setItem(STORAGE_KEY_CASH, JSON.stringify(mergedCash));
         hasChanges = true;
+
+        // Si otro aparato cerró la caja, borrar acá también lo del día anterior
+        // (contadores de bungee, palestra, agua caliente y fundas, y los tickets de parque)
+        this.purgeDailyItemsBefore(latestCloseMs);
 
         if (unsyncedLocal.length > 0) {
           setTimeout(() => {
@@ -2248,6 +2285,43 @@ class DataService {
     });
   }
 
+  /**
+   * Borra lo del día anterior a un cierre de caja: los contadores rápidos
+   * (bungee, palestra, agua caliente, fundas) y los tickets de parque creados
+   * antes del cierre. Sirve para los aparatos que no hicieron el cierre.
+   */
+  private purgeDailyItemsBefore(closeMs: number): boolean {
+    if (!closeMs || Number.isNaN(closeMs)) return false;
+    let changed = false;
+
+    const stored = localStorage.getItem(STORAGE_KEY_LAST_CLOSING_AT);
+    const storedMs = stored ? new Date(stored).getTime() : 0;
+    if (!storedMs || Number.isNaN(storedMs) || closeMs > storedMs) {
+      localStorage.setItem(STORAGE_KEY_LAST_CLOSING_AT, new Date(closeMs).toISOString());
+    }
+
+    const counters = this.getTicketCounters();
+    const countersMs = new Date(counters.updatedAt).getTime();
+    const hasCounts = counters.bungee + counters.palestra + counters.aguaCaliente + counters.bolsaCelular > 0;
+    if (hasCounts && !Number.isNaN(countersMs) && countersMs <= closeMs) {
+      this.resetTicketCountersInternal();
+      changed = true;
+    }
+
+    const rentals = this.getRentals();
+    const kept = rentals.filter((r) => {
+      if (!isParkTicketRental(r)) return true;
+      const createdMs = new Date(r.createdAt || r.startTime).getTime();
+      return Number.isNaN(createdMs) || createdMs > closeMs;
+    });
+    if (kept.length !== rentals.length) {
+      localStorage.setItem(STORAGE_KEY_RENTALS, JSON.stringify(kept));
+      changed = true;
+    }
+
+    return changed;
+  }
+
   private resetTicketCountersInternal(): void {
     const empty: DailyTicketCounters = {
       bungee: 0,
@@ -2260,6 +2334,16 @@ class DataService {
     localStorage.removeItem(STORAGE_KEY_TICKET_START.bungee);
     localStorage.removeItem(STORAGE_KEY_TICKET_START.palestra);
   }
+}
+
+/** Ticket de bungee o palestra (tarjeta con reloj que se crea desde el panel de tickets) */
+function isParkTicketRental(r: Rental): boolean {
+  return (
+    r.id.startsWith('r-ticket-') ||
+    Boolean(r.notes?.includes('[TICKET_PARQUE]')) ||
+    r.categoryId === 'c-bungee' ||
+    r.categoryId === 'c-palestra'
+  );
 }
 
 export const dataService = new DataService();

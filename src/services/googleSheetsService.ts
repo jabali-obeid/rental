@@ -206,6 +206,15 @@ export interface ClosingSheetPayload {
   contado: number | null;
   diferencia: number | null;
   notas: string;
+  /** Cada servicio por separado: cuántos se vendieron y cuánta plata por medio de pago */
+  servicios: Array<{
+    servicio: string;
+    cantidad: number;
+    efectivo: number;
+    transferencia: number;
+    tarjeta: number;
+    total: number;
+  }>;
   movimientos: Array<{
     hora: string;
     tipo: string;

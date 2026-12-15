@@ -556,6 +556,8 @@ const CIERRES_HEADERS = [
   'Efectivo contado', 'Diferencia', 'Notas', 'ID cierre'
 ];
 const DETALLE_HEADERS = ['Fecha', 'Hora', 'Tipo', 'Concepto', 'Medio de pago', 'Monto', 'ID cierre'];
+const SERVICIOS_SHEET = 'POR SERVICIO';
+const SERVICIOS_HEADERS = ['Fecha', 'Servicio', 'Cantidad', 'Efectivo', 'Transferencia', 'Tarjeta', 'Total', 'ID cierre'];
 const MONEY_FORMAT = '"$ "#,##0';
 
 // Los cierres van a un archivo aparte (no a la planilla de alquileres).
@@ -598,11 +600,200 @@ function getOrCreateSheetWithHeaders(ss, name, headers) {
     sheet = ss.insertSheet(name);
   }
   if (sheet.getLastRow() === 0) {
-    sheet.getRange(1, 1, 1, headers.length).setValues([headers])
-      .setFontWeight('bold').setBackground('#1f3b2d').setFontColor('#ffffff');
-    sheet.setFrozenRows(1);
+    sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
   }
   return sheet;
+}
+
+// ---------------------------------------------------------------------------
+// Diseño del archivo de cierres
+// ---------------------------------------------------------------------------
+const VERDE_OSCURO = '#1f3b2d';
+const COLOR_EFECTIVO = '#2e7d32';
+const COLOR_TRANSFERENCIA = '#1565c0';
+const COLOR_TARJETA = '#6a1b9a';
+const MONEY_SIGNED_FORMAT = '"$ "#,##0;[Red]"- $ "#,##0;"$ 0"';
+const DIFERENCIA_FORMAT = '[Color10]"+ $ "#,##0;[Red]"- $ "#,##0;[Color10]"✓ Justo"';
+const RESUMEN_WIDTHS = [95, 60, 110, 85, 80, 280, 70, 115, 125, 105, 125, 100, 115, 125, 110, 240, 60];
+const DETALLE_WIDTHS = [95, 60, 100, 340, 125, 115, 60];
+
+/** Encabezado, anchos, colores y franjas de la hoja CIERRES */
+function styleResumenSheet(sheet) {
+  const n = CIERRES_HEADERS.length;
+  sheet.setTabColor(VERDE_OSCURO);
+  sheet.getRange(1, 1, 1, n).setValues([CIERRES_HEADERS])
+    .setFontWeight('bold').setFontSize(11).setFontColor('#ffffff').setBackground(VERDE_OSCURO)
+    .setHorizontalAlignment('center').setVerticalAlignment('middle').setWrap(true);
+  sheet.getRange(1, 8).setBackground(COLOR_EFECTIVO);
+  sheet.getRange(1, 9).setBackground(COLOR_TRANSFERENCIA);
+  sheet.getRange(1, 10).setBackground(COLOR_TARJETA);
+  sheet.setRowHeight(1, 42);
+  sheet.setFrozenRows(1);
+  sheet.setFrozenColumns(1);
+  RESUMEN_WIDTHS.forEach((w, i) => sheet.setColumnWidth(i + 1, w));
+  sheet.hideColumns(n);
+  if (sheet.getBandings().length === 0) {
+    const rows = Math.max(sheet.getMaxRows() - 1, 1);
+    sheet.getRange(2, 1, rows, n)
+      .applyRowBanding(SpreadsheetApp.BandingTheme.GREEN, false, false)
+      .setFirstRowColor('#ffffff').setSecondRowColor('#eef6f0');
+  }
+}
+
+/** Formato de filas de CIERRES (plata, colores por medio de pago, diferencia) */
+function formatResumenRows(sheet, startRow, numRows) {
+  if (numRows < 1) return;
+  const n = CIERRES_HEADERS.length;
+  const body = sheet.getRange(startRow, 1, numRows, n);
+  body.setFontSize(11).setVerticalAlignment('middle').setFontColor('#1f2933');
+  sheet.setRowHeights(startRow, numRows, 32);
+  sheet.getRange(startRow, 1, numRows, 5).setHorizontalAlignment('center');
+  sheet.getRange(startRow, 1, numRows, 1).setFontWeight('bold');
+  sheet.getRange(startRow, 7, numRows, 1).setHorizontalAlignment('center');
+  sheet.getRange(startRow, 6, numRows, 1).setWrap(true).setFontSize(10).setFontColor('#4b5563');
+  sheet.getRange(startRow, 16, numRows, 1).setWrap(true).setFontSize(10).setFontColor('#4b5563');
+  sheet.getRange(startRow, 8, numRows, 7).setNumberFormat(MONEY_FORMAT).setHorizontalAlignment('right');
+  sheet.getRange(startRow, 8, numRows, 1).setFontColor(COLOR_EFECTIVO);
+  sheet.getRange(startRow, 9, numRows, 1).setFontColor(COLOR_TRANSFERENCIA);
+  sheet.getRange(startRow, 10, numRows, 1).setFontColor(COLOR_TARJETA);
+  sheet.getRange(startRow, 11, numRows, 1).setFontWeight('bold');
+  sheet.getRange(startRow, 12, numRows, 1).setFontColor('#b91c1c');
+  sheet.getRange(startRow, 13, numRows, 1).setFontWeight('bold').setFontColor(VERDE_OSCURO);
+  sheet.getRange(startRow, 15, numRows, 1).setNumberFormat(DIFERENCIA_FORMAT)
+    .setFontWeight('bold').setHorizontalAlignment('center');
+}
+
+/** Encabezado y anchos de la hoja CIERRES DETALLE */
+function styleDetalleSheet(sheet) {
+  const n = DETALLE_HEADERS.length;
+  sheet.setTabColor('#6b7280');
+  sheet.getRange(1, 1, 1, n).setValues([DETALLE_HEADERS])
+    .setFontWeight('bold').setFontSize(11).setFontColor('#ffffff').setBackground(VERDE_OSCURO)
+    .setHorizontalAlignment('center').setVerticalAlignment('middle');
+  sheet.setRowHeight(1, 36);
+  sheet.setFrozenRows(1);
+  DETALLE_WIDTHS.forEach((w, i) => sheet.setColumnWidth(i + 1, w));
+  sheet.hideColumns(n);
+}
+
+/** Formato de los movimientos de un cierre en CIERRES DETALLE */
+function formatDetalleRows(sheet, startRow, tipos) {
+  const numRows = tipos.length;
+  if (numRows < 1) return;
+  const n = DETALLE_HEADERS.length;
+  sheet.getRange(startRow, 1, numRows, n).setFontSize(10).setVerticalAlignment('middle').setFontColor('#1f2933')
+    .setBorder(null, null, true, null, null, true, '#e5e7eb', SpreadsheetApp.BorderStyle.SOLID);
+  sheet.setRowHeights(startRow, numRows, 26);
+  sheet.getRange(startRow, 1, numRows, 3).setHorizontalAlignment('center');
+  sheet.getRange(startRow, 5, numRows, 1).setHorizontalAlignment('center');
+  sheet.getRange(startRow, 6, numRows, 1).setNumberFormat(MONEY_SIGNED_FORMAT).setHorizontalAlignment('right');
+  const colors = tipos.map((t) => {
+    if (t === 'Gasto' || t === 'Retiro') return ['#b91c1c'];
+    if (t === 'Apertura') return ['#6b7280'];
+    return [COLOR_EFECTIVO];
+  });
+  sheet.getRange(startRow, 3, numRows, 1).setFontColors(colors).setFontWeight('bold');
+}
+
+/** Fila que encabeza cada cierre en CIERRES DETALLE */
+function writeDetalleGroupRow(sheet, row, data, count) {
+  const n = DETALLE_HEADERS.length;
+  const title = 'Cierre del ' + (data.fecha || '') + ' · ' + (data.hora || '') +
+    (data.operador ? ' · cerró ' + data.operador : '') + ' · ' + count + (count === 1 ? ' movimiento' : ' movimientos');
+  const values = [title, '', '', '', 'Neto', typeof data.neto === 'number' ? data.neto : '', data.closingId || ''];
+  sheet.getRange(row, 1).setNumberFormat('@');
+  sheet.getRange(row, 1, 1, n).setValues([values])
+    .setBackground('#dcebe0').setFontWeight('bold').setFontSize(11).setFontColor(VERDE_OSCURO)
+    .setVerticalAlignment('middle')
+    .setBorder(true, null, true, null, null, null, VERDE_OSCURO, SpreadsheetApp.BorderStyle.SOLID);
+  sheet.getRange(row, 1, 1, 4).merge().setHorizontalAlignment('left');
+  sheet.getRange(row, 5).setHorizontalAlignment('right');
+  sheet.getRange(row, 6).setNumberFormat(MONEY_SIGNED_FORMAT).setHorizontalAlignment('right');
+  sheet.setRowHeight(row, 32);
+}
+
+const SERVICIOS_WIDTHS = [95, 230, 90, 115, 125, 105, 120, 60];
+
+/** Encabezado y anchos de la hoja POR SERVICIO (queda segunda, entre CIERRES y el detalle) */
+function styleServiciosSheet(ss, sheet) {
+  const n = SERVICIOS_HEADERS.length;
+  sheet.setTabColor('#c2410c');
+  sheet.getRange(1, 1, 1, n).setValues([SERVICIOS_HEADERS])
+    .setFontWeight('bold').setFontSize(11).setFontColor('#ffffff').setBackground(VERDE_OSCURO)
+    .setHorizontalAlignment('center').setVerticalAlignment('middle');
+  sheet.getRange(1, 4).setBackground(COLOR_EFECTIVO);
+  sheet.getRange(1, 5).setBackground(COLOR_TRANSFERENCIA);
+  sheet.getRange(1, 6).setBackground(COLOR_TARJETA);
+  sheet.setRowHeight(1, 36);
+  sheet.setFrozenRows(1);
+  SERVICIOS_WIDTHS.forEach((w, i) => sheet.setColumnWidth(i + 1, w));
+  sheet.hideColumns(n);
+  if (sheet.getIndex() !== 2) {
+    ss.setActiveSheet(sheet);
+    ss.moveActiveSheet(2);
+  }
+}
+
+/** Un bloque por cierre: la fila del cierre con los totales y abajo cada servicio */
+function writeServiciosBlock(sheet, data) {
+  const servicios = Array.isArray(data.servicios) ? data.servicios : [];
+  if (servicios.length === 0) return 0;
+  const n = SERVICIOS_HEADERS.length;
+  const sum = (k) => servicios.reduce((acc, x) => acc + (typeof x[k] === 'number' ? x[k] : 0), 0);
+
+  const g = sheet.getLastRow() + 1;
+  const title = 'Cierre del ' + (data.fecha || '') + ' · ' + (data.hora || '') + ' · ' +
+    servicios.length + (servicios.length === 1 ? ' servicio' : ' servicios');
+  sheet.getRange(g, 1).setNumberFormat('@');
+  sheet.getRange(g, 1, 1, n)
+    .setValues([[title, '', sum('cantidad'), sum('efectivo'), sum('transferencia'), sum('tarjeta'), sum('total'), data.closingId || '']])
+    .setBackground('#dcebe0').setFontWeight('bold').setFontSize(11).setFontColor(VERDE_OSCURO)
+    .setVerticalAlignment('middle')
+    .setBorder(true, null, true, null, null, null, VERDE_OSCURO, SpreadsheetApp.BorderStyle.SOLID);
+  sheet.getRange(g, 1, 1, 2).merge().setHorizontalAlignment('left');
+  sheet.getRange(g, 3).setHorizontalAlignment('center');
+  sheet.getRange(g, 4, 1, 4).setNumberFormat(MONEY_FORMAT).setHorizontalAlignment('right');
+  sheet.setRowHeight(g, 32);
+
+  const rows = servicios.map((x) => [
+    data.fecha || '', x.servicio || '', x.cantidad || 0, x.efectivo || 0, x.transferencia || 0,
+    x.tarjeta || 0, x.total || 0, data.closingId || ''
+  ]);
+  const d = g + 1;
+  sheet.getRange(d, 1, rows.length, 1).setNumberFormat('@');
+  sheet.getRange(d, 1, rows.length, n).setValues(rows)
+    .setFontSize(11).setVerticalAlignment('middle').setFontColor('#1f2933')
+    .setBorder(null, null, true, null, null, true, '#e5e7eb', SpreadsheetApp.BorderStyle.SOLID);
+  sheet.setRowHeights(d, rows.length, 28);
+  sheet.getRange(d, 1, rows.length, 1).setHorizontalAlignment('center').setFontColor('#6b7280').setFontSize(10);
+  sheet.getRange(d, 2, rows.length, 1).setFontWeight('bold');
+  sheet.getRange(d, 3, rows.length, 1).setHorizontalAlignment('center').setFontWeight('bold');
+  sheet.getRange(d, 4, rows.length, 4).setNumberFormat('"$ "#,##0;"- $ "#,##0;"—"').setHorizontalAlignment('right');
+  sheet.getRange(d, 4, rows.length, 1).setFontColor(COLOR_EFECTIVO);
+  sheet.getRange(d, 5, rows.length, 1).setFontColor(COLOR_TRANSFERENCIA);
+  sheet.getRange(d, 6, rows.length, 1).setFontColor(COLOR_TARJETA);
+  sheet.getRange(d, 7, rows.length, 1).setFontWeight('bold');
+  return rows.length;
+}
+
+/**
+ * Correlo a mano desde el editor de Apps Script para darle el diseño nuevo
+ * a los cierres que ya estaban anotados.
+ */
+function darFormatoCierres() {
+  const ss = getClosingsSpreadsheet();
+  const resumen = getOrCreateSheetWithHeaders(ss, CIERRES_SHEET, CIERRES_HEADERS);
+  const detalle = getOrCreateSheetWithHeaders(ss, CIERRES_DETALLE_SHEET, DETALLE_HEADERS);
+  styleResumenSheet(resumen);
+  styleDetalleSheet(detalle);
+  styleServiciosSheet(ss, getOrCreateSheetWithHeaders(ss, SERVICIOS_SHEET, SERVICIOS_HEADERS));
+  formatResumenRows(resumen, 2, resumen.getLastRow() - 1);
+  const last = detalle.getLastRow();
+  if (last >= 2) {
+    const tipos = detalle.getRange(2, 3, last - 1, 1).getValues().map((r) => String(r[0]));
+    formatDetalleRows(detalle, 2, tipos);
+  }
+  return 'Listo: ' + ss.getUrl();
 }
 
 function closingAlreadyWritten(sheet, idCol, closingId) {
@@ -625,6 +816,11 @@ function writeClosing(ss, data) {
     return { ok: true, action: 'cierre_caja', skipped: 'ya estaba anotado' };
   }
 
+  const servicios = getOrCreateSheetWithHeaders(ss, SERVICIOS_SHEET, SERVICIOS_HEADERS);
+  styleResumenSheet(resumen);
+  styleServiciosSheet(ss, servicios);
+  styleDetalleSheet(detalle);
+
   const num = (v) => (typeof v === 'number' && isFinite(v) ? v : '');
   const row = [
     data.fecha || '', data.hora || '', data.operador || '',
@@ -636,21 +832,22 @@ function writeClosing(ss, data) {
   const r = resumen.getLastRow() + 1;
   resumen.getRange(r, 1).setNumberFormat('@');
   resumen.getRange(r, 1, 1, row.length).setValues([row]);
-  resumen.getRange(r, 8, 1, 8).setNumberFormat(MONEY_FORMAT);
-  if (typeof data.diferencia === 'number' && data.diferencia !== 0) {
-    resumen.getRange(r, 15).setFontColor(data.diferencia < 0 ? '#b91c1c' : '#92400e');
-  }
+  formatResumenRows(resumen, r, 1);
+
+  writeServiciosBlock(servicios, data);
 
   const movs = Array.isArray(data.movimientos) ? data.movimientos : [];
   if (movs.length > 0) {
+    const g = detalle.getLastRow() + 1;
+    writeDetalleGroupRow(detalle, g, data, movs.length);
     const rows = movs.map((m) => [
       data.fecha || '', m.hora || '', m.tipo || '', m.concepto || '', m.medio || '',
       typeof m.monto === 'number' ? m.monto : 0, data.closingId || ''
     ]);
-    const d = detalle.getLastRow() + 1;
+    const d = g + 1;
     detalle.getRange(d, 1, rows.length, 1).setNumberFormat('@');
     detalle.getRange(d, 1, rows.length, rows[0].length).setValues(rows);
-    detalle.getRange(d, 6, rows.length, 1).setNumberFormat(MONEY_FORMAT);
+    formatDetalleRows(detalle, d, movs.map((m) => String(m.tipo || '')));
   }
 
   return { ok: true, action: 'cierre_caja', row: r, movimientos: movs.length };
