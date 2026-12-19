@@ -560,142 +560,24 @@ const SERVICIOS_SHEET = 'POR SERVICIO';
 const SERVICIOS_HEADERS = ['Fecha', 'Servicio', 'Cantidad', 'Efectivo', 'Transferencia', 'Tarjeta', 'Total', 'ID cierre'];
 const MONEY_FORMAT = '"$ "#,##0';
 
-// Los cierres van a un archivo aparte (no a la planilla de alquileres).
-// La primera vez se crea solo en tu Google Drive y se recuerda su ID.
-const CIERRES_FILE_NAME = 'Cierres de caja - Eco Aventura';
-const CIERRES_FILE_PROP = 'CIERRES_FILE_ID';
+// Los cierres de caja van SIEMPRE a este Excel fijo (no a la planilla de alquileres).
+// El script nunca crea archivos: si querés usar otro Excel, cambiá este ID
+// (es la parte del link entre /d/ y /edit).
+const CIERRES_FILE_ID = '1LX7hid5WqUZ0QLF1EJWBBe34aqNX3uVudpLzLPjB8Fg';
 
 function getClosingsSpreadsheet() {
-  const props = PropertiesService.getScriptProperties();
-  const id = props.getProperty(CIERRES_FILE_PROP);
-  if (id) {
-    const existing = openClosingsFile(id);
-    if (existing) return existing;
-  }
-
-  // Sin ID guardado (o el archivo ya no está): usar el archivo de cierres que ya exista en Drive
-  const found = findClosingsFiles()[0];
-  if (found) {
-    const existing = openClosingsFile(found.getId());
-    if (existing) {
-      props.setProperty(CIERRES_FILE_PROP, found.getId());
-      return existing;
-    }
-  }
-
-  // Recién acá, si de verdad no hay ninguno, se crea
-  const created = SpreadsheetApp.create(CIERRES_FILE_NAME);
-  created.getSheets()[0].setName(CIERRES_SHEET);
-  props.setProperty(CIERRES_FILE_PROP, created.getId());
-  return created;
-}
-
-/**
- * Abre el archivo de cierres por su ID. Devuelve null solo si no se puede abrir o está en la papelera.
- * (Antes, cualquier error al consultar Drive hacía crear un archivo nuevo en cada cierre.)
- */
-function openClosingsFile(id) {
-  let ss;
-  try {
-    ss = SpreadsheetApp.openById(id);
-  } catch (err) {
-    return null;
-  }
-  try {
-    if (DriveApp.getFileById(id).isTrashed()) return null;
-  } catch (err) {
-    // Si no se puede consultar Drive, se usa igual el archivo que sí se abrió
+  const ss = SpreadsheetApp.openById(CIERRES_FILE_ID);
+  // Si el Excel está recién creado, su primera hoja vacía pasa a ser CIERRES
+  if (!ss.getSheetByName(CIERRES_SHEET)) {
+    const first = ss.getSheets()[0];
+    if (first && first.getLastRow() === 0) first.setName(CIERRES_SHEET);
   }
   return ss;
 }
 
-/** Archivos "Cierres de caja - Eco Aventura" que no están en la papelera, del más viejo al más nuevo */
-function findClosingsFiles() {
-  const files = [];
-  try {
-    const it = DriveApp.getFilesByName(CIERRES_FILE_NAME);
-    while (it.hasNext()) {
-      const f = it.next();
-      if (!f.isTrashed() && f.getMimeType() === MimeType.GOOGLE_SHEETS) files.push(f);
-    }
-  } catch (err) {
-    return [];
-  }
-  files.sort((a, b) => a.getDateCreated().getTime() - b.getDateCreated().getTime());
-  return files;
-}
-
-/**
- * Correlo UNA VEZ a mano desde el editor de Apps Script (elegí "juntarArchivosCierres" y Ejecutar).
- * Junta en el archivo de cierres más viejo todo lo que quedó repartido en los otros archivos
- * "Cierres de caja - Eco Aventura" (sin repetir cierres) y a partir de ahí se usa siempre ese.
- * Los otros archivos NO se borran: quedan renombrados con "(ya copiado)" para que los borres vos.
- */
-function juntarArchivosCierres() {
-  const files = findClosingsFiles();
-  if (files.length === 0) return 'No hay archivos de cierres.';
-  const target = SpreadsheetApp.openById(files[0].getId());
-  PropertiesService.getScriptProperties().setProperty(CIERRES_FILE_PROP, files[0].getId());
-
-  const hojas = [
-    { name: CIERRES_SHEET, headers: CIERRES_HEADERS },
-    { name: SERVICIOS_SHEET, headers: SERVICIOS_HEADERS },
-    { name: CIERRES_DETALLE_SHEET, headers: DETALLE_HEADERS },
-  ];
-  let copiados = 0;
-
-  files.slice(1).forEach((file) => {
-    const source = SpreadsheetApp.openById(file.getId());
-    hojas.forEach((h) => {
-      const from = source.getSheetByName(h.name);
-      if (!from || from.getLastRow() < 2) return;
-      const to = getOrCreateSheetWithHeaders(target, h.name, h.headers);
-      const n = h.headers.length;
-      const idCol = n; // el ID del cierre está en la última columna (oculta)
-
-      const yaEstan = new Set();
-      if (to.getLastRow() >= 2) {
-        to.getRange(2, idCol, to.getLastRow() - 1, 1).getValues()
-          .forEach((r) => { if (String(r[0]).trim()) yaEstan.add(String(r[0]).trim()); });
-      }
-
-      const range = from.getRange(2, 1, from.getLastRow() - 1, n);
-      const values = range.getValues();
-      const formats = range.getNumberFormats();
-      const backgrounds = range.getBackgrounds();
-      const fontColors = range.getFontColors();
-      const fontWeights = range.getFontWeights();
-      const keep = values.map((r) => {
-        const cid = String(r[idCol - 1]).trim();
-        return !cid || !yaEstan.has(cid);
-      });
-      const pick = (arr) => arr.filter((_, i) => keep[i]);
-      const rows = pick(values);
-      if (rows.length === 0) return;
-
-      const start = to.getLastRow() + 1;
-      const dest = to.getRange(start, 1, rows.length, n);
-      dest.setNumberFormats(pick(formats));
-      dest.setValues(rows);
-      dest.setBackgrounds(pick(backgrounds));
-      dest.setFontColors(pick(fontColors));
-      dest.setFontWeights(pick(fontWeights));
-      if (h.name === CIERRES_SHEET) formatResumenRows(to, start, rows.length);
-      copiados += rows.length;
-    });
-    file.setName(CIERRES_FILE_NAME + ' (ya copiado)');
-  });
-
-  const msg = 'Listo: ' + copiados + ' filas copiadas a ' + target.getUrl() +
-    (files.length > 1 ? '. Los otros ' + (files.length - 1) + ' archivos quedaron como "(ya copiado)".' : '');
-  Logger.log(msg);
-  return msg;
-}
-
-/** Correlo a mano desde el editor de Apps Script para ver el link del archivo de cierres */
+/** Link del Excel de cierres */
 function closingsFileUrl() {
-  const id = PropertiesService.getScriptProperties().getProperty(CIERRES_FILE_PROP);
-  return id ? 'https://docs.google.com/spreadsheets/d/' + id + '/edit' : 'todavía no hay cierres';
+  return 'https://docs.google.com/spreadsheets/d/' + CIERRES_FILE_ID + '/edit';
 }
 
 function linkArchivoCierres() {
