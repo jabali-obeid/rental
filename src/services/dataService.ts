@@ -26,6 +26,28 @@ export type ParkTicketType = 'bungee' | 'palestra';
 const RESERVA_PREFIX = 'reserva:';
 const STORAGE_KEY_PENDING_RESERVATIONS = 'rentflow_data_pending_reservation_ids';
 const STORAGE_KEY_RESERVATIONS_MIGRATED = 'rentflow_data_reservations_en_nube';
+// Precios compartidos entre dispositivos: una fila de app_settings con clave 'precios'
+// (tarifas de cada categoría + precios de bungee, palestra, agua caliente y fundas).
+const PRECIOS_KEY = 'precios';
+const STORAGE_KEY_PENDING_PRICES = 'rentflow_data_precios_pendientes';
+
+const PRICE_FIELDS = [
+  'defaultRate30m',
+  'defaultRate60m',
+  'cashRate30m',
+  'cashRate60m',
+  'digitalRate30m',
+  'digitalRate60m',
+  'penaltyRate10Min',
+  'penaltyRatePerMin',
+] as const;
+type PriceField = (typeof PRICE_FIELDS)[number];
+type CategoryPrices = Partial<Record<PriceField, number>>;
+interface SharedPrices {
+  categorias: Record<string, CategoryPrices>;
+  tickets: TicketPrices;
+  updatedAt: string;
+}
 
 const STORAGE_KEY_TICKET_START: Record<ParkTicketType, string> = {
   bungee: 'rentflow_bungee_start_v1',
@@ -350,7 +372,7 @@ class DataService {
           { event: '*', schema: 'public', table: 'app_settings' },
           (payload: any) => {
             const key = payload?.new?.key || payload?.old?.key || '';
-            if (!key || String(key).startsWith(RESERVA_PREFIX)) this.syncFromSupabase();
+            if (!key || key === PRECIOS_KEY || String(key).startsWith(RESERVA_PREFIX)) this.syncFromSupabase();
           }
         )
         .subscribe((status) => {
@@ -394,6 +416,7 @@ class DataService {
       return c;
     });
     localStorage.setItem(STORAGE_KEY_CATEGORIES, JSON.stringify(categories));
+    if (PRICE_FIELDS.some((f) => f in updates)) this.schedulePricesPush();
     this.notify();
   }
 
@@ -1581,6 +1604,109 @@ class DataService {
     }
   }
 
+  // Precios compartidos entre dispositivos
+  private pricesPushTimer: ReturnType<typeof setTimeout> | null = null;
+
+  private buildSharedPrices(): SharedPrices {
+    const categorias: Record<string, CategoryPrices> = {};
+    this.getCategories().forEach((c) => {
+      const prices: CategoryPrices = {};
+      PRICE_FIELDS.forEach((f) => {
+        const v = c[f];
+        if (typeof v === 'number') prices[f] = v;
+      });
+      categorias[c.id] = prices;
+    });
+    return { categorias, tickets: this.getTicketPrices(), updatedAt: new Date().toISOString() };
+  }
+
+  /** ¿Este aparato tiene precios distintos de los de fábrica? */
+  private hasCustomPrices(): boolean {
+    if (localStorage.getItem(STORAGE_KEY_TICKET_PRICES)) {
+      const t = this.getTicketPrices();
+      const keys = Object.keys(DEFAULT_TICKET_PRICES) as (keyof TicketPrices)[];
+      if (keys.some((k) => t[k] !== DEFAULT_TICKET_PRICES[k])) return true;
+    }
+    const defaults = new Map(INITIAL_CATEGORIES.map((c) => [c.id, c]));
+    return this.getCategories().some((c) => {
+      const ref = defaults.get(c.id);
+      return !ref || PRICE_FIELDS.some((f) => (c[f] ?? null) !== (ref[f] ?? null));
+    });
+  }
+
+  private schedulePricesPush(): void {
+    if (!isSupabaseConfigured()) return;
+    localStorage.setItem(STORAGE_KEY_PENDING_PRICES, '1');
+    // Junta en una sola subida los cambios de varias categorías guardadas a la vez
+    if (this.pricesPushTimer) clearTimeout(this.pricesPushTimer);
+    this.pricesPushTimer = setTimeout(() => {
+      this.pricesPushTimer = null;
+      void this.pushPricesToSupabase();
+    }, 300);
+  }
+
+  private async pushPricesToSupabase(): Promise<void> {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    try {
+      const { error } = await supabase.from('app_settings').upsert({
+        key: PRECIOS_KEY,
+        value: JSON.stringify(this.buildSharedPrices()),
+        updated_at: new Date().toISOString(),
+      });
+      if (error) {
+        console.error('Error de Supabase al guardar los precios:', error);
+      } else {
+        localStorage.removeItem(STORAGE_KEY_PENDING_PRICES);
+      }
+    } catch (e) {
+      console.warn('Supabase prices sync warning:', e);
+    }
+  }
+
+  /** Aplica los precios de la nube a este aparato. Devuelve true si algo cambió. */
+  private applySharedPrices(raw: string): boolean {
+    let shared: Partial<SharedPrices>;
+    try {
+      shared = JSON.parse(raw);
+    } catch {
+      return false;
+    }
+    let changed = false;
+
+    const remoteCats = shared.categorias;
+    if (remoteCats) {
+      let catsChanged = false;
+      const categories = this.getCategories().map((c) => {
+        const remote = remoteCats[c.id];
+        if (!remote) return c;
+        const next: Category = { ...c };
+        PRICE_FIELDS.forEach((f) => {
+          const v = remote[f];
+          if (typeof v === 'number' && next[f] !== v) {
+            next[f] = v;
+            catsChanged = true;
+          }
+        });
+        return next;
+      });
+      if (catsChanged) {
+        localStorage.setItem(STORAGE_KEY_CATEGORIES, JSON.stringify(categories));
+        changed = true;
+      }
+    }
+
+    if (shared.tickets) {
+      const current = JSON.stringify(this.getTicketPrices());
+      const next = JSON.stringify({ ...DEFAULT_TICKET_PRICES, ...shared.tickets });
+      if (current !== next) {
+        localStorage.setItem(STORAGE_KEY_TICKET_PRICES, next);
+        changed = true;
+      }
+    }
+    return changed;
+  }
+
   // Supabase Cloud Sync Methods (Non-blocking, local-first)
   private async pushUnitToSupabase(unit: Unit): Promise<void> {
     const supabase = getSupabase();
@@ -1704,14 +1830,18 @@ class DataService {
     const supabase = getSupabase();
     if (!supabase || this.isSyncing || this.isClosingCash) return false;
     this.isSyncing = true;
+    // Copia de los precios de este aparato antes de que la tabla categories los pise
+    const localPrices = this.buildSharedPrices();
+    const localHasCustomPrices = this.hasCustomPrices();
     try {
-      const [unitsRes, rentalsRes, cashRes, closingsRes, categoriesRes, reservasRes] = await Promise.all([
+      const [unitsRes, rentalsRes, cashRes, closingsRes, categoriesRes, reservasRes, preciosRes] = await Promise.all([
         supabase.from('units').select('*'),
         supabase.from('rentals').select('*').order('created_at', { ascending: false }),
         supabase.from('cash_movements').select('*').order('created_at', { ascending: false }),
         supabase.from('daily_closings').select('*').order('closed_at', { ascending: false }),
         supabase.from('categories').select('*'),
         supabase.from('app_settings').select('key, value').like('key', `${RESERVA_PREFIX}%`),
+        supabase.from('app_settings').select('value').eq('key', PRECIOS_KEY).maybeSingle(),
       ]);
 
       if (cashRes.error) {
@@ -1950,6 +2080,21 @@ class DataService {
       // Ensure new catalog categories (SUP, Sombrilla, Reposera) and units are preserved & synced
       this.ensureDefaultCatalogPresent(true);
 
+      // Precios compartidos: lo que este aparato cambió y no subió todavía gana; si no, manda la nube.
+      if (preciosRes.error) {
+        // No se pudo leer la nube: conservar los precios de este aparato
+        this.applySharedPrices(JSON.stringify(localPrices));
+      } else if (localStorage.getItem(STORAGE_KEY_PENDING_PRICES)) {
+        this.applySharedPrices(JSON.stringify(localPrices));
+        setTimeout(() => void this.pushPricesToSupabase(), 0);
+      } else if (preciosRes.data?.value) {
+        this.applySharedPrices(preciosRes.data.value);
+      } else if (localHasCustomPrices) {
+        // Todavía no hay precios en la nube: subir los que se cambiaron en este aparato.
+        this.applySharedPrices(JSON.stringify(localPrices));
+        this.schedulePricesPush();
+      }
+
       this.lastSyncTime = new Date();
       if (hasChanges && !silent) {
         this.notify(true);
@@ -2008,6 +2153,7 @@ class DataService {
       bolsaCelular: Math.max(0, Math.round(Number(prices.bolsaCelular) || 0)),
     };
     localStorage.setItem(STORAGE_KEY_TICKET_PRICES, JSON.stringify(next));
+    this.schedulePricesPush();
     this.notify();
     return next;
   }
