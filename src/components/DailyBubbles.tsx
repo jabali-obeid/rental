@@ -40,7 +40,7 @@ const EMOJIS: { match: string; emoji: string }[] = [
   { match: 'sombrilla', emoji: '⛱️' },
   { match: 'reposera', emoji: '🪑' },
   { match: 'remo', emoji: '🛶' },
-  { match: 'chaleco', emoji: '🦺' },
+  { match: 'chaleco', emoji: '🛟' },
 ];
 
 function emojiFor(category?: Category): string {
