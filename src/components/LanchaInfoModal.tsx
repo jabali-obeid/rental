@@ -165,26 +165,26 @@ export const LanchaInfoModal: React.FC<Props> = ({ isOpen, onClose, onBack }) =>
               WhatsApp del cliente
             </label>
             <div className="flex gap-2">
-            <PhoneCountrySelect
-              code={countryCode}
-              onChange={(code) => {
-                setCountryCode(code);
-                setError(null);
-              }}
-            />
-            <input
-              id={phoneId}
-              type="tel"
-              inputMode="tel"
-              autoComplete="off"
-              placeholder={`Ej: ${country.example}`}
-              value={phone}
-              onChange={(e) => {
-                handlePhoneInput(e.target.value);
-                setError(null);
-              }}
-              className="flex-1 min-w-0 px-4 py-3.5 rounded-xl bg-white border-2 border-black/[0.1] focus:border-eco-dark text-lg font-extrabold font-mono placeholder:text-eco-creamMuted placeholder:font-medium placeholder:text-base focus:outline-none"
-            />
+              <PhoneCountrySelect
+                code={countryCode}
+                onChange={(code) => {
+                  setCountryCode(code);
+                  setError(null);
+                }}
+              />
+              <input
+                id={phoneId}
+                type="tel"
+                inputMode="tel"
+                autoComplete="off"
+                placeholder={`Ej: ${country.example}`}
+                value={phone}
+                onChange={(e) => {
+                  handlePhoneInput(e.target.value);
+                  setError(null);
+                }}
+                className="flex-1 min-w-0 px-4 py-3.5 rounded-xl bg-white border-2 border-black/[0.1] focus:border-eco-dark text-lg font-extrabold font-mono placeholder:text-eco-creamMuted placeholder:font-medium placeholder:text-base focus:outline-none"
+              />
             </div>
             <p className="text-xs text-eco-creamDark">
               {countryCode === ARGENTINA_CODE

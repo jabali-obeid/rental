@@ -6,8 +6,12 @@ interface TicketCounterCardProps {
   subtitle: string;
   count: number;
   price: number;
+  /** Abre o cierra el menú de medio de pago */
   onIncrement: () => void;
   onDecrement: () => void;
+  isChoosingPayment?: boolean;
+  /** Burbuja de medio de pago, pegada al botón +1 */
+  children?: React.ReactNode;
 }
 
 const TOTAL_TICKS = 40;
@@ -23,6 +27,8 @@ export const TicketCounterCard: React.FC<TicketCounterCardProps> = ({
   price,
   onIncrement,
   onDecrement,
+  isChoosingPayment = false,
+  children,
 }) => {
   const center = 100;
   const tickOuterR = 90;
@@ -114,15 +120,19 @@ export const TicketCounterCard: React.FC<TicketCounterCardProps> = ({
           <span>1</span>
         </button>
 
-        <button
-          type="button"
-          onClick={onIncrement}
-          aria-label={`Sumar 1 ticket de ${title}`}
-          className="min-h-[48px] rounded-2xl bg-eco-accent hover:bg-eco-accentHover border border-black/[0.1] text-eco-dark font-black text-base shadow-sm active:scale-95 transition-all flex items-center justify-center gap-1.5"
-        >
-          <IconPlus className="w-4 h-4" />
-          <span>1</span>
-        </button>
+        <div className="relative">
+          <button
+            type="button"
+            onClick={onIncrement}
+            aria-label={`Sumar 1 ticket de ${title}`}
+            aria-expanded={isChoosingPayment}
+            className="w-full min-h-[48px] rounded-2xl bg-eco-accent hover:bg-eco-accentHover border border-black/[0.1] text-eco-dark font-black text-base shadow-sm active:scale-95 transition-all flex items-center justify-center gap-1.5"
+          >
+            <IconPlus className="w-4 h-4" />
+            <span>1</span>
+          </button>
+          {children}
+        </div>
       </div>
     </section>
   );
