@@ -100,6 +100,20 @@ export function resolveSheetTarget(category?: Category, rental?: Rental): SheetT
     };
   }
 
+  if (slug.includes('remo') || id.includes('remo') || name.includes('remo')) {
+    return {
+      sheetName: 'OTROS',
+      tipoLabel: 'Remo (Día)',
+    };
+  }
+
+  if (slug.includes('chaleco') || id.includes('chaleco') || name.includes('chaleco')) {
+    return {
+      sheetName: 'OTROS',
+      tipoLabel: 'Chaleco (Día)',
+    };
+  }
+
   if (slug === 'sup' || id === 'c-sup' || name === 'sup' || name.includes('stand up')) {
     return {
       sheetName: 'SUP',

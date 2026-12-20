@@ -172,6 +172,44 @@ export const INITIAL_CATEGORIES: Category[] = [
     requiresDni: true,
     isActive: true,
   },
+  {
+    id: 'c-remo',
+    name: 'Remo',
+    slug: 'remo',
+    icon: 'Waves',
+    color: '#0ea5e9',
+    // Precio a definir en Precios: arranca en $0 (solo control de quién lo tiene)
+    defaultRate30m: 0,
+    defaultRate60m: 0,
+    cashRate30m: 0,
+    cashRate60m: 0,
+    digitalRate30m: 0,
+    digitalRate60m: 0,
+    penaltyRate10Min: 0,
+    penaltyRatePerMin: 0,
+    pricingMode: 'daily',
+    requiresDni: true,
+    isActive: true,
+  },
+  {
+    id: 'c-chaleco',
+    name: 'Chaleco salvavidas',
+    slug: 'chaleco',
+    icon: 'LifeBuoy',
+    color: '#f97316',
+    // Precio a definir en Precios: arranca en $0 (solo control de quién lo tiene)
+    defaultRate30m: 0,
+    defaultRate60m: 0,
+    cashRate30m: 0,
+    cashRate60m: 0,
+    digitalRate30m: 0,
+    digitalRate60m: 0,
+    penaltyRate10Min: 0,
+    penaltyRatePerMin: 0,
+    pricingMode: 'daily',
+    requiresDni: true,
+    isActive: true,
+  },
 ];
 
 export const INITIAL_UNITS: Unit[] = [
@@ -235,6 +273,22 @@ export const INITIAL_UNITS: Unit[] = [
   { id: 'u-rep4', categoryId: 'c-reposera', codeNumber: 'REP-04', name: 'Reposera 4', status: 'disponible', currentRentalId: null },
   { id: 'u-rep5', categoryId: 'c-reposera', codeNumber: 'REP-05', name: 'Reposera 5', status: 'disponible', currentRentalId: null },
   { id: 'u-rep6', categoryId: 'c-reposera', codeNumber: 'REP-06', name: 'Reposera 6', status: 'disponible', currentRentalId: null },
+
+  // Remos (6)
+  { id: 'u-rem1', categoryId: 'c-remo', codeNumber: 'REM-01', name: 'Remo 1', status: 'disponible', currentRentalId: null },
+  { id: 'u-rem2', categoryId: 'c-remo', codeNumber: 'REM-02', name: 'Remo 2', status: 'disponible', currentRentalId: null },
+  { id: 'u-rem3', categoryId: 'c-remo', codeNumber: 'REM-03', name: 'Remo 3', status: 'disponible', currentRentalId: null },
+  { id: 'u-rem4', categoryId: 'c-remo', codeNumber: 'REM-04', name: 'Remo 4', status: 'disponible', currentRentalId: null },
+  { id: 'u-rem5', categoryId: 'c-remo', codeNumber: 'REM-05', name: 'Remo 5', status: 'disponible', currentRentalId: null },
+  { id: 'u-rem6', categoryId: 'c-remo', codeNumber: 'REM-06', name: 'Remo 6', status: 'disponible', currentRentalId: null },
+
+  // Chalecos (6)
+  { id: 'u-cha1', categoryId: 'c-chaleco', codeNumber: 'CHA-01', name: 'Chaleco 1', status: 'disponible', currentRentalId: null },
+  { id: 'u-cha2', categoryId: 'c-chaleco', codeNumber: 'CHA-02', name: 'Chaleco 2', status: 'disponible', currentRentalId: null },
+  { id: 'u-cha3', categoryId: 'c-chaleco', codeNumber: 'CHA-03', name: 'Chaleco 3', status: 'disponible', currentRentalId: null },
+  { id: 'u-cha4', categoryId: 'c-chaleco', codeNumber: 'CHA-04', name: 'Chaleco 4', status: 'disponible', currentRentalId: null },
+  { id: 'u-cha5', categoryId: 'c-chaleco', codeNumber: 'CHA-05', name: 'Chaleco 5', status: 'disponible', currentRentalId: null },
+  { id: 'u-cha6', categoryId: 'c-chaleco', codeNumber: 'CHA-06', name: 'Chaleco 6', status: 'disponible', currentRentalId: null },
 ];
 
 export const INITIAL_RENTALS: Rental[] = [];

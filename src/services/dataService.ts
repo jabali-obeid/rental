@@ -234,7 +234,7 @@ class DataService {
       }
 
       // Add missing stock units ONLY for newly introduced catalog categories (SUP, Sombrilla, Reposera)
-      const newCategoryIds = new Set(['c-sup', 'c-sombrilla', 'c-reposera']);
+      const newCategoryIds = new Set(['c-sup', 'c-sombrilla', 'c-reposera', 'c-remo', 'c-chaleco']);
       const rawUnits = localStorage.getItem(STORAGE_KEY_UNITS);
       const units: Unit[] = rawUnits ? JSON.parse(rawUnits) : [];
       const existingUnitIds = new Set(units.map((u) => u.id));
@@ -1275,7 +1275,7 @@ class DataService {
   }
 
   /** Vehículos que salieron juntos: en el Excel comparten una sola fila */
-  private getBatchRentals(rental: Rental): Rental[] {
+  public getBatchRentals(rental: Rental): Rental[] {
     const isBatch = (r: Rental) => /\[BATCH_(TOTAL:|MEMBER\])/.test(r.notes || '');
     if (!isBatch(rental)) return [rental];
     const createdAt = new Date(rental.createdAt).getTime();

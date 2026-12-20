@@ -24,7 +24,7 @@ function resolvePricingMode(cat?: Category): CategoryPricingMode {
   if (!cat) return 'standard';
   if (cat.pricingMode) return cat.pricingMode;
   const key = `${cat.id} ${cat.slug} ${cat.name}`.toLowerCase();
-  if (key.includes('sombrilla') || key.includes('reposera')) return 'daily';
+  if (['sombrilla', 'reposera', 'remo', 'chaleco'].some((k) => key.includes(k))) return 'daily';
   if (key.includes('kayak') || cat.slug === 'sup' || cat.id === 'c-sup') return 'hourly_linear';
   return 'standard';
 }

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Car, Ship, Zap, Users, Bike, Waves, Umbrella, Armchair, HelpCircle } from 'lucide-react';
+import { Car, Ship, Zap, Users, Bike, Waves, Umbrella, Armchair, LifeBuoy, HelpCircle } from 'lucide-react';
 
 interface Props {
   name: string;
@@ -24,6 +24,9 @@ export const CategoryIcon: React.FC<Props> = ({ name, className = 'w-5 h-5' }) =
     case 'umbrella':
     case 'sombrilla':
       return <Umbrella className={className} />;
+    case 'lifebuoy':
+    case 'chaleco':
+      return <LifeBuoy className={className} />;
     case 'armchair':
     case 'reposera':
       return <Armchair className={className} />;

@@ -324,6 +324,20 @@ const BOXES = [
     },
   },
   {
+    key: 'remo', match: ['REMO'], sheet: 'OTROS', title: 'REMOS',
+    headers: ['FECHA', 'NOMBRE', 'CANTIDAD', 'desde', 'hasta', '$', 'pago'],
+    fill: function (d) {
+      return { 0: d.fecha, 1: d.nombre, 2: d.cantidad, 3: d.desde, 4: d.hasta, 5: d.monto, 6: d.pago };
+    },
+  },
+  {
+    key: 'chaleco', match: ['CHALECO'], sheet: 'OTROS', title: 'CHALECOS',
+    headers: ['FECHA', 'NOMBRE', 'CANTIDAD', 'desde', 'hasta', '$', 'pago'],
+    fill: function (d) {
+      return { 0: d.fecha, 1: d.nombre, 2: d.cantidad, 3: d.desde, 4: d.hasta, 5: d.monto, 6: d.pago };
+    },
+  },
+  {
     key: 'funda', match: ['FUNDA', 'BOLSA'], sheet: 'OTROS', title: 'FUNDAS',
     headers: ['FECHA', 'CANTIDAD', 'TOTAL', 'pago'],
     fill: function (d) { return { 0: d.fecha, 1: d.cantidad, 2: d.monto, 3: d.pago }; },
@@ -501,6 +515,8 @@ const PAYMENT_OFFSETS = {
   rafting: [6],
   reposera: [6],
   sombrilla: [6],
+  remo: [6],
+  chaleco: [6],
   funda: [3],
   agua: [2, 3], // acá la plata va en la columna EF o en la MP
 };

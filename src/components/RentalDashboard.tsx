@@ -5,6 +5,7 @@ import { isRentalWaitingStart, isDailyRental } from '../hooks/useRentalTimer';
 import { useSharedNow } from '../hooks/useSharedNow';
 import { IconSearch, IconPlus, IconMinus } from './EcoIcons';
 import { RecentTickets, confirmCancelTicket } from './RecentTickets';
+import { DailyBubbles } from './DailyBubbles';
 import { dataService, type RecentTicket } from '../services/dataService';
 import { uiFeedback } from '../services/uiFeedback';
 import { AlertTriangle, Pause, Timer, CheckCircle2, type LucideIcon } from 'lucide-react';
@@ -80,13 +81,15 @@ export const RentalDashboard: React.FC<Props> = ({
 
   const now = useSharedNow(rentals.length > 0);
 
+  // Los alquileres por día van como burbujas, no como tarjetas
+  const dailyRentals = useMemo(
+    () => rentals.filter((r) => isDailyRental(r, categories.find((c) => c.id === r.categoryId))),
+    [rentals, categories]
+  );
+
   // Classify rentals for filtering
   const classifiedRentals = useMemo(() => {
-    return rentals.map((r) => {
-      const cat = categories.find((c) => c.id === r.categoryId);
-      if (isDailyRental(r, cat)) {
-        return { rental: r, state: 'green' as const };
-      }
+    return rentals.filter((r) => !dailyRentals.includes(r)).map((r) => {
       if (isRentalWaitingStart(r)) {
         return { rental: r, state: 'waiting' as const };
       }
@@ -101,7 +104,7 @@ export const RentalDashboard: React.FC<Props> = ({
       }
       return { rental: r, state };
     });
-  }, [rentals, categories, now]);
+  }, [rentals, dailyRentals, now]);
 
   const counts = useMemo(() => {
     return {
@@ -222,6 +225,10 @@ export const RentalDashboard: React.FC<Props> = ({
           )}
         </div>
 
+        {dailyRentals.length > 0 && (
+          <DailyBubbles rentals={dailyRentals} categories={categories} units={units} />
+        )}
+
         <div role="group" aria-label="Filtrar por estado" className="flex flex-wrap items-center gap-1.5">
           {FILTERS.map(({ id, label, Icon, active, idle }) => {
             const n = id === 'all' ? counts.all : counts[id];
@@ -271,14 +278,14 @@ export const RentalDashboard: React.FC<Props> = ({
       {filteredItems.length === 0 ? (
         <div className="py-14 text-center rounded-[28px] bg-white/95 border border-black/[0.05] p-6 flex flex-col items-center justify-center shadow-[0_8px_30px_rgb(0,0,0,0.04)]">
           <h3 className="text-base font-bold text-eco-dark mb-1">
-            {rentals.length === 0 ? 'No hay alquileres activos' : 'No hay resultados'}
+            {classifiedRentals.length === 0 ? 'No hay alquileres activos' : 'No hay resultados'}
           </h3>
           <p className="text-sm text-eco-creamDark max-w-xs mb-5">
-            {rentals.length === 0
+            {classifiedRentals.length === 0
               ? 'Todas las unidades están en base, listas para salir.'
               : 'Probá con otro filtro o búsqueda.'}
           </p>
-          {rentals.length === 0 && (
+          {classifiedRentals.length === 0 && (
             <button
               onClick={onOpenNewRental}
               className="px-6 py-3 rounded-full bg-eco-dark text-white font-bold text-xs tracking-wide shadow-md active:scale-95 transition-all flex items-center gap-2 hover:bg-eco-forestLight"

@@ -14,7 +14,9 @@ export function isDailyRental(rental: Rental, category?: Category): boolean {
     rental.notes?.includes('[ALQUILER_DIA]') ||
       category?.pricingMode === 'daily' ||
       rental.categoryId === 'c-sombrilla' ||
-      rental.categoryId === 'c-reposera'
+      rental.categoryId === 'c-reposera' ||
+      rental.categoryId === 'c-remo' ||
+      rental.categoryId === 'c-chaleco'
   );
 }
 
