@@ -42,7 +42,7 @@ export const Bubble: React.FC<Props> = ({ label, placement, align, className = '
       ref={ref}
       role="group"
       aria-label={label}
-      className={`absolute z-20 scroll-my-4 rounded-[20px] bg-white border border-black/[0.08] shadow-[0_12px_36px_rgb(0,0,0,0.22)] bubble-in ${position} ${
+      className={`absolute z-40 scroll-my-4 rounded-[20px] bg-white border border-black/[0.08] shadow-[0_12px_36px_rgb(0,0,0,0.22)] bubble-in ${position} ${
         placement === 'arriba' ? 'bottom-full mb-3' : 'top-full mt-3'
       } ${className}`}
     >
