@@ -3,7 +3,10 @@ import { Rental, Category, Unit } from '../types';
 import { RentalCard } from './RentalCard';
 import { isRentalWaitingStart, isDailyRental } from '../hooks/useRentalTimer';
 import { useSharedNow } from '../hooks/useSharedNow';
-import { IconSearch, IconPlus } from './EcoIcons';
+import { IconSearch, IconPlus, IconMinus } from './EcoIcons';
+import { RecentTickets, confirmCancelTicket } from './RecentTickets';
+import { dataService, type RecentTicket } from '../services/dataService';
+import { uiFeedback } from '../services/uiFeedback';
 import { AlertTriangle, Pause, Timer, CheckCircle2, type LucideIcon } from 'lucide-react';
 
 type FilterId = 'all' | 'waiting' | 'green' | 'yellow' | 'red';
@@ -65,6 +68,15 @@ export const RentalDashboard: React.FC<Props> = ({
 }) => {
   const [search, setSearch] = useState<string>('');
   const [filterState, setFilterState] = useState<FilterId>('all');
+  const [isChoosingCancel, setIsChoosingCancel] = useState(false);
+  const recentVehicles = dataService.getRecentVehicleRentals();
+
+  const handleCancelVehicle = async (ticket: RecentTicket) => {
+    setIsChoosingCancel(false);
+    if (!(await confirmCancelTicket(ticket.numero, ticket))) return;
+    dataService.cancelRental(ticket.id);
+    uiFeedback.toast(`${ticket.numero} anulado.`, 'info');
+  };
 
   const now = useSharedNow(rentals.length > 0);
 
@@ -170,15 +182,44 @@ export const RentalDashboard: React.FC<Props> = ({
     <div className="space-y-5 pb-36 lg:pb-24">
       {/* Estado de la pista: cada número filtra la lista */}
       <div className="bg-white/95 rounded-[28px] p-3.5 sm:p-4 border border-black/[0.05] shadow-[0_8px_30px_rgb(0,0,0,0.04)] space-y-3">
-        <div className="flex items-baseline justify-between gap-3 px-1">
-          <h2 className="text-lg sm:text-2xl font-bold tracking-tight text-eco-dark">
-            {counts.all === 0
-              ? 'Nadie en pista'
-              : `${counts.all} ${counts.all === 1 ? 'alquiler en pista' : 'alquileres en pista'}`}
-          </h2>
-          <p className="text-xs sm:text-sm font-medium text-eco-creamDark shrink-0">
-            {fleetStats.availableUnits} libres de {fleetStats.totalUnits}
-          </p>
+        <div className="flex items-center justify-between gap-3 px-1">
+          <div className="min-w-0">
+            <h2 className="text-lg sm:text-2xl font-bold tracking-tight text-eco-dark">
+              {counts.all === 0
+                ? 'Nadie en pista'
+                : `${counts.all} ${counts.all === 1 ? 'alquiler en pista' : 'alquileres en pista'}`}
+            </h2>
+            <p className="text-xs sm:text-sm font-medium text-eco-creamDark">
+              {fleetStats.availableUnits} libres de {fleetStats.totalUnits}
+            </p>
+          </div>
+          {recentVehicles.length > 0 && (
+            <div className="relative shrink-0">
+              <button
+                type="button"
+                onClick={() => setIsChoosingCancel((open) => !open)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') setIsChoosingCancel(false);
+                }}
+                aria-expanded={isChoosingCancel}
+                aria-label="Anular un alquiler"
+                className="min-h-[44px] px-4 rounded-2xl bg-eco-surface hover:bg-[#EAE4D3] border border-black/[0.08] text-eco-dark text-sm font-black active:scale-95 transition-all flex items-center gap-1.5"
+              >
+                <IconMinus className="w-4 h-4" />
+                <span>Anular</span>
+              </button>
+              {isChoosingCancel && (
+                <RecentTickets
+                  itemLabel="Alquileres"
+                  tickets={recentVehicles}
+                  placement="abajo"
+                  align="derecha"
+                  onChoose={(ticket) => void handleCancelVehicle(ticket)}
+                  onClose={() => setIsChoosingCancel(false)}
+                />
+              )}
+            </div>
+          )}
         </div>
 
         <div role="group" aria-label="Filtrar por estado" className="flex flex-wrap items-center gap-1.5">

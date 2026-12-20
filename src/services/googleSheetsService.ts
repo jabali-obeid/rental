@@ -160,9 +160,34 @@ function mapPaymentColumns(method: Rental['paymentMethod']): { ef: string; mp: s
   return { ef: '', mp: 'mp' };
 }
 
-async function sendToAppsScript(
+/** Último envío en curso de cada alquiler o venta */
+const pendingByRow = new Map<string, Promise<boolean>>();
+
+/**
+ * Los envíos de una misma fila salen de a uno y en orden: si se toca rápido +1 y −1, o se cambia
+ * dos veces el medio de pago, el Excel tiene que quedar con lo último y no con lo que llegó último.
+ */
+function sendToAppsScript(
   payload: Record<string, unknown>,
   options: { allowInLocalMode?: boolean } = {}
+): Promise<boolean> {
+  const rowId = typeof payload.rentalId === 'string' ? payload.rentalId : '';
+  if (!rowId) return postToAppsScript(payload, options);
+
+  const previous = pendingByRow.get(rowId);
+  const current = previous
+    ? previous.then(() => postToAppsScript(payload, options))
+    : postToAppsScript(payload, options);
+  pendingByRow.set(rowId, current);
+  void current.then(() => {
+    if (pendingByRow.get(rowId) === current) pendingByRow.delete(rowId);
+  });
+  return current;
+}
+
+async function postToAppsScript(
+  payload: Record<string, unknown>,
+  options: { allowInLocalMode?: boolean }
 ): Promise<boolean> {
   const url = getGoogleSheetsWebhookUrl();
   if (!url) return false;
@@ -299,6 +324,25 @@ export const googleSheetsService = {
     });
   },
 
+  /** Cambio de medio de pago desde la caja: corrige solo las celdas de ef / mp de esa fila */
+  syncPaymentMethod(params: {
+    id: string;
+    sheetName: string;
+    paymentMethod: Rental['paymentMethod'];
+    amount: number;
+  }): void {
+    if (!isGoogleSheetsConfigured() || !params.id) return;
+    const { ef, mp } = mapPaymentColumns(params.paymentMethod);
+    void sendToAppsScript({
+      action: 'update_payment',
+      rentalId: params.id,
+      sheetName: params.sheetName,
+      monto: params.amount,
+      ef,
+      mp,
+    });
+  },
+
   syncRentalCancel(rental: Rental, category?: Category): void {
     if (!isGoogleSheetsConfigured()) return;
     const target = resolveSheetTarget(category, rental);
@@ -358,6 +402,7 @@ export const googleSheetsService = {
     id: string;
     tipo: 'Bungee' | 'Palestra';
     cantidad: number;
+    anulados: number;
     numeroInicio: number | null;
     ultimoNumero: number | null;
     createdAt: string;
@@ -370,7 +415,9 @@ export const googleSheetsService = {
       tipo: params.tipo,
       resumen: true,
       fecha: formatDateDDMM(params.createdAt),
-      nombre: `Cierre del día (${params.cantidad} ${params.tipo === 'Bungee' ? 'bungee' : 'palestra'}${params.cantidad === 1 ? '' : 's'})`,
+      nombre: `Cierre del día (${params.cantidad} ${params.tipo === 'Bungee' ? 'bungee' : 'palestra'}${params.cantidad === 1 ? '' : 's'}${
+        params.anulados ? `, ${params.anulados} ${params.anulados === 1 ? 'anulado' : 'anulados'}` : ''
+      })`,
       numInicio: params.numeroInicio ?? '',
       numFin: params.ultimoNumero ?? '',
       cant: params.cantidad,

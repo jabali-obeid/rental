@@ -138,6 +138,8 @@ export interface DailyTicketCounters {
   palestra: number;
   aguaCaliente: number;
   bolsaCelular: number;
+  /** Anulados que no eran el último: ya no cuentan como vendidos, pero su número no se repite */
+  anulados?: Partial<Record<QuickItemKey, number>>;
   updatedAt: string;
 }
 

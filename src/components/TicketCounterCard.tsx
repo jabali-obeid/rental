@@ -12,6 +12,9 @@ interface TicketCounterCardProps {
   isChoosingPayment?: boolean;
   /** Burbuja de medio de pago, pegada al botón +1 */
   children?: React.ReactNode;
+  isChoosingTicket?: boolean;
+  /** Burbuja con los últimos tickets, pegada al botón −1 */
+  recentTickets?: React.ReactNode;
 }
 
 const TOTAL_TICKS = 40;
@@ -29,6 +32,8 @@ export const TicketCounterCard: React.FC<TicketCounterCardProps> = ({
   onDecrement,
   isChoosingPayment = false,
   children,
+  isChoosingTicket = false,
+  recentTickets,
 }) => {
   const center = 100;
   const tickOuterR = 90;
@@ -109,16 +114,20 @@ export const TicketCounterCard: React.FC<TicketCounterCardProps> = ({
 
       {/* Bottom -1 / +1 Tactile Action Buttons */}
       <div className="grid grid-cols-2 gap-2.5">
-        <button
-          type="button"
-          onClick={onDecrement}
-          disabled={count === 0}
-          aria-label={`Restar 1 ticket de ${title}`}
-          className="min-h-[48px] rounded-2xl bg-eco-surface hover:bg-[#EAE4D3] border border-black/[0.08] text-eco-dark font-black text-base shadow-sm active:scale-95 transition-all flex items-center justify-center gap-1.5 disabled:opacity-35 disabled:pointer-events-none"
-        >
-          <IconMinus className="w-4 h-4" />
-          <span>1</span>
-        </button>
+        <div className="relative">
+          <button
+            type="button"
+            onClick={onDecrement}
+            disabled={count === 0}
+            aria-label={`Anular un ticket de ${title}`}
+            aria-expanded={isChoosingTicket}
+            className="w-full min-h-[48px] rounded-2xl bg-eco-surface hover:bg-[#EAE4D3] border border-black/[0.08] text-eco-dark font-black text-base shadow-sm active:scale-95 transition-all flex items-center justify-center gap-1.5 disabled:opacity-35 disabled:pointer-events-none"
+          >
+            <IconMinus className="w-4 h-4" />
+            <span>1</span>
+          </button>
+          {recentTickets}
+        </div>
 
         <div className="relative">
           <button

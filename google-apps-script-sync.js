@@ -50,6 +50,9 @@ function doPost(e) {
           deleteBoxRow(boxRow);
           return jsonResponse({ ok: true, action: 'delete', box: boxRow.box.title || boxRow.box.sheet, row: boxRow.row });
         }
+        if (data.action === 'update_payment') {
+          return jsonResponse(updateBoxPayment(boxRow, data));
+        }
         // Terminar / cambiar horario no aplica a los cuadros de tickets y ventas
         return jsonResponse({ ok: true, action: data.action, box: boxRow.box.title || boxRow.box.sheet, skipped: true });
       }
@@ -73,6 +76,16 @@ function doPost(e) {
       found.sheet.getRange(found.rowIdx, 1, 1, 8).deleteCells(SpreadsheetApp.Dimension.ROWS);
       found.sheet.getRange(found.rowIdx, ID_COL, 1, 1).deleteCells(SpreadsheetApp.Dimension.ROWS);
       return jsonResponse({ ok: true, action: 'delete', row: found.rowIdx, sheet: found.sheet.getName() });
+    }
+
+    // Medio de pago corregido desde la caja: solo las columnas ef (G) y mp (H)
+    if (data.action === 'update_payment') {
+      const paid = findRentalAcrossSheets(ss, sheet, data.rentalId);
+      if (!paid) {
+        return jsonResponse({ ok: false, error: 'No se encontró rentalId para cambiar el pago: ' + data.rentalId });
+      }
+      paid.sheet.getRange(paid.rowIdx, 7, 1, 2).setValues([[data.ef || '', data.mp || '']]);
+      return jsonResponse({ ok: true, action: 'update_payment', row: paid.rowIdx, sheet: paid.sheet.getName() });
     }
 
     if (!sheet) {
@@ -478,6 +491,31 @@ function findBoxRowById(ss, rentalId) {
     }
   }
   return null;
+}
+
+/** Columnas de cada cuadro que dicen cómo se pagó (posición dentro del cuadro) */
+const PAYMENT_OFFSETS = {
+  bungee: [6, 7],
+  palestra: [6, 7],
+  lancha: [6],
+  rafting: [6],
+  reposera: [6],
+  sombrilla: [6],
+  funda: [3],
+  agua: [2, 3], // acá la plata va en la columna EF o en la MP
+};
+
+/** Cambia el medio de pago de una fila ya anotada, sin tocar lo demás */
+function updateBoxPayment(found, data) {
+  const fields = found.box.fill(boxData(data));
+  PAYMENT_OFFSETS[found.box.key].forEach(function (o) {
+    const cell = found.loc.sheet.getRange(found.row, found.loc.col + o);
+    if (cell.getFormula()) return;
+    const value = fields[o] === undefined || fields[o] === null ? '' : fields[o];
+    cell.setValue(value);
+    if (typeof value === 'number') cell.setNumberFormat('"$ "#,##0.00');
+  });
+  return { ok: true, action: 'update_payment', box: found.box.title || found.box.sheet, row: found.row };
 }
 
 function deleteBoxRow(found) {

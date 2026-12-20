@@ -315,15 +315,18 @@ export const RentalCard: React.FC<Props> = React.memo(({
             type="button"
             aria-label="Cancelar salida y liberar unidad"
             onClick={async () => {
+              const isTicket = isBungee || isPalestra;
               const confirmed = await uiFeedback.confirm({
-                title: 'Cancelar salida pendiente',
-                message: `¿Cancelar este alquiler pendiente de ${rental.customerName} y liberar la unidad ${unitCode}?`,
-                confirmLabel: 'Sí, cancelar',
+                title: isTicket ? `Anular ${rental.customerName}` : 'Cancelar salida pendiente',
+                message: isTicket
+                  ? `Se sacan $${rental.totalPrice.toLocaleString('es-AR')} (${rental.paymentMethod}) de la caja y se borra del Excel. Acordate de devolverle la plata.`
+                  : `¿Cancelar este alquiler pendiente de ${rental.customerName} y liberar la unidad ${unitCode}?`,
+                confirmLabel: isTicket ? 'Sí, anular' : 'Sí, cancelar',
                 destructive: true,
               });
               if (confirmed) {
                 dataService.cancelRental(rental.id);
-                uiFeedback.toast(`Unidad ${unitCode} liberada.`, 'info');
+                uiFeedback.toast(isTicket ? `${rental.customerName} anulado.` : `Unidad ${unitCode} liberada.`, 'info');
               }
             }}
             title="Cancelar salida y liberar unidad"

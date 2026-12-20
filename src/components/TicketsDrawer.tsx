@@ -7,6 +7,7 @@ import {
   raftingTotal,
   lanchaTotal,
   type ParkTicketType,
+  type RecentTicket,
   lanchaSena,
   LANCHA_PRICE_NINO,
   LANCHA_SENA_NINO,
@@ -18,6 +19,7 @@ import { uiFeedback } from '../services/uiFeedback';
 import { useDialogA11y } from '../hooks/useDialogA11y';
 import { TicketCounterCard } from './TicketCounterCard';
 import { PaymentChoice, PAYMENT_OPTIONS } from './PaymentChoice';
+import { RecentTickets, confirmCancelTicket } from './RecentTickets';
 
 interface TicketsDrawerProps {
   counters: DailyTicketCounters;
@@ -94,6 +96,8 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
   const [isOpen, setIsOpen] = useState(false);
   // +1 tocado: falta elegir cómo pagó (todavía no se sumó nada)
   const [choosingPaymentFor, setChoosingPaymentFor] = useState<QuickItemKey | null>(null);
+  // −1 tocado: falta elegir cuál de los últimos se anula
+  const [choosingTicketFor, setChoosingTicketFor] = useState<QuickItemKey | ActivityLabel | null>(null);
   // Medio de pago del cuadro de rafting / lancha
   const [activityPayment, setActivityPayment] = useState<PaymentMethod>('efectivo');
   const titleId = useId();
@@ -117,13 +121,16 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
     // Escape cierra primero el cuadro del monto, después el panel
     if (activitySale) closeActivitySale();
     else if (choosingPaymentFor) setChoosingPaymentFor(null);
+    else if (choosingTicketFor) setChoosingTicketFor(null);
     else setIsOpen(false);
   });
   const swipeStartXRef = useRef<number | null>(null);
 
   // Al cerrar el panel no dejar un menú abierto para la próxima
   useEffect(() => {
-    if (!isOpen) setChoosingPaymentFor(null);
+    if (isOpen) return;
+    setChoosingPaymentFor(null);
+    setChoosingTicketFor(null);
   }, [isOpen]);
 
   const totalToday =
@@ -179,6 +186,7 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
   const openActivitySale = (label: ActivityLabel) => {
     closeActivitySale();
     setChoosingPaymentFor(null);
+    setChoosingTicketFor(null);
     setActivitySale(label);
   };
 
@@ -230,13 +238,47 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
     closeActivitySale();
   };
 
-  const togglePaymentMenu = (item: QuickItemKey) =>
+  const togglePaymentMenu = (item: QuickItemKey) => {
+    setChoosingTicketFor(null);
     setChoosingPaymentFor((cur) => (cur === item ? null : item));
-
-  const handleRemoveOne = (item: QuickItemKey) => {
-    setChoosingPaymentFor(null);
-    dataService.adjustTicketCounter(item, -1);
   };
+
+  const toggleTicketMenu = (item: QuickItemKey) => {
+    setChoosingPaymentFor(null);
+    // Ventas sin cobro (precio en $0): no hay lista para elegir, se resta la última
+    if (dataService.getRecentTickets(item).length === 0) {
+      dataService.adjustTicketCounter(item, -1);
+      return;
+    }
+    setChoosingTicketFor((cur) => (cur === item ? null : item));
+  };
+
+  const toggleActivityMenu = (label: ActivityLabel) => {
+    setChoosingPaymentFor(null);
+    setChoosingTicketFor((cur) => (cur === label ? null : label));
+  };
+
+  const confirmCancel = async (name: string, ticket: RecentTicket, cancel: () => void) => {
+    setChoosingTicketFor(null);
+    if (!(await confirmCancelTicket(name, ticket))) return;
+    cancel();
+    uiFeedback.toast(`${name} anulado.`, 'info');
+  };
+
+  const renderTicketMenu = (item: QuickItemKey, placement: 'arriba' | 'abajo') =>
+    choosingTicketFor === item && (
+      <RecentTickets
+        itemLabel={QUICK_ITEM_LABELS[item]}
+        tickets={dataService.getRecentTickets(item)}
+        placement={placement}
+        onChoose={(ticket) =>
+          void confirmCancel(`${QUICK_ITEM_LABELS[item]} ${ticket.numero}`, ticket, () =>
+            dataService.cancelTicket(ticket.id)
+          )
+        }
+        onClose={() => setChoosingTicketFor(null)}
+      />
+    );
 
   const handleChoosePayment = (item: QuickItemKey, method: PaymentMethod) => {
     setChoosingPaymentFor(null);
@@ -392,16 +434,20 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
               </div>
 
               <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  disabled={counters.aguaCaliente === 0}
-                  onClick={() => handleRemoveOne('aguaCaliente')}
-                  aria-label="Restar 1 Agua Caliente"
-                  className="min-w-[48px] min-h-[46px] rounded-2xl bg-eco-surface hover:bg-[#EAE4D3] border border-black/[0.08] text-eco-dark font-black text-sm active:scale-95 transition-all flex items-center justify-center gap-1 disabled:opacity-35 disabled:pointer-events-none"
-                >
-                  <IconMinus className="w-3.5 h-3.5" />
-                  <span>1</span>
-                </button>
+                <div className="relative">
+                  <button
+                    type="button"
+                    disabled={counters.aguaCaliente === 0}
+                    onClick={() => toggleTicketMenu('aguaCaliente')}
+                    aria-expanded={choosingTicketFor === 'aguaCaliente'}
+                    aria-label="Anular una venta de Agua Caliente"
+                    className="min-w-[48px] min-h-[46px] rounded-2xl bg-eco-surface hover:bg-[#EAE4D3] border border-black/[0.08] text-eco-dark font-black text-sm active:scale-95 transition-all flex items-center justify-center gap-1 disabled:opacity-35 disabled:pointer-events-none"
+                  >
+                    <IconMinus className="w-3.5 h-3.5" />
+                    <span>1</span>
+                  </button>
+                  {renderTicketMenu('aguaCaliente', 'abajo')}
+                </div>
                 <div className="relative flex-1">
                   <button
                     type="button"
@@ -442,16 +488,20 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
               </div>
 
               <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  disabled={counters.bolsaCelular === 0}
-                  onClick={() => handleRemoveOne('bolsaCelular')}
-                  aria-label="Restar 1 Funda"
-                  className="min-w-[48px] min-h-[46px] rounded-2xl bg-eco-surface hover:bg-[#EAE4D3] border border-black/[0.08] text-eco-dark font-black text-sm active:scale-95 transition-all flex items-center justify-center gap-1 disabled:opacity-35 disabled:pointer-events-none"
-                >
-                  <IconMinus className="w-3.5 h-3.5" />
-                  <span>1</span>
-                </button>
+                <div className="relative">
+                  <button
+                    type="button"
+                    disabled={counters.bolsaCelular === 0}
+                    onClick={() => toggleTicketMenu('bolsaCelular')}
+                    aria-expanded={choosingTicketFor === 'bolsaCelular'}
+                    aria-label="Anular una venta de Funda"
+                    className="min-w-[48px] min-h-[46px] rounded-2xl bg-eco-surface hover:bg-[#EAE4D3] border border-black/[0.08] text-eco-dark font-black text-sm active:scale-95 transition-all flex items-center justify-center gap-1 disabled:opacity-35 disabled:pointer-events-none"
+                  >
+                    <IconMinus className="w-3.5 h-3.5" />
+                    <span>1</span>
+                  </button>
+                  {renderTicketMenu('bolsaCelular', 'abajo')}
+                </div>
                 <div className="relative flex-1">
                   <button
                     type="button"
@@ -476,25 +526,55 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
               </span>
               <span className="text-xs font-semibold text-[#166534]">Ponés cuánto se pagó</span>
             </div>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="space-y-2">
               {(
                 [
                   { label: 'Paseo en lancha', Icon: Sailboat },
                   { label: 'Rafting', Icon: Waves },
                 ] as const
-              ).map(({ label, Icon }) => (
-                <button
-                  key={label}
-                  type="button"
-                  onClick={() => openActivitySale(label)}
-                  className="min-h-[76px] px-3 py-3 rounded-[20px] bg-white hover:bg-eco-surface border border-black/[0.08] shadow-[0_8px_24px_rgb(0,0,0,0.04)] text-eco-dark flex flex-col items-start justify-between gap-2 text-left active:scale-[0.98] transition-all"
-                >
-                  <span className="w-8 h-8 rounded-xl bg-eco-dark text-eco-accent flex items-center justify-center">
-                    <Icon className="w-4 h-4" aria-hidden="true" />
-                  </span>
-                  <span className="text-sm font-black leading-tight">{label}</span>
-                </button>
-              ))}
+              ).map(({ label, Icon }) => {
+                const recentSales = dataService.getRecentActivitySales(label);
+                return (
+                  <div key={label} className="flex items-center gap-2">
+                    <div className="relative">
+                      <button
+                        type="button"
+                        disabled={recentSales.length === 0}
+                        onClick={() => toggleActivityMenu(label)}
+                        aria-expanded={choosingTicketFor === label}
+                        aria-label={`Anular un cobro de ${label}`}
+                        className="min-w-[48px] min-h-[56px] rounded-2xl bg-eco-surface hover:bg-[#EAE4D3] border border-black/[0.08] text-eco-dark font-black text-sm active:scale-95 transition-all flex items-center justify-center gap-1 disabled:opacity-35 disabled:pointer-events-none"
+                      >
+                        <IconMinus className="w-3.5 h-3.5" />
+                        <span>1</span>
+                      </button>
+                      {choosingTicketFor === label && (
+                        <RecentTickets
+                          itemLabel={label}
+                          tickets={recentSales}
+                          placement="abajo"
+                          onChoose={(ticket) =>
+                            void confirmCancel(`${label} de ${ticket.numero}`, ticket, () =>
+                              void dataService.deleteCashMovement(ticket.id)
+                            )
+                          }
+                          onClose={() => setChoosingTicketFor(null)}
+                        />
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => openActivitySale(label)}
+                      className="flex-1 min-h-[56px] px-3 rounded-2xl bg-white hover:bg-eco-surface border border-black/[0.08] shadow-[0_8px_24px_rgb(0,0,0,0.04)] text-eco-dark flex items-center gap-2.5 text-left active:scale-[0.98] transition-all"
+                    >
+                      <span className="w-8 h-8 rounded-xl bg-eco-dark text-eco-accent flex items-center justify-center shrink-0">
+                        <Icon className="w-4 h-4" aria-hidden="true" />
+                      </span>
+                      <span className="text-sm font-black leading-tight">{label}</span>
+                    </button>
+                  </div>
+                );
+              })}
             </div>
           </div>
 
@@ -512,7 +592,9 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
               count={counters.bungee}
               price={prices.bungee}
               onIncrement={() => togglePaymentMenu('bungee')}
-              onDecrement={() => handleRemoveOne('bungee')}
+              onDecrement={() => toggleTicketMenu('bungee')}
+              isChoosingTicket={choosingTicketFor === 'bungee'}
+              recentTickets={renderTicketMenu('bungee', 'arriba')}
               isChoosingPayment={choosingPaymentFor === 'bungee'}
             >
               {renderPaymentMenu('bungee', 'arriba')}
@@ -521,7 +603,7 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
             <TicketStartInput
               type="bungee"
               label="Primer ticket de bungee"
-              count={counters.bungee}
+              count={counters.bungee + (counters.anulados?.bungee ?? 0)}
               updatedAt={counters.updatedAt}
             />
 
@@ -531,7 +613,9 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
               count={counters.palestra}
               price={prices.palestra}
               onIncrement={() => togglePaymentMenu('palestra')}
-              onDecrement={() => handleRemoveOne('palestra')}
+              onDecrement={() => toggleTicketMenu('palestra')}
+              isChoosingTicket={choosingTicketFor === 'palestra'}
+              recentTickets={renderTicketMenu('palestra', 'arriba')}
               isChoosingPayment={choosingPaymentFor === 'palestra'}
             >
               {renderPaymentMenu('palestra', 'arriba')}
@@ -540,7 +624,7 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
             <TicketStartInput
               type="palestra"
               label="Primer ticket de palestra"
-              count={counters.palestra}
+              count={counters.palestra + (counters.anulados?.palestra ?? 0)}
               updatedAt={counters.updatedAt}
             />
           </div>

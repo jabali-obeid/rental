@@ -1,6 +1,6 @@
 import { Category, Unit, Rental, CashMovement, CashShiftSummary, RentalCategoryBreakdownItem, UnitStatus, DailyClosing, Reservation, PaymentMethod, DailyTicketCounters, TicketPrices, QuickItemKey } from '../types';
 import { getSupabase, isSupabaseConfigured } from './supabaseClient';
-import { googleSheetsService, inferSheetNameFromText } from './googleSheetsService';
+import { googleSheetsService, inferSheetNameFromText, resolveSheetTarget } from './googleSheetsService';
 import {
   STORAGE_KEY_CATEGORIES,
   STORAGE_KEY_UNITS,
@@ -76,6 +76,31 @@ export function lanchaSena(adultos: number, ninos = 0): number {
 
 export function raftingTotal(pax: number, traslado: boolean): number {
   return Math.max(0, Math.round(pax)) * (traslado ? RAFTING_PRICE_CON_TRASLADO : RAFTING_PRICE_SIN_TRASLADO);
+}
+
+/** Ticket o venta rápida de hoy, para elegir cuál anular */
+export interface RecentTicket {
+  /** Id del cobro en la caja; en los vehículos, el del alquiler */
+  id: string;
+  numero: string;
+  createdAt: string;
+  paymentMethod: PaymentMethod;
+  amount: number;
+  /** Solo en lo que tiene turno o reloj */
+  estado?: 'espera' | 'curso' | 'terminado';
+}
+
+const QUICK_ITEM_CATEGORIES: Record<QuickItemKey, string[]> = {
+  bungee: ['Bungee'],
+  palestra: ['Palestra'],
+  aguaCaliente: ['Agua Caliente'],
+  bolsaCelular: ['Funda', 'Bolsa para Celular'],
+};
+
+/** "Ticket Bungee #4 ($15.000)" -> 4 */
+function ticketNumberOf(movement: CashMovement): number | null {
+  const match = movement.description.match(/#(\d+)/);
+  return match ? Number(match[1]) : null;
 }
 
 class DataService {
@@ -702,7 +727,10 @@ class DataService {
     if (updatedRental) {
       this.pushRentalToSupabase(updatedRental);
       const cat = this.getCategories().find((c) => c.id === updatedRental!.categoryId);
-      googleSheetsService.syncRentalFinish(updatedRental, cat);
+      googleSheetsService.syncRentalFinish(
+        { ...updatedRental, paymentMethod: this.getSheetPaymentMethod(updatedRental) },
+        cat
+      );
     }
     this.notify();
   }
@@ -711,6 +739,13 @@ class DataService {
     const rentals = this.getRentals();
     const target = rentals.find((r) => r.id === rentalId);
     if (!target) return;
+
+    // Los tickets de parque comparten id con su cobro: hay que sacar también la plata y el contador
+    if (isParkTicketRental(target) && this.cancelTicket(rentalId)) return;
+
+    // Se miran antes de tocar nada: después del cambio ya no figuran
+    const reservationPayment = this.getReservationPayment(target);
+    const batchBefore = this.getBatchRentals(target);
 
     let updatedRental: Rental | undefined;
     const updatedRentals = rentals.map((r) => {
@@ -787,10 +822,77 @@ class DataService {
 
     if (updatedRental) {
       this.pushRentalToSupabase(updatedRental);
-      const cat = this.getCategories().find((c) => c.id === updatedRental!.categoryId);
-      googleSheetsService.syncRentalCancel(updatedRental, cat);
+      if (batchBefore.length > 1) {
+        this.rewriteBatchRow(target, batchBefore);
+      } else {
+        const cat = this.getCategories().find((c) => c.id === updatedRental!.categoryId);
+        googleSheetsService.syncRentalCancel(updatedRental, cat);
+      }
     }
+    // El cobro de una reserva no está enlazado al alquiler: hay que sacarlo aparte
+    if (reservationPayment) void this.deleteCashMovement(reservationPayment.id);
     this.notify();
+  }
+
+  /** Cobro anticipado de un alquiler que salió de una reserva */
+  private getReservationPayment(rental: Rental): CashMovement | undefined {
+    if (!rental.notes?.includes('Despachado de reserva anticipada')) return undefined;
+    const prefix = `Reserva ${this.getUnitCode(rental.unitId)} - ${rental.customerName} (`;
+    return this.getCashMovements().find(
+      (m) => m.category === 'Reserva Anticipada' && m.description.startsWith(prefix)
+    );
+  }
+
+  /**
+   * Se anuló un vehículo de un grupo: el grupo comparte una sola fila del Excel, así que
+   * se borra y se vuelve a anotar con los que quedan.
+   */
+  private rewriteBatchRow(cancelled: Rental, batch: Rental[]): void {
+    const oldLead = batch.find((r) => r.notes?.includes('[BATCH_TOTAL:')) ?? batch[0];
+    const remaining = batch.filter((r) => r.id !== cancelled.id);
+    const newLeadId = remaining.some((r) => r.id === oldLead.id) ? oldLead.id : remaining[0].id;
+    const total = remaining.reduce((sum, r) => sum + r.basePrice, 0);
+
+    let newLead: Rental | undefined;
+    const rentals = this.getRentals().map((r) => {
+      if (r.id !== newLeadId) return r;
+      newLead = {
+        ...r,
+        notes: (r.notes || '').replace(/\[BATCH_(TOTAL:\d+|MEMBER)\]/, `[BATCH_TOTAL:${total}]`),
+      };
+      return newLead;
+    });
+    if (!newLead) return;
+    localStorage.setItem(STORAGE_KEY_RENTALS, JSON.stringify(rentals));
+    this.pushRentalToSupabase(newLead);
+
+    const category = this.getCategories().find((c) => c.id === newLead!.categoryId);
+    const row = { ...newLead, paymentMethod: this.getSheetPaymentMethod(newLead) };
+    googleSheetsService.syncRentalCancel(oldLead, category);
+    googleSheetsService.syncRentalCreate(row, category, remaining.length, total);
+    if (row.status === 'finalizado') googleSheetsService.syncRentalFinish(row, category);
+  }
+
+  /** Últimos vehículos que están en pista, del más nuevo al más viejo, para elegir cuál anular */
+  public getRecentVehicleRentals(limit = 5): RecentTicket[] {
+    const movements = this.getCashMovements();
+    return this.getActiveRentals()
+      .filter((r) => !isParkTicketRental(r))
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+      .slice(0, limit)
+      .map((r) => {
+        const payments = movements.filter((m) => m.rentalId === r.id);
+        const reservation = this.getReservationPayment(r);
+        if (reservation) payments.push(reservation);
+        return {
+          id: r.id,
+          numero: `${this.getUnitCode(r.unitId)} · ${r.customerName}`,
+          createdAt: r.createdAt,
+          paymentMethod: payments[0]?.paymentMethod ?? r.paymentMethod,
+          amount: payments.reduce((sum, m) => sum + m.amount, 0),
+          estado: r.notes?.includes('[ESPERANDO_INICIO]') ? ('espera' as const) : ('curso' as const),
+        };
+      });
   }
 
   // Cash Movements
@@ -1117,10 +1219,81 @@ class DataService {
     localStorage.setItem(STORAGE_KEY_CASH, JSON.stringify(movements));
 
     if (updatedItem) {
+      this.applyPaymentMethodToRental(updatedItem);
       await this.pushCashToSupabase(updatedItem);
     }
 
     this.notify();
+  }
+
+  /** Lleva el medio de pago corregido en la caja al alquiler y a su fila del Excel */
+  private applyPaymentMethodToRental(movement: CashMovement): void {
+    // La mora y los gastos no tienen fila propia en la planilla de alquileres
+    if (movement.type !== 'ingreso_alquiler') return;
+
+    // Los tickets de parque usan el mismo id para el cobro y para la tarjeta
+    const rentalId = movement.rentalId || movement.id;
+    let rental: Rental | undefined;
+    const rentals = this.getRentals().map((r) => {
+      if (r.id !== rentalId) return r;
+      rental = { ...r, paymentMethod: movement.paymentMethod };
+      return rental;
+    });
+
+    if (!rental) {
+      googleSheetsService.syncPaymentMethod({
+        id: rentalId,
+        sheetName: inferSheetNameFromText(`${movement.category} ${movement.description}`),
+        paymentMethod: movement.paymentMethod,
+        amount: movement.amount,
+      });
+      return;
+    }
+
+    localStorage.setItem(STORAGE_KEY_RENTALS, JSON.stringify(rentals));
+    // Solo esta columna: subir el alquiler entero podría pisar una devolución hecha en otro aparato
+    const supabase = getSupabase();
+    if (supabase && movement.rentalId) {
+      void supabase
+        .from('rentals')
+        .update({ payment_method: movement.paymentMethod })
+        .eq('id', rentalId)
+        .then(({ error }) => {
+          if (error) console.warn('Supabase rental payment method warning:', error);
+        });
+    }
+
+    const group = this.getBatchRentals(rental);
+    const rowRental = group.find((r) => r.notes?.includes('[BATCH_TOTAL:')) ?? rental;
+    const category = this.getCategories().find((c) => c.id === rowRental.categoryId);
+    googleSheetsService.syncPaymentMethod({
+      id: rowRental.id,
+      sheetName: resolveSheetTarget(category, rowRental).sheetName,
+      paymentMethod: this.getSheetPaymentMethod(rowRental),
+      amount: movement.amount,
+    });
+  }
+
+  /** Vehículos que salieron juntos: en el Excel comparten una sola fila */
+  private getBatchRentals(rental: Rental): Rental[] {
+    const isBatch = (r: Rental) => /\[BATCH_(TOTAL:|MEMBER\])/.test(r.notes || '');
+    if (!isBatch(rental)) return [rental];
+    const createdAt = new Date(rental.createdAt).getTime();
+    return this.getRentals().filter(
+      (r) =>
+        isBatch(r) &&
+        r.status !== 'cancelado' &&
+        r.customerName === rental.customerName &&
+        r.categoryId === rental.categoryId &&
+        Math.abs(new Date(r.createdAt).getTime() - createdAt) < 3000
+    );
+  }
+
+  /** Medio de pago para la fila del Excel: si el grupo pagó parte en efectivo, va como mixto */
+  private getSheetPaymentMethod(rental: Rental): PaymentMethod {
+    const methods = new Set(this.getBatchRentals(rental).map((r) => r.paymentMethod));
+    if (methods.size <= 1) return rental.paymentMethod;
+    return methods.has('efectivo') || methods.has('mixto') ? 'mixto' : 'transferencia';
   }
 
 
@@ -2169,6 +2342,7 @@ class DataService {
           palestra: Math.max(0, Number(parsed.palestra) || 0),
           aguaCaliente: Math.max(0, Number(parsed.aguaCaliente) || 0),
           bolsaCelular: Math.max(0, Number(parsed.bolsaCelular) || 0),
+          anulados: parsed.anulados,
           updatedAt: parsed.updatedAt || new Date().toISOString(),
         };
       }
@@ -2248,6 +2422,88 @@ class DataService {
     return movement;
   }
 
+  /** Números entregados hoy: los vendidos más los anulados del medio */
+  private issuedTickets(counters: DailyTicketCounters, type: QuickItemKey): number {
+    return counters[type] + (counters.anulados?.[type] ?? 0);
+  }
+
+  /** Últimos tickets o ventas de hoy, del más nuevo al más viejo */
+  public getRecentTickets(type: QuickItemKey, limit = 5): RecentTicket[] {
+    const start = type === 'bungee' || type === 'palestra' ? this.getTicketStartNumber(type) : null;
+    const rentalsById = new Map(this.getRentals().map((r) => [r.id, r]));
+
+    return this.getCashMovements()
+      .filter((m) => m.type === 'ingreso_alquiler' && QUICK_ITEM_CATEGORIES[type].includes(m.category))
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+      .slice(0, limit)
+      .map((m) => {
+        const n = ticketNumberOf(m);
+        const rental = rentalsById.get(m.id);
+        // El mismo número que muestra la tarjeta en la cola
+        const cardNumber = rental?.customerName.match(/(N°|#)\d+$/)?.[0];
+        let estado: RecentTicket['estado'];
+        if (type === 'bungee' || type === 'palestra') {
+          if (rental?.status !== 'activo') estado = 'terminado';
+          else estado = rental.notes?.includes('[ESPERANDO_INICIO]') ? 'espera' : 'curso';
+        }
+        return {
+          id: m.id,
+          numero: cardNumber ?? (n === null ? m.category : start ? `N°${start + n - 1}` : `#${n}`),
+          createdAt: m.createdAt,
+          paymentMethod: m.paymentMethod,
+          amount: m.amount,
+          estado,
+        };
+      });
+  }
+
+  /** Últimos cobros de hoy de lancha o rafting, del más nuevo al más viejo */
+  public getRecentActivitySales(label: 'Paseo en lancha' | 'Rafting', limit = 5): RecentTicket[] {
+    return this.getCashMovements()
+      .filter((m) => m.type === 'ingreso_alquiler' && m.category === label)
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+      .slice(0, limit)
+      .map((m) => ({
+        id: m.id,
+        // "Rafting · Bruno (2 pax, sin traslado) ($50.000)" -> "Bruno (2 pax, sin traslado)"
+        numero: m.description.replace(`${label} · `, '').replace(/\s*\(\$[\d.,]+\)$/, ''),
+        createdAt: m.createdAt,
+        paymentMethod: m.paymentMethod,
+        amount: m.amount,
+      }));
+  }
+
+  /**
+   * Anula un ticket o venta rápida puntual: lo saca de la cola, de la caja, del contador y del Excel.
+   * Si no era el último, su número queda gastado para que el próximo no repita uno ya entregado.
+   */
+  public cancelTicket(movementId: string): boolean {
+    const movement = this.getCashMovements().find((m) => m.id === movementId);
+    const type = (Object.keys(QUICK_ITEM_CATEGORIES) as QuickItemKey[]).find(
+      (key) => movement && QUICK_ITEM_CATEGORIES[key].includes(movement.category)
+    );
+    if (!movement || !type) return false;
+
+    const counters = this.getTicketCounters();
+    if (counters[type] > 0) {
+      const isLast = ticketNumberOf(movement) === this.issuedTickets(counters, type);
+      const next: DailyTicketCounters = {
+        ...counters,
+        [type]: counters[type] - 1,
+        anulados: isLast
+          ? counters.anulados
+          : { ...counters.anulados, [type]: (counters.anulados?.[type] ?? 0) + 1 },
+        updatedAt: new Date().toISOString(),
+      };
+      localStorage.setItem(STORAGE_KEY_TICKET_COUNTERS, JSON.stringify(next));
+    }
+
+    const rentals = this.getRentals().filter((r) => r.id !== movementId);
+    localStorage.setItem(STORAGE_KEY_RENTALS, JSON.stringify(rentals));
+    void this.deleteCashMovement(movementId);
+    return true;
+  }
+
   public adjustTicketCounter(
     type: QuickItemKey,
     delta: 1 | -1,
@@ -2303,6 +2559,7 @@ class DataService {
     localStorage.setItem(STORAGE_KEY_TICKET_COUNTERS, JSON.stringify(next));
 
     if (delta === 1) {
+      const ticketNumber = this.issuedTickets(next, type);
       const now = new Date();
       let createdMovement: CashMovement | undefined;
 
@@ -2313,7 +2570,7 @@ class DataService {
           category: meta.label,
           amount: price,
           paymentMethod,
-          description: `${descPrefix} #${nextCount} ($${price.toLocaleString()})`,
+          description: `${descPrefix} #${ticketNumber} ($${price.toLocaleString()})`,
           registeredBy: 'Operador',
         });
       }
@@ -2325,7 +2582,7 @@ class DataService {
           id: rentalId,
           unitId: meta.unitId,
           categoryId: meta.categoryId,
-          customerName: this.ticketCustomerName(type, meta.label, nextCount),
+          customerName: this.ticketCustomerName(type, meta.label, ticketNumber),
           startTime: now.toISOString(),
           durationMinutes,
           expectedEndTime: expectedEnd.toISOString(),
@@ -2352,7 +2609,7 @@ class DataService {
         googleSheetsService.syncQuickSaleCreate({
           id: saleId,
           tipoLabel: meta.sheetTipo,
-          customerLabel: `${meta.label} #${nextCount}`,
+          customerLabel: `${meta.label} #${ticketNumber}`,
           amount: price,
           paymentMethod,
           createdAt: now.toISOString(),
@@ -2417,16 +2674,19 @@ class DataService {
 
   /** Al cerrar caja: una fila en BUNGY / MURO con NUMERO INICIO, ULTIMO NUMERO y la cantidad del día */
   private syncTicketDayClose(type: ParkTicketType, now: Date): void {
-    const cant = this.getTicketCounters()[type];
+    const counters = this.getTicketCounters();
+    const cant = counters[type];
     if (cant <= 0) return;
+    const issued = this.issuedTickets(counters, type);
     const start = this.getTicketStartNumber(type);
     googleSheetsService.syncTicketDayClose({
       id: `${type}-cierre-${now.getTime()}`,
       tipo: type === 'bungee' ? 'Bungee' : 'Palestra',
       cantidad: cant,
+      anulados: issued - cant,
       numeroInicio: start,
       // Como en la planilla: ULTIMO NUMERO - NUMERO INICIO = CANT. BUNGY (56 a 58 = 2)
-      ultimoNumero: start ? start + cant : null,
+      ultimoNumero: start ? start + issued : null,
       createdAt: now.toISOString(),
     });
   }
@@ -2448,7 +2708,9 @@ class DataService {
 
     const counters = this.getTicketCounters();
     const countersMs = new Date(counters.updatedAt).getTime();
-    const hasCounts = counters.bungee + counters.palestra + counters.aguaCaliente + counters.bolsaCelular > 0;
+    const hasCounts = (Object.keys(QUICK_ITEM_CATEGORIES) as QuickItemKey[]).some(
+      (key) => this.issuedTickets(counters, key) > 0
+    );
     if (hasCounts && !Number.isNaN(countersMs) && countersMs <= closeMs) {
       this.resetTicketCountersInternal();
       changed = true;
