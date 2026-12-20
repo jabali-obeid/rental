@@ -26,11 +26,17 @@ import {
   BridgeLiveState,
   SendProgressUpdate,
   RaftingSendHistoryItem,
-  normalizeWhatsappPhone,
 } from '../services/raftingWhatsappService';
+import {
+  ARGENTINA_CODE,
+  buildWhatsappPhone,
+  getPhoneCountry,
+  splitInternationalPhone,
+} from '../services/phoneCountries';
 import { soundService } from '../services/sound';
 import { useDialogA11y } from '../hooks/useDialogA11y';
 import { uiFeedback } from '../services/uiFeedback';
+import { PhoneCountrySelect } from './PhoneCountrySelect';
 import { RaftingStepsTab } from './rafting/RaftingStepsTab';
 import { RaftingQrTab } from './rafting/RaftingQrTab';
 import { RaftingHistoryTab } from './rafting/RaftingHistoryTab';
@@ -50,6 +56,7 @@ export const RaftingWhatsappModal: React.FC<Props> = ({
   const dialogRef = useDialogA11y(isOpen, onClose);
   const [activeTab, setActiveTab] = useState<'send' | 'steps' | 'qr' | 'history'>(initialTab);
   const [phone, setPhone] = useState('');
+  const [countryCode, setCountryCode] = useState(ARGENTINA_CODE);
   const [clientLabel, setClientLabel] = useState('');
   const [bridgeState, setBridgeState] = useState<BridgeLiveState>(
     raftingWhatsappService.getBridgeState()
@@ -98,7 +105,8 @@ export const RaftingWhatsappModal: React.FC<Props> = ({
 
   if (!isOpen) return null;
 
-  const formattedPhone = normalizeWhatsappPhone(phone);
+  const country = getPhoneCountry(countryCode);
+  const formattedPhone = buildWhatsappPhone(phone, countryCode);
   const enabledSteps = steps.filter((s) => s.enabled);
   const imageSteps = enabledSteps.filter((s) => s.type === 'image' && s.imageUrl);
   const isPre = template === 'pre';
@@ -110,6 +118,13 @@ export const RaftingWhatsappModal: React.FC<Props> = ({
     : isTraslado
       ? 'Abrir WhatsApp con Horario y Contacto'
       : 'Abrir WhatsApp con Textos, Mapa y Contacto';
+
+  /** Si pegan "+598 99...", se elige solo el país */
+  const handlePhoneInput = (value: string) => {
+    const parts = splitInternationalPhone(value);
+    if (parts) setCountryCode(parts.code);
+    setPhone(parts ? parts.phone : value);
+  };
 
   const handleChangeTemplate = (next: RaftingTemplateId) => {
     if (next === template) return;
@@ -128,7 +143,7 @@ export const RaftingWhatsappModal: React.FC<Props> = ({
     setSuccessMsg(null);
 
     if (!formattedPhone || formattedPhone.length < 10) {
-      setErrorMsg('Ingresá un número válido (ej: 2944 123456 o 11 2345 6789).');
+      setErrorMsg(`Ingresá un número válido (ej: ${country.example}).`);
       return;
     }
 
@@ -142,7 +157,7 @@ export const RaftingWhatsappModal: React.FC<Props> = ({
     });
 
     try {
-      await raftingWhatsappService.sendRaftingSequence(phone, clientLabel, (update) => {
+      await raftingWhatsappService.sendRaftingSequence(`+${formattedPhone}`, clientLabel, (update) => {
         setProgress(update);
       }, template);
       soundService.playSuccess();
@@ -151,6 +166,7 @@ export const RaftingWhatsappModal: React.FC<Props> = ({
       );
       setHistory(raftingWhatsappService.getHistory());
       setPhone('');
+      setCountryCode(ARGENTINA_CODE);
       setClientLabel('');
       setStep1Done(false);
       setStep2Done(false);
@@ -170,7 +186,7 @@ export const RaftingWhatsappModal: React.FC<Props> = ({
     setSuccessMsg(null);
 
     if (!formattedPhone || formattedPhone.length < 10) {
-      setErrorMsg('Ingresá primero el número de WhatsApp del cliente (ej: 2944 556677).');
+      setErrorMsg(`Ingresá primero el número de WhatsApp del cliente (ej: ${country.example}).`);
       return;
     }
     const text = raftingWhatsappService.buildCombinedFallbackText(template);
@@ -625,24 +641,33 @@ export const RaftingWhatsappModal: React.FC<Props> = ({
                   </div>
 
                   <div className="flex flex-col sm:flex-row gap-2">
-                    <div className="relative flex-1">
-                      <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-black text-eco-creamMuted select-none">
-                        🇦🇷 +54 9
-                      </span>
-                      <input
-                        type="tel"
-                        autoFocus
-                        placeholder="Ej: 2944 556677 o 11 4455 6677"
-                        value={phone}
-                        onChange={(e) => {
-                          setPhone(e.target.value);
+                    <div className="flex flex-1 min-w-0 gap-2">
+                      <PhoneCountrySelect
+                        code={countryCode}
+                        onChange={(code) => {
+                          setCountryCode(code);
                           setErrorMsg(null);
                           setSuccessMsg(null);
                           setStep1Done(false);
                           setStep2Done(false);
                         }}
                         disabled={isSending}
-                        className="w-full pl-20 pr-4 py-3.5 rounded-xl bg-white border-2 border-black/[0.08] focus:border-eco-dark text-base sm:text-lg font-extrabold text-eco-dark placeholder-eco-creamMuted/50 focus:outline-none transition-all font-mono"
+                      />
+                      <input
+                        type="tel"
+                        autoFocus
+                        placeholder={`Ej: ${country.example}`}
+                        aria-label="WhatsApp del cliente"
+                        value={phone}
+                        onChange={(e) => {
+                          handlePhoneInput(e.target.value);
+                          setErrorMsg(null);
+                          setSuccessMsg(null);
+                          setStep1Done(false);
+                          setStep2Done(false);
+                        }}
+                        disabled={isSending}
+                        className="flex-1 min-w-0 px-4 py-3.5 rounded-xl bg-white border-2 border-black/[0.08] focus:border-eco-dark text-base sm:text-lg font-extrabold text-eco-dark placeholder-eco-creamMuted/50 focus:outline-none transition-all font-mono"
                       />
                     </div>
 
@@ -657,7 +682,12 @@ export const RaftingWhatsappModal: React.FC<Props> = ({
                   </div>
 
                   <p className="text-xs text-eco-creamMuted">
-                    Escribí característica + número (sin 0 ni 15). Funciona directo con WhatsApp de tu tablet o celular, sin necesidad de abrir CMD ni servidores.
+                    {countryCode === ARGENTINA_CODE
+                      ? 'Escribí código de área + número (sin 0 ni 15).'
+                      : countryCode
+                        ? 'Escribí el número sin la característica del país.'
+                        : 'Escribí la característica del país + el número.'}{' '}
+                    Funciona directo con WhatsApp de tu tablet o celular, sin necesidad de abrir CMD ni servidores.
                   </p>
                 </div>
 
@@ -986,7 +1016,7 @@ export const RaftingWhatsappModal: React.FC<Props> = ({
                 setHistory([]);
               }}
               onResend={(item) => {
-                setPhone(item.formattedPhone);
+                handlePhoneInput(item.formattedPhone ? `+${item.formattedPhone}` : '');
                 setClientLabel(item.clientLabel || '');
                 setStep1Done(false);
                 setStep2Done(false);

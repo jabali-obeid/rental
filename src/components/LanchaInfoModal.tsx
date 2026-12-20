@@ -1,9 +1,15 @@
 import React, { useEffect, useId, useState } from 'react';
 import { Sailboat, X, ExternalLink, Copy, Check, Share2, RotateCcw, ChevronLeft } from 'lucide-react';
 import { useDialogA11y } from '../hooks/useDialogA11y';
-import { normalizeWhatsappPhone } from '../services/raftingWhatsappService';
+import {
+  ARGENTINA_CODE,
+  buildWhatsappPhone,
+  getPhoneCountry,
+  splitInternationalPhone,
+} from '../services/phoneCountries';
 import { soundService } from '../services/sound';
 import { uiFeedback } from '../services/uiFeedback';
+import { PhoneCountrySelect } from './PhoneCountrySelect';
 
 const STORAGE_KEY_LANCHA_TEXT = 'rentflow_lancha_text_v1';
 
@@ -39,6 +45,7 @@ export const LanchaInfoModal: React.FC<Props> = ({ isOpen, onClose, onBack }) =>
   const textId = useId();
   const dialogRef = useDialogA11y(isOpen, onClose);
   const [phone, setPhone] = useState('');
+  const [countryCode, setCountryCode] = useState(ARGENTINA_CODE);
   const [text, setText] = useState(loadText);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -49,8 +56,16 @@ export const LanchaInfoModal: React.FC<Props> = ({ isOpen, onClose, onBack }) =>
 
   if (!isOpen) return null;
 
-  const formattedPhone = normalizeWhatsappPhone(phone);
+  const country = getPhoneCountry(countryCode);
+  const formattedPhone = buildWhatsappPhone(phone, countryCode);
   const isEdited = text !== DEFAULT_LANCHA_TEXT;
+
+  /** Si pegan "+598 99...", se elige solo el país */
+  const handlePhoneInput = (value: string) => {
+    const parts = splitInternationalPhone(value);
+    if (parts) setCountryCode(parts.code);
+    setPhone(parts ? parts.phone : value);
+  };
 
   const saveText = (next: string) => {
     setText(next);
@@ -62,7 +77,7 @@ export const LanchaInfoModal: React.FC<Props> = ({ isOpen, onClose, onBack }) =>
     e?.preventDefault();
     setError(null);
     if (!formattedPhone || formattedPhone.length < 10) {
-      setError('Escribí el número del cliente (ej: 2944 556677).');
+      setError(`Escribí el número completo del cliente (ej: ${country.example}).`);
       return;
     }
     soundService.playSuccess();
@@ -149,20 +164,36 @@ export const LanchaInfoModal: React.FC<Props> = ({ isOpen, onClose, onBack }) =>
             <label htmlFor={phoneId} className="block text-sm font-bold">
               WhatsApp del cliente
             </label>
+            <div className="flex gap-2">
+            <PhoneCountrySelect
+              code={countryCode}
+              onChange={(code) => {
+                setCountryCode(code);
+                setError(null);
+              }}
+            />
             <input
               id={phoneId}
               type="tel"
               inputMode="tel"
               autoComplete="off"
-              placeholder="Ej: 2944 556677"
+              placeholder={`Ej: ${country.example}`}
               value={phone}
               onChange={(e) => {
-                setPhone(e.target.value);
+                handlePhoneInput(e.target.value);
                 setError(null);
               }}
-              className="w-full px-4 py-3.5 rounded-xl bg-white border-2 border-black/[0.1] focus:border-eco-dark text-lg font-extrabold font-mono placeholder:text-eco-creamMuted placeholder:font-medium placeholder:text-base focus:outline-none"
+              className="flex-1 min-w-0 px-4 py-3.5 rounded-xl bg-white border-2 border-black/[0.1] focus:border-eco-dark text-lg font-extrabold font-mono placeholder:text-eco-creamMuted placeholder:font-medium placeholder:text-base focus:outline-none"
             />
-            <p className="text-xs text-eco-creamDark">Característica + número, sin 0 ni 15.</p>
+            </div>
+            <p className="text-xs text-eco-creamDark">
+              {countryCode === ARGENTINA_CODE
+                ? 'Código de área + número, sin 0 ni 15.'
+                : countryCode
+                  ? 'Número sin la característica del país.'
+                  : 'Característica del país + número.'}
+              {formattedPhone && <span className="font-mono font-bold"> Se manda al +{formattedPhone}</span>}
+            </p>
           </div>
 
           {error && (

@@ -299,10 +299,15 @@ export function normalizeWhatsappPhone(raw: string): string {
   let digits = raw.replace(/\D/g, '');
   if (!digits) return '';
 
+  const isInternational = raw.trim().startsWith('+') || digits.startsWith('00');
+
   // Remove leading 00
   if (digits.startsWith('00')) {
     digits = digits.slice(2);
   }
+
+  // "+598 99 123456": ya trae la característica de otro país, no agregarle el 549
+  if (isInternational && !digits.startsWith('54')) return digits;
 
   // If user entered local Argentine number starting with 0 (e.g. 02944...)
   if (digits.startsWith('0')) {
