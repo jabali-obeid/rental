@@ -706,8 +706,8 @@ function writeDetalleGroupRow(sheet, row, data, count) {
 
 const SERVICIOS_WIDTHS = [95, 230, 90, 115, 125, 105, 120, 60];
 
-/** Encabezado y anchos de la hoja POR SERVICIO (queda segunda, entre CIERRES y el detalle) */
-function styleServiciosSheet(ss, sheet) {
+/** Encabezado y anchos de la hoja POR SERVICIO */
+function styleServiciosSheet(sheet) {
   const n = SERVICIOS_HEADERS.length;
   sheet.setTabColor('#c2410c');
   sheet.getRange(1, 1, 1, n).setValues([SERVICIOS_HEADERS])
@@ -720,10 +720,6 @@ function styleServiciosSheet(ss, sheet) {
   sheet.setFrozenRows(1);
   SERVICIOS_WIDTHS.forEach((w, i) => sheet.setColumnWidth(i + 1, w));
   sheet.hideColumns(n);
-  if (sheet.getIndex() !== 2) {
-    ss.setActiveSheet(sheet);
-    ss.moveActiveSheet(2);
-  }
 }
 
 /** Un bloque por cierre: la fila del cierre con los totales y abajo cada servicio */
@@ -778,7 +774,7 @@ function darFormatoCierres() {
   const detalle = getOrCreateSheetWithHeaders(ss, CIERRES_DETALLE_SHEET, DETALLE_HEADERS);
   styleResumenSheet(resumen);
   styleDetalleSheet(detalle);
-  styleServiciosSheet(ss, getOrCreateSheetWithHeaders(ss, SERVICIOS_SHEET, SERVICIOS_HEADERS));
+  styleServiciosSheet(getOrCreateSheetWithHeaders(ss, SERVICIOS_SHEET, SERVICIOS_HEADERS));
   formatResumenRows(resumen, 2, resumen.getLastRow() - 1);
   const last = detalle.getLastRow();
   if (last >= 2) {
@@ -799,6 +795,14 @@ function closingAlreadyWritten(sheet, idCol, closingId) {
 }
 
 function writeClosing(ss, data) {
+  // Primero el cuadro diario; si algo fallara ahí, igual se anota el detalle de abajo
+  let errorDiario = '';
+  try {
+    anotarCierreDiario(ss, data);
+  } catch (err) {
+    errorDiario = String(err);
+  }
+
   const resumen = getOrCreateSheetWithHeaders(ss, CIERRES_SHEET, CIERRES_HEADERS);
   const detalle = getOrCreateSheetWithHeaders(ss, CIERRES_DETALLE_SHEET, DETALLE_HEADERS);
   const idCol = CIERRES_HEADERS.length;
@@ -810,7 +814,7 @@ function writeClosing(ss, data) {
 
   const servicios = getOrCreateSheetWithHeaders(ss, SERVICIOS_SHEET, SERVICIOS_HEADERS);
   styleResumenSheet(resumen);
-  styleServiciosSheet(ss, servicios);
+  styleServiciosSheet(servicios);
   styleDetalleSheet(detalle);
 
   const num = (v) => (typeof v === 'number' && isFinite(v) ? v : '');
@@ -842,5 +846,242 @@ function writeClosing(ss, data) {
     formatDetalleRows(detalle, d, movs.map((m) => String(m.tipo || '')));
   }
 
-  return { ok: true, action: 'cierre_caja', row: r, movimientos: movs.length };
+  return { ok: !errorDiario, action: 'cierre_caja', row: r, movimientos: movs.length, error: errorDiario || undefined };
+}
+
+// ---------------------------------------------------------------------------
+// CIERRE DIARIO: el cuadro del cuaderno. Una fila por día, una columna por
+// actividad, y al final TOTAL, EF, MP y DIFERENCIA.
+// TOTAL DEL MES: cuadro aparte con una fila por mes que suma todo lo anterior.
+// ---------------------------------------------------------------------------
+const DIARIO_SHEET = 'CIERRE DIARIO';
+const MES_SHEET = 'TOTAL DEL MES';
+const DIARIO_ACTIVIDADES = [
+  'CARROS', 'KAYAK', 'SUP', 'KARTING', 'MONOPATÍN', 'BUNGY', 'MURO', 'OTROS',
+  'AGUA Y FUNDAS', 'RAFTING', 'LANCHA', 'BASTIÓN', 'PARAPENTE',
+  'BUCEO', 'KAYAK GUIADO'
+];
+const DIARIO_HEADERS = ['FECHA'].concat(DIARIO_ACTIVIDADES, ['TOTAL', 'EF', 'MP', 'DIFERENCIA', 'ID cierre']);
+const COL_TOTAL = DIARIO_ACTIVIDADES.length + 2;
+const COL_EF = COL_TOTAL + 1;
+const COL_MP = COL_TOTAL + 2;
+const COL_DIF = COL_TOTAL + 3;
+const COL_IDS = COL_TOTAL + 4;
+
+// Si la caja se cierra pasada la medianoche, cuenta para el día anterior
+const HORA_CORTE_DIA = 6;
+
+// Archivos viejos (uno por cierre) que se pasan al cuadro con armarCierreDiario
+const CIERRES_ARCHIVOS_VIEJOS = [
+  '1NO3qkqFnIbCHBqxpEhttvSlCay1DUiuvfVPbd7bq-qg', // 13/12
+  '1U6n_OFVXV7eyby1Mua6M1EnlB4ZQTXaa7bAJbZadCOY', // 14/12
+  '1KT102R4aGWKBJZFCTa1asX4MfHoW_JTLCbLB6k5yLcM', // 15/12
+  '1ubfD0ElXdxfV-fgc-UephKfzbiZknncHjauGamDlFhI', // 16/12 (cerrado 17/12 a las 0:24)
+  '1SFxo_ZiISf7d5keugjSZpjWKCLMRWfdCTq6W2bEo0mg'  // 18/12
+];
+
+/** Columna del cuadro que corresponde a un movimiento. Lo que no se reconoce va a OTROS. */
+function actividadDeConcepto(concepto) {
+  const text = normalizeSheetKey(concepto);
+  const categoria = text.split(' · ')[0];
+  const reglas = [
+    ['CARRITO', 'CARROS'], ['KARTING', 'KARTING'], ['MONOPATIN', 'MONOPATÍN'],
+    ['KAYAK GUIADO', 'KAYAK GUIADO'], ['KAYAK', 'KAYAK'], ['BUCEO', 'BUCEO'],
+    ['SUP', 'SUP'], ['BUNG', 'BUNGY'], ['PALESTRA', 'MURO'], ['MURO', 'MURO'],
+    ['AGUA', 'AGUA Y FUNDAS'], ['FUNDA', 'AGUA Y FUNDAS'], ['RAFTING', 'RAFTING'], ['LANCHA', 'LANCHA'],
+    ['BASTION', 'BASTIÓN'], ['PARAPENTE', 'PARAPENTE']
+  ];
+  for (let i = 0; i < reglas.length; i++) {
+    if (categoria.indexOf(reglas[i][0]) !== -1) return reglas[i][1];
+  }
+  // Reservas anticipadas y recargos por demora: se reconocen por el código de la unidad
+  const m = text.match(/(?:ALQUILER|RESERVA|RECARGO DEMORA) (CS|CD|KS|KD|K|MP|SUP)[- ]?\d/);
+  const porCodigo = {
+    CS: 'CARROS', CD: 'CARROS', KS: 'KAYAK', KD: 'KAYAK', K: 'KARTING', MP: 'MONOPATÍN', SUP: 'SUP'
+  };
+  return m ? porCodigo[m[1]] : 'OTROS';
+}
+
+/** '20/12/2026' + '0:24' -> '2026-12-19' (antes de las 6 de la mañana cuenta para el día anterior) */
+function diaDelCierre(fecha, hora) {
+  const p = String(fecha).split('/').map(Number);
+  if (p.length !== 3 || p.some((x) => !x)) throw new Error('Fecha de cierre inválida: ' + fecha);
+  const d = new Date(Date.UTC(p[2], p[1] - 1, p[0]));
+  if (hora && parseInt(hora, 10) < HORA_CORTE_DIA) d.setUTCDate(d.getUTCDate() - 1);
+  return d.toISOString().slice(0, 10);
+}
+
+function columnaLetra(n) {
+  return String.fromCharCode(64 + n);
+}
+
+function prepararHojaCuadro(ss, name, headers, posicion) {
+  let sheet = ss.getSheetByName(name);
+  if (sheet) return sheet;
+  sheet = ss.insertSheet(name, posicion - 1);
+  const n = headers.length;
+  sheet.setTabColor(VERDE_OSCURO);
+  sheet.getRange(1, 1, 1, n).setValues([headers])
+    .setFontWeight('bold').setFontSize(11).setFontColor('#ffffff').setBackground(VERDE_OSCURO)
+    .setHorizontalAlignment('center').setVerticalAlignment('middle').setWrap(true);
+  sheet.getRange(1, COL_EF).setBackground(COLOR_EFECTIVO);
+  sheet.getRange(1, COL_MP).setBackground(COLOR_TRANSFERENCIA);
+  sheet.setRowHeight(1, 38);
+  sheet.setFrozenRows(1);
+  sheet.setFrozenColumns(1);
+  sheet.setColumnWidth(1, 125);
+  sheet.setColumnWidths(2, DIARIO_ACTIVIDADES.length, 100);
+  sheet.setColumnWidths(COL_TOTAL, 4, 115);
+  return sheet;
+}
+
+function formatoFilasCuadro(sheet, rows) {
+  sheet.getRange(2, 1, rows, COL_DIF).setFontSize(11).setVerticalAlignment('middle')
+    .setBorder(true, true, true, true, true, true, '#d1d5db', SpreadsheetApp.BorderStyle.SOLID);
+  sheet.getRange(2, 1, rows, 1).setFontWeight('bold').setHorizontalAlignment('center');
+  sheet.getRange(2, 2, rows, COL_MP - 1).setNumberFormat(MONEY_FORMAT).setHorizontalAlignment('right');
+  sheet.getRange(2, COL_TOTAL, rows, 1).setFontWeight('bold').setBackground('#dcebe0');
+  sheet.getRange(2, COL_EF, rows, 1).setFontColor(COLOR_EFECTIVO);
+  sheet.getRange(2, COL_MP, rows, 1).setFontColor(COLOR_TRANSFERENCIA);
+  sheet.getRange(2, COL_DIF, rows, 1).setNumberFormat(DIFERENCIA_FORMAT)
+    .setFontWeight('bold').setHorizontalAlignment('right');
+}
+
+/**
+ * Suma un cierre a la fila de su día. Si ese día ya tiene fila (dos cierres el mismo día)
+ * se acumula; si el mismo cierre ya estaba anotado, no hace nada.
+ */
+function anotarCierreDiario(ss, data) {
+  const sheet = prepararHojaCuadro(ss, DIARIO_SHEET, DIARIO_HEADERS, 1);
+  sheet.hideColumns(COL_IDS);
+  const id = String(data.closingId || '');
+  const dia = diaDelCierre(data.fecha, data.hora);
+  const last = sheet.getLastRow();
+
+  let row = last + 1;
+  let actual = null;
+  if (last >= 2) {
+    // Fechas como texto '2026-12-20' para comparar sin problemas de zona horaria
+    const fechas = sheet.getRange(2, 1, last - 1, 1).getDisplayValues();
+    const filas = sheet.getRange(2, 1, last - 1, COL_IDS).getValues();
+    for (let i = 0; i < filas.length; i++) {
+      if (id && String(filas[i][COL_IDS - 1]).split(' ').indexOf(id) !== -1) return false;
+      const p = String(fechas[i][0]).split('/');
+      if (p.length === 3 && p[2] + '-' + p[1] + '-' + p[0] === dia) {
+        row = i + 2;
+        actual = filas[i];
+      }
+    }
+  }
+
+  const suma = {};
+  let ef = 0;
+  let mp = 0;
+  (Array.isArray(data.movimientos) ? data.movimientos : []).forEach((m) => {
+    if (m.tipo !== 'Venta' && m.tipo !== 'Recargo') return; // gastos, retiros y apertura no son ventas
+    const monto = Number(m.monto) || 0;
+    const act = actividadDeConcepto(m.concepto);
+    suma[act] = (suma[act] || 0) + monto;
+    if (m.medio === 'Efectivo') ef += monto;
+    else mp += monto; // MP incluye transferencia y tarjeta
+  });
+
+  const mas = (col, v) => (Number(actual && actual[col - 1]) || 0) + v;
+  const vacioSiCero = (v) => (v === 0 ? '' : v);
+  sheet.getRange(row, 1).setNumberFormat('dd/mm/yyyy').setValue(dia);
+  sheet.getRange(row, 2, 1, DIARIO_ACTIVIDADES.length)
+    .setValues([DIARIO_ACTIVIDADES.map((a, i) => vacioSiCero(mas(i + 2, suma[a] || 0)))]);
+  const difAnterior = actual ? actual[COL_DIF - 1] : '';
+  const dif = typeof data.diferencia === 'number' ? mas(COL_DIF, data.diferencia) : difAnterior;
+  const ids = ((actual ? String(actual[COL_IDS - 1]) + ' ' : '') + id).trim();
+  sheet.getRange(row, COL_EF, 1, 4).setValues([[mas(COL_EF, ef), mas(COL_MP, mp), dif, ids]]);
+
+  const filas = sheet.getLastRow() - 1;
+  sheet.getRange(2, 1, filas, COL_IDS).sort(1);
+  const formulas = [];
+  for (let r = 2; r < filas + 2; r++) {
+    formulas.push(['=SUM(B' + r + ':' + columnaLetra(COL_TOTAL - 1) + r + ')']);
+  }
+  sheet.getRange(2, COL_TOTAL, filas, 1).setFormulas(formulas);
+  formatoFilasCuadro(sheet, filas);
+
+  asegurarMes(ss, dia);
+  return true;
+}
+
+/** Fila del mes en TOTAL DEL MES: son fórmulas, así que se actualizan solas si corregís un día a mano */
+function asegurarMes(ss, dia) {
+  const headers = ['MES'].concat(DIARIO_HEADERS.slice(1, COL_DIF));
+  const sheet = prepararHojaCuadro(ss, MES_SHEET, headers, 2);
+  const clave = dia.slice(5, 7) + '/' + dia.slice(0, 4);
+  const last = sheet.getLastRow();
+  if (last >= 2) {
+    const meses = sheet.getRange(2, 1, last - 1, 1).getDisplayValues();
+    if (meses.some((m) => m[0] === clave)) return;
+  }
+  sheet.getRange(last + 1, 1).setNumberFormat('mm/yyyy').setValue(dia.slice(0, 7) + '-01');
+  if (last >= 2) sheet.getRange(2, 1, last, COL_DIF).sort(1);
+
+  const hoja = "'" + DIARIO_SHEET + "'!";
+  const formulas = [];
+  for (let r = 2; r <= last + 1; r++) {
+    const fila = [];
+    for (let c = 2; c <= COL_DIF; c++) {
+      const col = columnaLetra(c);
+      fila.push('=SUMIFS(' + hoja + col + '$2:' + col + ';' + hoja + '$A$2:$A;">="&$A' + r + ';' +
+        hoja + '$A$2:$A;"<"&EDATE($A' + r + ';1))');
+    }
+    formulas.push(fila);
+  }
+  sheet.getRange(2, 2, last, COL_DIF - 1).setFormulas(formulas);
+  formatoFilasCuadro(sheet, last);
+}
+
+/**
+ * Correlo UNA VEZ a mano desde el editor de Apps Script: arma CIERRE DIARIO y TOTAL DEL MES
+ * con los cierres que ya estaban anotados (este Excel y los 5 archivos viejos, que solo se leen).
+ * Se puede repetir: los cierres ya anotados no se duplican.
+ */
+function armarCierreDiario() {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const ss = getClosingsSpreadsheet();
+    let nuevos = 0;
+    const errores = [];
+    CIERRES_ARCHIVOS_VIEJOS.concat([CIERRES_FILE_ID]).forEach((fileId) => {
+      try {
+        leerCierresAnotados(SpreadsheetApp.openById(fileId)).forEach((c) => {
+          if (anotarCierreDiario(ss, c)) nuevos++;
+        });
+      } catch (err) {
+        errores.push(fileId + ': ' + err);
+      }
+    });
+    const msg = 'Cierres agregados: ' + nuevos + '. ' + ss.getUrl() +
+      (errores.length ? ' | No se pudieron leer: ' + errores.join(' | ') : '');
+    Logger.log(msg);
+    return msg;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** Rearma los cierres desde las hojas CIERRES y CIERRES DETALLE de un archivo */
+function leerCierresAnotados(ss) {
+  const resumen = ss.getSheetByName(CIERRES_SHEET);
+  const detalle = ss.getSheetByName(CIERRES_DETALLE_SHEET);
+  if (!resumen || !detalle || resumen.getLastRow() < 2 || detalle.getLastRow() < 2) return [];
+
+  const movs = {};
+  detalle.getRange(2, 1, detalle.getLastRow() - 1, DETALLE_HEADERS.length).getValues().forEach((r) => {
+    const id = String(r[6]);
+    (movs[id] = movs[id] || []).push({ tipo: r[2], concepto: r[3], medio: r[4], monto: r[5] });
+  });
+
+  const rango = resumen.getRange(2, 1, resumen.getLastRow() - 1, CIERRES_HEADERS.length);
+  const textos = rango.getDisplayValues();
+  return rango.getValues().map((r, i) => ({
+    closingId: r[16], fecha: textos[i][0], hora: textos[i][1], diferencia: r[14], movimientos: movs[String(r[16])] || []
+  })).filter((c) => c.closingId);
 }
