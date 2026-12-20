@@ -15,7 +15,7 @@ interface BubbleGroup {
   key: string;
   rentals: Rental[];
   category?: Category;
-  emoji: string;
+  emoji: React.ReactNode;
   label: string;
 }
 
@@ -36,14 +36,39 @@ const HEIGHT = 148;
 const CRUISE_SPEED = 2.6;
 const RADIUS = 34;
 
-const EMOJIS: { match: string; emoji: string }[] = [
+/** No hay emoji de reposera: se dibuja una de playa, con tela a rayas y patas de madera */
+const DeckChair: React.FC = () => (
+  <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true">
+    <defs>
+      <clipPath id="reposera-tela">
+        <path d="M9 5 L19 5 L23 21 L13 21 Z" />
+      </clipPath>
+    </defs>
+    {/* Patas de atrás */}
+    <path d="M8 4 L20 28" stroke="#A0682E" strokeWidth="2.2" strokeLinecap="round" />
+    <path d="M24 16 L12 28" stroke="#8A5524" strokeWidth="2.2" strokeLinecap="round" />
+    {/* Tela a rayas */}
+    <g clipPath="url(#reposera-tela)">
+      <rect x="0" y="0" width="32" height="32" fill="#FFFFFF" />
+      <rect x="8" y="0" width="4" height="32" fill="#FF3DBB" transform="rotate(-14 16 16)" />
+      <rect x="16" y="0" width="4" height="32" fill="#FF3DBB" transform="rotate(-14 16 16)" />
+      <rect x="24" y="0" width="4" height="32" fill="#FF3DBB" transform="rotate(-14 16 16)" />
+    </g>
+    <path d="M9 5 L19 5 L23 21 L13 21 Z" fill="none" stroke="#A0682E" strokeWidth="1.4" strokeLinejoin="round" />
+    {/* Apoyabrazos y pata de adelante */}
+    <path d="M6 18 L26 18" stroke="#A0682E" strokeWidth="2" strokeLinecap="round" />
+    <path d="M24 18 L27 28" stroke="#A0682E" strokeWidth="2.2" strokeLinecap="round" />
+  </svg>
+);
+
+const EMOJIS: { match: string; emoji: React.ReactNode }[] = [
   { match: 'sombrilla', emoji: '⛱️' },
-  { match: 'reposera', emoji: '🪑' },
+  { match: 'reposera', emoji: <DeckChair /> },
   { match: 'remo', emoji: '🛶' },
   { match: 'chaleco', emoji: '🛟' },
 ];
 
-function emojiFor(category?: Category): string {
+function emojiFor(category?: Category): React.ReactNode {
   const key = `${category?.id} ${category?.slug} ${category?.name}`.toLowerCase();
   return EMOJIS.find((e) => key.includes(e.match))?.emoji ?? '🏖️';
 }
