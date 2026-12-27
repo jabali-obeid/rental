@@ -50,7 +50,22 @@ interface SharedPrices {
   updatedAt: string;
 }
 
-const STORAGE_KEY_TICKET_START: Record<ParkTicketType, string> = {
+// Numeración de tickets del día compartida entre dispositivos. Cuántos se vendieron sale de los
+// cobros de la caja (ya compartida); acá va lo que la caja no sabe, una fila de app_settings por dato:
+// 'ticket:inicio:<tipo>' (primer número del talonario) y 'ticket:anulado:<id>' (número gastado).
+const TICKET_PREFIX = 'ticket:';
+const STORAGE_KEY_TICKET_DAY = 'rentflow_data_ticket_day';
+const STORAGE_KEY_PENDING_TICKET_DAY = 'rentflow_data_pending_ticket_day';
+/** `at` decide: gana lo más nuevo, y lo anterior al último cierre de caja no cuenta */
+interface TicketDayEntry {
+  tipo: QuickItemKey;
+  /** Solo en 'inicio': el número, o null si se borró */
+  numero?: number | null;
+  at: string;
+}
+
+/** Claves viejas, cuando el número inicial quedaba solo en el aparato */
+const LEGACY_TICKET_START: Record<ParkTicketType, string> = {
   bungee: 'rentflow_bungee_start_v1',
   palestra: 'rentflow_palestra_start_v1',
 };
@@ -115,6 +130,7 @@ class DataService {
 
   constructor() {
     this.ensureInitialized();
+    this.migrateLegacyTicketDay();
     this.initBroadcastChannel();
     this.setupWindowListeners();
     this.initRealtimeSync();
@@ -398,7 +414,14 @@ class DataService {
           { event: '*', schema: 'public', table: 'app_settings' },
           (payload: any) => {
             const key = payload?.new?.key || payload?.old?.key || '';
-            if (!key || key === PRECIOS_KEY || String(key).startsWith(RESERVA_PREFIX)) this.syncFromSupabase();
+            if (
+              !key ||
+              key === PRECIOS_KEY ||
+              String(key).startsWith(RESERVA_PREFIX) ||
+              String(key).startsWith(TICKET_PREFIX)
+            ) {
+              this.syncFromSupabase();
+            }
           }
         )
         .subscribe((status) => {
@@ -1179,6 +1202,7 @@ class DataService {
   public async deleteCashMovement(movementId: string): Promise<void> {
     const currentMovements = this.getCashMovements();
     const target = currentMovements.find((m) => m.id === movementId);
+    if (target) this.keepCancelledNumber(target);
     const movements = currentMovements.filter((m) => m.id !== movementId);
     localStorage.setItem(STORAGE_KEY_CASH, JSON.stringify(movements));
 
@@ -1677,6 +1701,11 @@ class DataService {
       // 0. Anotar el cierre en la planilla de Google (pestañas CIERRES y CIERRES DETALLE)
       this.syncClosingToSheet(closing, summary, countedCash);
 
+      // Los tickets se cuentan de la caja: anotarlos antes de guardar el cierre, que la deja en cero
+      this.syncTicketDayClose('bungee', now, movements);
+      this.syncTicketDayClose('palestra', now, movements);
+      const ticketDayKeys = Object.keys(this.getTicketDay());
+
       // 1. Guardar en historial de cierres local
       const closings = this.getDailyClosings();
       closings.unshift(closing);
@@ -1686,9 +1715,7 @@ class DataService {
       localStorage.setItem(STORAGE_KEY_CASH, JSON.stringify([]));
       localStorage.setItem(STORAGE_KEY_LAST_CLOSING_AT, closing.closedAt);
       localStorage.removeItem(STORAGE_KEY_DELETED_CASH);
-      this.syncTicketDayClose('bungee', now, movements);
-      this.syncTicketDayClose('palestra', now, movements);
-      this.resetTicketCountersInternal();
+      this.clearTicketDay();
 
       // Mantener solo los alquileres que aún estén activos en curso para no cortar servicios.
       // Los tickets de bungee / palestra son del día: se van con el cierre aunque sigan "activos".
@@ -1716,6 +1743,10 @@ class DataService {
           }
           // Borrar todos los alquileres finalizados o cancelados en Supabase para que nunca reaparezcan
           await supabase.from('rentals').delete().in('status', ['finalizado', 'cancelado']);
+          // La numeración de tickets del día que se cerró
+          if (ticketDayKeys.length > 0) {
+            await supabase.from('app_settings').delete().in('key', ticketDayKeys);
+          }
         } catch (e) {
           console.warn('Error limpiando movimientos archivados en Supabase:', e);
         }
@@ -1745,7 +1776,7 @@ class DataService {
     localStorage.setItem(STORAGE_KEY_RESERVATIONS, JSON.stringify([]));
     localStorage.removeItem(STORAGE_KEY_PENDING_RESERVATIONS);
     localStorage.removeItem(STORAGE_KEY_DELETED_CASH);
-    this.resetTicketCountersInternal();
+    this.clearTicketDay();
     this.notify();
 
     // Limpiar también en Supabase para que la sincronización en la nube no vuelva a traer el historial viejo
@@ -1780,6 +1811,7 @@ class DataService {
 
         // Borrar las reservas
         await supabase.from('app_settings').delete().like('key', `${RESERVA_PREFIX}%`);
+        await supabase.from('app_settings').delete().like('key', `${TICKET_PREFIX}%`);
       } catch (e) {
         console.warn('Error limpiando historial en Supabase:', e);
       }
@@ -1824,6 +1856,105 @@ class DataService {
     } catch (e) {
       console.warn('Supabase reservation sync warning:', e);
     }
+  }
+
+  // Numeración de tickets del día compartida entre dispositivos
+  private ticketDayPushTimer: ReturnType<typeof setTimeout> | null = null;
+
+  /** Lo de hoy: lo anterior al último cierre de caja ya no cuenta */
+  private getTicketDay(): Record<string, TicketDayEntry> {
+    const raw = localStorage.getItem(STORAGE_KEY_TICKET_DAY);
+    const all: Record<string, TicketDayEntry> = raw ? JSON.parse(raw) : {};
+    const lastClose = localStorage.getItem(STORAGE_KEY_LAST_CLOSING_AT);
+    const closeMs = (lastClose && new Date(lastClose).getTime()) || 0;
+    return Object.fromEntries(Object.entries(all).filter(([, e]) => new Date(e.at).getTime() > closeMs));
+  }
+
+  private getPendingTicketDayKeys(): Set<string> {
+    const raw = localStorage.getItem(STORAGE_KEY_PENDING_TICKET_DAY);
+    return new Set(raw ? JSON.parse(raw) : []);
+  }
+
+  private setTicketDayEntry(key: string, entry: TicketDayEntry): void {
+    localStorage.setItem(STORAGE_KEY_TICKET_DAY, JSON.stringify({ ...this.getTicketDay(), [key]: entry }));
+    if (!isSupabaseConfigured()) return;
+    const pending = this.getPendingTicketDayKeys().add(key);
+    localStorage.setItem(STORAGE_KEY_PENDING_TICKET_DAY, JSON.stringify([...pending]));
+    // El número se escribe dígito a dígito: subir recién cuando se deja de tipear
+    if (this.ticketDayPushTimer) clearTimeout(this.ticketDayPushTimer);
+    this.ticketDayPushTimer = setTimeout(() => {
+      this.ticketDayPushTimer = null;
+      void this.pushTicketDayToSupabase();
+    }, 500);
+  }
+
+  private async pushTicketDayToSupabase(): Promise<void> {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    const day = this.getTicketDay();
+    const sent = [...this.getPendingTicketDayKeys()].filter((key) => day[key]);
+    try {
+      if (sent.length > 0) {
+        const { error } = await supabase.from('app_settings').upsert(
+          sent.map((key) => ({ key, value: JSON.stringify(day[key]), updated_at: new Date().toISOString() }))
+        );
+        if (error) {
+          console.error('Error de Supabase al guardar la numeración de tickets:', error);
+          return;
+        }
+      }
+      // Sigue pendiente solo lo que cambió mientras se subía
+      const now = this.getTicketDay();
+      const left = [...this.getPendingTicketDayKeys()].filter((key) => now[key] && now[key].at !== day[key]?.at);
+      localStorage.setItem(STORAGE_KEY_PENDING_TICKET_DAY, JSON.stringify(left));
+    } catch (e) {
+      console.warn('Supabase ticket day sync warning:', e);
+    }
+  }
+
+  /** Junta lo de la nube con lo de este aparato; en cada dato gana el más nuevo. */
+  private mergeTicketDay(rows: { key: string; value: string }[]): void {
+    const merged = this.getTicketDay();
+    rows.forEach((row) => {
+      try {
+        const remote = JSON.parse(row.value) as TicketDayEntry;
+        const local = merged[row.key];
+        if (!local || new Date(remote.at).getTime() > new Date(local.at).getTime()) merged[row.key] = remote;
+      } catch {
+        // fila ilegible: se ignora
+      }
+    });
+    localStorage.setItem(STORAGE_KEY_TICKET_DAY, JSON.stringify(merged));
+  }
+
+  private clearTicketDay(): void {
+    localStorage.removeItem(STORAGE_KEY_TICKET_DAY);
+    localStorage.removeItem(STORAGE_KEY_PENDING_TICKET_DAY);
+  }
+
+  /** Pasa a la nube el número inicial y los anulados que habían quedado solo en este aparato */
+  private migrateLegacyTicketDay(): void {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY_TICKET_COUNTERS);
+      const old: Partial<DailyTicketCounters> & { updatedAt?: string } = raw ? JSON.parse(raw) : {};
+      const at = old.updatedAt;
+      if (at) {
+        (Object.keys(LEGACY_TICKET_START) as ParkTicketType[]).forEach((tipo) => {
+          const numero = Number(localStorage.getItem(LEGACY_TICKET_START[tipo]));
+          // Sin ventas de hoy puede ser un número de otro día
+          if (numero > 0 && (old[tipo] ?? 0) > 0) this.setTicketDayEntry(`${TICKET_PREFIX}inicio:${tipo}`, { tipo, numero, at });
+        });
+        (Object.keys(QUICK_ITEM_CATEGORIES) as QuickItemKey[]).forEach((tipo) => {
+          for (let i = 0; i < (old.anulados?.[tipo] ?? 0); i++) {
+            this.setTicketDayEntry(`${TICKET_PREFIX}anulado:${tipo}-${new Date(at).getTime()}-${i}`, { tipo, at });
+          }
+        });
+      }
+    } catch {
+      // datos viejos ilegibles: se descartan
+    }
+    localStorage.removeItem(STORAGE_KEY_TICKET_COUNTERS);
+    Object.values(LEGACY_TICKET_START).forEach((key) => localStorage.removeItem(key));
   }
 
   // Precios compartidos entre dispositivos
@@ -2055,8 +2186,9 @@ class DataService {
     // Copia de los precios de este aparato antes de que la tabla categories los pise
     const localPrices = this.buildSharedPrices();
     const localHasCustomPrices = this.hasCustomPrices();
+    const ticketsBefore = this.ticketFingerprint();
     try {
-      const [unitsRes, rentalsRes, cashRes, closingsRes, categoriesRes, reservasRes, preciosRes] = await Promise.all([
+      const [unitsRes, rentalsRes, cashRes, closingsRes, categoriesRes, reservasRes, preciosRes, ticketsRes] = await Promise.all([
         supabase.from('units').select('*'),
         supabase.from('rentals').select('*').order('created_at', { ascending: false }),
         supabase.from('cash_movements').select('*').order('created_at', { ascending: false }),
@@ -2064,6 +2196,7 @@ class DataService {
         supabase.from('categories').select('*'),
         supabase.from('app_settings').select('key, value').like('key', `${RESERVA_PREFIX}%`),
         supabase.from('app_settings').select('value').eq('key', PRECIOS_KEY).maybeSingle(),
+        supabase.from('app_settings').select('key, value').like('key', `${TICKET_PREFIX}%`),
       ]);
 
       if (cashRes.error) {
@@ -2317,8 +2450,14 @@ class DataService {
         this.schedulePricesPush();
       }
 
+      if (ticketsRes.data && !ticketsRes.error) this.mergeTicketDay(ticketsRes.data);
+      if (this.getPendingTicketDayKeys().size > 0 && !this.ticketDayPushTimer) {
+        setTimeout(() => void this.pushTicketDayToSupabase(), 0);
+      }
+
       this.lastSyncTime = new Date();
-      if (hasChanges && !silent) {
+      // La consulta de cada 10 s es silenciosa, salvo que otro aparato haya movido la caja o los tickets
+      if ((hasChanges && !silent) || this.ticketFingerprint() !== ticketsBefore) {
         this.notify(true);
       }
       return true;
@@ -2328,6 +2467,10 @@ class DataService {
     } finally {
       this.isSyncing = false;
     }
+  }
+
+  private ticketFingerprint(): string {
+    return JSON.stringify([this.getCashMovements().map((m) => m.id), Object.entries(this.getTicketDay()).sort()]);
   }
 
   public getLastSyncTime(): Date | null {
@@ -2380,31 +2523,18 @@ class DataService {
     return next;
   }
 
-  // Daily Counters (Bungee, Palestra, Agua Caliente, Bolsa para Celular) — synced with Cash Register & reset on closing
+  /** Vendidos hoy (bungee, palestra, agua caliente, fundas): salen de los cobros de la caja, que comparten todos los aparatos */
   public getTicketCounters(): DailyTicketCounters {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY_TICKET_COUNTERS);
-      if (raw) {
-        const parsed = JSON.parse(raw) as Partial<DailyTicketCounters>;
-        return {
-          bungee: Math.max(0, Number(parsed.bungee) || 0),
-          palestra: Math.max(0, Number(parsed.palestra) || 0),
-          aguaCaliente: Math.max(0, Number(parsed.aguaCaliente) || 0),
-          bolsaCelular: Math.max(0, Number(parsed.bolsaCelular) || 0),
-          anulados: parsed.anulados,
-          updatedAt: parsed.updatedAt || new Date().toISOString(),
-        };
-      }
-    } catch {
-      /* ignore parse errors */
-    }
-    return {
-      bungee: 0,
-      palestra: 0,
-      aguaCaliente: 0,
-      bolsaCelular: 0,
-      updatedAt: new Date().toISOString(),
-    };
+    const counters: DailyTicketCounters = { bungee: 0, palestra: 0, aguaCaliente: 0, bolsaCelular: 0, anulados: {} };
+    const types = Object.keys(QUICK_ITEM_CATEGORIES) as QuickItemKey[];
+    this.getCashMovements().forEach((m) => {
+      const type = m.type === 'ingreso_alquiler' && types.find((t) => QUICK_ITEM_CATEGORIES[t].includes(m.category));
+      if (type) counters[type] += 1;
+    });
+    Object.entries(this.getTicketDay()).forEach(([key, { tipo }]) => {
+      if (key.startsWith(`${TICKET_PREFIX}anulado:`)) counters.anulados![tipo] = (counters.anulados![tipo] ?? 0) + 1;
+    });
+    return counters;
   }
 
   /**
@@ -2523,9 +2653,19 @@ class DataService {
   }
 
   /**
-   * Anula un ticket o venta rápida puntual: lo saca de la cola, de la caja, del contador y del Excel.
-   * Si no era el último, su número queda gastado para que el próximo no repita uno ya entregado.
+   * Si el cobro que se borra es de un ticket que no era el último, su número queda gastado
+   * para que el próximo no repita uno ya entregado.
    */
+  private keepCancelledNumber(movement: CashMovement): void {
+    const tipo = (Object.keys(QUICK_ITEM_CATEGORIES) as QuickItemKey[]).find((key) =>
+      QUICK_ITEM_CATEGORIES[key].includes(movement.category)
+    );
+    if (!tipo || movement.type !== 'ingreso_alquiler') return;
+    if (ticketNumberOf(movement) === this.issuedTickets(this.getTicketCounters(), tipo)) return;
+    this.setTicketDayEntry(`${TICKET_PREFIX}anulado:${movement.id}`, { tipo, at: new Date().toISOString() });
+  }
+
+  /** Anula un ticket o venta rápida puntual: lo saca de la cola, de la caja, del contador y del Excel. */
   public cancelTicket(movementId: string): boolean {
     const movement = this.getCashMovements().find((m) => m.id === movementId);
     const type = (Object.keys(QUICK_ITEM_CATEGORIES) as QuickItemKey[]).find(
@@ -2533,35 +2673,14 @@ class DataService {
     );
     if (!movement || !type) return false;
 
-    const counters = this.getTicketCounters();
-    if (counters[type] > 0) {
-      const isLast = ticketNumberOf(movement) === this.issuedTickets(counters, type);
-      const next: DailyTicketCounters = {
-        ...counters,
-        [type]: counters[type] - 1,
-        anulados: isLast
-          ? counters.anulados
-          : { ...counters.anulados, [type]: (counters.anulados?.[type] ?? 0) + 1 },
-        updatedAt: new Date().toISOString(),
-      };
-      localStorage.setItem(STORAGE_KEY_TICKET_COUNTERS, JSON.stringify(next));
-    }
-
     const rentals = this.getRentals().filter((r) => r.id !== movementId);
     localStorage.setItem(STORAGE_KEY_RENTALS, JSON.stringify(rentals));
     void this.deleteCashMovement(movementId);
     return true;
   }
 
-  public adjustTicketCounter(
-    type: QuickItemKey,
-    delta: 1 | -1,
-    paymentMethod: PaymentMethod = 'efectivo'
-  ): DailyTicketCounters {
-    const current = this.getTicketCounters();
-    const nextCount = Math.max(0, current[type] + delta);
-    if (nextCount === current[type]) return current;
-
+  /** Vende un ticket o producto rápido: un cobro en la caja (también a $0) y su fila en el Excel */
+  public sellTicket(type: QuickItemKey, paymentMethod: PaymentMethod = 'efectivo'): void {
     const metaMap: Record<
       QuickItemKey,
       { label: string; sheetTipo: string; isParkTicket: boolean; categoryId: string; unitId: string }
@@ -2600,121 +2719,70 @@ class DataService {
     const price = this.getTicketPrices()[type];
     const durationMinutes = 10;
 
-    const next: DailyTicketCounters = {
-      ...current,
-      [type]: nextCount,
-      updatedAt: new Date().toISOString(),
-    };
-    localStorage.setItem(STORAGE_KEY_TICKET_COUNTERS, JSON.stringify(next));
+    const ticketNumber = this.issuedTickets(this.getTicketCounters(), type) + 1;
+    const now = new Date();
+    const movement = this.addCashMovement({
+      type: 'ingreso_alquiler',
+      category: meta.label,
+      amount: price,
+      paymentMethod,
+      description: `${meta.isParkTicket ? 'Ticket' : 'Venta'} ${meta.label} #${ticketNumber} ($${price.toLocaleString('es-AR')})`,
+      registeredBy: 'Operador',
+    });
 
-    if (delta === 1) {
-      const ticketNumber = this.issuedTickets(next, type);
-      const now = new Date();
-      let createdMovement: CashMovement | undefined;
+    if (meta.isParkTicket) {
+      const ticketRental: Rental = {
+        id: movement.id,
+        unitId: meta.unitId,
+        categoryId: meta.categoryId,
+        customerName: this.ticketCustomerName(type, meta.label, ticketNumber),
+        startTime: now.toISOString(),
+        durationMinutes,
+        expectedEndTime: new Date(now.getTime() + durationMinutes * 60 * 1000).toISOString(),
+        status: 'activo',
+        docType: 'Otro',
+        docLocker: 'Ticket de Parque',
+        basePrice: price,
+        penaltyPrice: 0,
+        discount: 0,
+        totalPrice: price,
+        paymentMethod,
+        notes: '[ESPERANDO_INICIO] [TICKET_PARQUE]',
+        createdAt: now.toISOString(),
+      };
 
-      if (price > 0) {
-        const descPrefix = meta.isParkTicket ? `Ticket ${meta.label}` : `Venta ${meta.label}`;
-        createdMovement = this.addCashMovement({
-          type: 'ingreso_alquiler',
-          category: meta.label,
-          amount: price,
-          paymentMethod,
-          description: `${descPrefix} #${ticketNumber} ($${price.toLocaleString('es-AR')})`,
-          registeredBy: 'Operador',
-        });
-      }
-
-      if (meta.isParkTicket) {
-        const rentalId = createdMovement?.id || `r-ticket-${type}-${now.getTime()}`;
-        const expectedEnd = new Date(now.getTime() + durationMinutes * 60 * 1000);
-        const ticketRental: Rental = {
-          id: rentalId,
-          unitId: meta.unitId,
-          categoryId: meta.categoryId,
-          customerName: this.ticketCustomerName(type, meta.label, ticketNumber),
-          startTime: now.toISOString(),
-          durationMinutes,
-          expectedEndTime: expectedEnd.toISOString(),
-          status: 'activo',
-          docType: 'Otro',
-          docLocker: 'Ticket de Parque',
-          basePrice: price,
-          penaltyPrice: 0,
-          discount: 0,
-          totalPrice: price,
-          paymentMethod,
-          notes: '[ESPERANDO_INICIO] [TICKET_PARQUE]',
-          createdAt: now.toISOString(),
-        };
-
-        // El bungee solo suma a la caja y al Excel; la palestra además tiene tarjeta con reloj
-        if (type === 'palestra') {
-          const rentals = this.getRentals();
-          rentals.unshift(ticketRental);
-          localStorage.setItem(STORAGE_KEY_RENTALS, JSON.stringify(rentals));
-        }
-        googleSheetsService.syncRentalCreate(ticketRental);
-        if (!createdMovement) this.notify();
-      } else {
-        // Venta directa (Agua Caliente / Funda): NO crea tarjeta de alquiler ni reloj
-        const saleId = createdMovement?.id || `sale-${type}-${now.getTime()}`;
-        googleSheetsService.syncQuickSaleCreate({
-          id: saleId,
-          tipoLabel: meta.sheetTipo,
-          customerLabel: `${meta.label} #${ticketNumber}`,
-          amount: price,
-          paymentMethod,
-          createdAt: now.toISOString(),
-        });
-        if (!createdMovement) this.notify();
-      }
-    } else if (delta === -1) {
-      const movements = this.getCashMovements();
-      const targetMovement = movements.find(
-        (m) =>
-          m.type === 'ingreso_alquiler' &&
-          (m.category === meta.label ||
-            (type === 'bolsaCelular' && m.category === 'Bolsa para Celular'))
-      );
-
-      if (meta.isParkTicket) {
+      // El bungee solo suma a la caja y al Excel; la palestra además tiene tarjeta con reloj
+      if (type === 'palestra') {
         const rentals = this.getRentals();
-        const targetRentalId =
-          targetMovement?.id ||
-          targetMovement?.rentalId ||
-          rentals.find((r) => r.status === 'activo' && r.categoryId === meta.categoryId)?.id;
-
-        if (targetRentalId) {
-          const updatedRentals = rentals.filter((r) => r.id !== targetRentalId);
-          localStorage.setItem(STORAGE_KEY_RENTALS, JSON.stringify(updatedRentals));
-          if (!targetMovement) {
-            googleSheetsService.syncQuickSaleDelete(targetRentalId);
-          }
-        }
-      }
-
-      if (targetMovement) {
-        void this.deleteCashMovement(targetMovement.id);
-      } else {
+        rentals.unshift(ticketRental);
+        localStorage.setItem(STORAGE_KEY_RENTALS, JSON.stringify(rentals));
         this.notify();
       }
+      googleSheetsService.syncRentalCreate(ticketRental);
     } else {
-      this.notify();
+      // Venta directa (Agua Caliente / Funda): NO crea tarjeta de alquiler ni reloj
+      googleSheetsService.syncQuickSaleCreate({
+        id: movement.id,
+        tipoLabel: meta.sheetTipo,
+        customerLabel: `${meta.label} #${ticketNumber}`,
+        amount: price,
+        paymentMethod,
+        createdAt: now.toISOString(),
+      });
     }
-
-    return next;
   }
 
   /** Primer ticket físico de hoy de bungee o palestra (null si no se cargó) */
   public getTicketStartNumber(type: ParkTicketType): number | null {
-    const raw = localStorage.getItem(STORAGE_KEY_TICKET_START[type]);
-    const n = raw === null ? NaN : Number(raw);
-    return Number.isFinite(n) && n > 0 ? Math.round(n) : null;
+    return this.getTicketDay()[`${TICKET_PREFIX}inicio:${type}`]?.numero || null;
   }
 
   public setTicketStartNumber(type: ParkTicketType, value: number | null): void {
-    if (value && value > 0) localStorage.setItem(STORAGE_KEY_TICKET_START[type], String(Math.round(value)));
-    else localStorage.removeItem(STORAGE_KEY_TICKET_START[type]);
+    this.setTicketDayEntry(`${TICKET_PREFIX}inicio:${type}`, {
+      tipo: type,
+      numero: value && value > 0 ? Math.round(value) : null,
+      at: new Date().toISOString(),
+    });
     this.notify();
   }
 
@@ -2755,9 +2823,8 @@ class DataService {
   }
 
   /**
-   * Borra lo del día anterior a un cierre de caja: los contadores rápidos
-   * (bungee, palestra, agua caliente, fundas) y los tickets de parque creados
-   * antes del cierre. Sirve para los aparatos que no hicieron el cierre.
+   * Borra los tickets de parque creados antes de un cierre de caja y anota el cierre,
+   * que deja en cero los contadores. Sirve para los aparatos que no hicieron el cierre.
    */
   private purgeDailyItemsBefore(closeMs: number): boolean {
     if (!closeMs || Number.isNaN(closeMs)) return false;
@@ -2767,16 +2834,6 @@ class DataService {
     const storedMs = stored ? new Date(stored).getTime() : 0;
     if (!storedMs || Number.isNaN(storedMs) || closeMs > storedMs) {
       localStorage.setItem(STORAGE_KEY_LAST_CLOSING_AT, new Date(closeMs).toISOString());
-    }
-
-    const counters = this.getTicketCounters();
-    const countersMs = new Date(counters.updatedAt).getTime();
-    const hasCounts = (Object.keys(QUICK_ITEM_CATEGORIES) as QuickItemKey[]).some(
-      (key) => this.issuedTickets(counters, key) > 0
-    );
-    if (hasCounts && !Number.isNaN(countersMs) && countersMs <= closeMs) {
-      this.resetTicketCountersInternal();
-      changed = true;
     }
 
     const rentals = this.getRentals();
@@ -2791,19 +2848,6 @@ class DataService {
     }
 
     return changed;
-  }
-
-  private resetTicketCountersInternal(): void {
-    const empty: DailyTicketCounters = {
-      bungee: 0,
-      palestra: 0,
-      aguaCaliente: 0,
-      bolsaCelular: 0,
-      updatedAt: new Date().toISOString(),
-    };
-    localStorage.setItem(STORAGE_KEY_TICKET_COUNTERS, JSON.stringify(empty));
-    localStorage.removeItem(STORAGE_KEY_TICKET_START.bungee);
-    localStorage.removeItem(STORAGE_KEY_TICKET_START.palestra);
   }
 }
 

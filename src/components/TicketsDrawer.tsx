@@ -45,18 +45,12 @@ const TicketStartInput: React.FC<{
   type: ParkTicketType;
   label: string;
   count: number;
-  updatedAt?: string;
-}> = ({ type, label, count, updatedAt }) => {
+}> = ({ type, label, count }) => {
   const id = useId();
-  const [value, setValue] = useState<string>(() => {
-    const n = dataService.getTicketStartNumber(type);
-    return n ? String(n) : '';
-  });
-  // Al cerrar caja el número se borra: reflejarlo en el campo
-  useEffect(() => {
-    const saved = dataService.getTicketStartNumber(type);
-    setValue((cur) => (saved ? (cur === String(saved) ? cur : String(saved)) : ''));
-  }, [type, updatedAt]);
+  const saved = dataService.getTicketStartNumber(type);
+  const [value, setValue] = useState(saved ? String(saved) : '');
+  // Lo cargó otro aparato, o se cerró la caja y se borró: reflejarlo en el campo
+  useEffect(() => setValue(saved ? String(saved) : ''), [saved]);
 
   const start = Number(value);
   const hint = !start
@@ -277,11 +271,6 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
 
   const toggleTicketMenu = (item: QuickItemKey) => {
     setChoosingPaymentFor(null);
-    // Ventas sin cobro (precio en $0): no hay lista para elegir, se resta la última
-    if (dataService.getRecentTickets(item).length === 0) {
-      dataService.adjustTicketCounter(item, -1);
-      return;
-    }
     setChoosingTicketFor((cur) => (cur === item ? null : item));
   };
 
@@ -316,7 +305,7 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
     setChoosingPaymentFor(null);
     // Primer ticket del día: queda anotado el N° del talonario (de ahí sale inicio y último en el Excel)
     if (startNumber && (item === 'bungee' || item === 'palestra')) dataService.setTicketStartNumber(item, startNumber);
-    dataService.adjustTicketCounter(item, 1, method);
+    dataService.sellTicket(item, method);
     soundService.playCashRegister();
     const methodLabel = PAYMENT_OPTIONS.find((o) => o.value === method)?.label ?? method;
     uiFeedback.toast(
@@ -650,7 +639,6 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
               type="bungee"
               label="Primer ticket de bungee"
               count={counters.bungee + (counters.anulados?.bungee ?? 0)}
-              updatedAt={counters.updatedAt}
             />
 
             <TicketCounterCard
@@ -671,7 +659,6 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
               type="palestra"
               label="Primer ticket de palestra"
               count={counters.palestra + (counters.anulados?.palestra ?? 0)}
-              updatedAt={counters.updatedAt}
             />
           </div>
         </div>
