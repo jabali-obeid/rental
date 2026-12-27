@@ -4,6 +4,7 @@ import { useRentalTimer } from '../hooks/useRentalTimer';
 import { CategoryIcon } from './CategoryIcon';
 import { Phone, AlertTriangle, Clock, PlusCircle, BookmarkPlus, Printer, Play, XCircle, Pause, Timer, CheckCircle2, CalendarDays } from 'lucide-react';
 import { dataService } from '../services/dataService';
+import { withoutPause } from '../services/rentalPause';
 import { soundService } from '../services/sound';
 import { printThermalTicket } from '../services/printerService';
 import { uiFeedback } from '../services/uiFeedback';
@@ -27,6 +28,7 @@ export const RentalCard: React.FC<Props> = React.memo(({
   const {
     trafficLight,
     isWaitingStart,
+    isPaused,
     isDaily,
     isExpired,
     formattedTime,
@@ -45,6 +47,13 @@ export const RentalCard: React.FC<Props> = React.memo(({
     e.stopPropagation();
     dataService.launchRentalTimer(rental.id);
     soundService.playSuccess();
+  };
+
+  const handleTogglePause = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (isPaused) dataService.resumeRentals([rental.id]);
+    else dataService.pauseRentals([rental.id]);
+    uiFeedback.toast(`${unitCode}: ${isPaused ? 'sigue corriendo el tiempo' : 'tiempo en pausa'}.`, 'info');
   };
 
   const handleQuickExtend = async (e: React.MouseEvent) => {
@@ -82,6 +91,14 @@ export const RentalCard: React.FC<Props> = React.memo(({
     timeStyles = 'text-[#1C1C1C] font-black';
     progressColor = 'bg-[#FF3DBB]';
     statusText = 'LISTO PARA INICIAR';
+    StatusIcon = Play;
+  } else if (trafficLight === 'PAUSED') {
+    cardStyles = 'border-eco-creamDark bg-white shadow-[0_8px_30px_rgb(0,0,0,0.04)]';
+    badgeStyles = 'bg-eco-creamDark text-white';
+    timeBoxStyles = 'bg-eco-surface border-eco-creamDark/40 text-eco-dark';
+    timeStyles = 'text-eco-dark font-black';
+    progressColor = 'bg-eco-creamDark';
+    statusText = 'EN PAUSA';
     StatusIcon = Pause;
   } else if (trafficLight === 'GREEN') {
     cardStyles = 'border-black/[0.06] bg-white shadow-[0_8px_30px_rgb(0,0,0,0.04)]';
@@ -159,11 +176,11 @@ export const RentalCard: React.FC<Props> = React.memo(({
               )}
               {isWaitingStart && (
                 <span className="text-xs font-extrabold text-[#1C1C1C] uppercase tracking-wide">
-                  pausa
+                  por iniciar
                 </span>
               )}
               {isExpired && (
-                <span className="text-xs font-bold text-rose-300 uppercase tracking-wide">
+                <span className={`text-xs font-bold uppercase tracking-wide ${isPaused ? 'text-[#991B1B]' : 'text-rose-300'}`}>
                   mora
                 </span>
               )}
@@ -175,7 +192,28 @@ export const RentalCard: React.FC<Props> = React.memo(({
             <span className="px-3 py-1.5 rounded-full bg-white/10 border border-white/15 text-[#FF3DBB] text-xs font-extrabold uppercase tracking-wider shrink-0">
               Sin límite
             </span>
-          ) : isWaitingStart ? null : (
+          ) : isWaitingStart ? null : isPaused ? (
+            <button
+              type="button"
+              onClick={handleTogglePause}
+              className="min-h-[44px] px-4 rounded-xl bg-eco-dark hover:bg-eco-forestLight text-white text-sm font-black flex items-center gap-1.5 active:scale-95 transition-all shrink-0"
+            >
+              <Play className="w-4 h-4 fill-current text-eco-accent" aria-hidden="true" />
+              Reanudar
+            </button>
+          ) : (
+            <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={handleTogglePause}
+              className={`flex flex-col items-center justify-center px-2.5 sm:px-3 min-w-[44px] min-h-[44px] rounded-xl border active:scale-95 transition-all shrink-0 ${trafficLight === 'GREEN' || trafficLight === 'RED'
+                ? 'bg-white/10 border-white/15 hover:bg-white/20 text-white'
+                : 'bg-[#1C1C1C] border-[#1C1C1C] text-white'
+                }`}
+            >
+              <Pause className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#FF3DBB] mb-0.5" aria-hidden="true" />
+              <span className="text-xs font-bold">Pausar</span>
+            </button>
             <button
               type="button"
               onClick={handleQuickExtend}
@@ -189,6 +227,7 @@ export const RentalCard: React.FC<Props> = React.memo(({
               <PlusCircle className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#FF3DBB] mb-0.5" />
               <span className="text-xs font-bold">+15 min</span>
             </button>
+            </div>
           )}
         </div>
 
@@ -279,7 +318,7 @@ export const RentalCard: React.FC<Props> = React.memo(({
                     customerName: pendingReservation.customerName,
                     customerPhone: pendingReservation.customerPhone,
                     durationMinutes: pendingReservation.durationMinutes,
-                    expectedTime: new Date(rental.expectedEndTime).toLocaleTimeString('es-AR', { hourCycle: 'h23', hour: '2-digit', minute: '2-digit' }),
+                    expectedTime: new Date(withoutPause(rental, Date.now()).expectedEndTime).toLocaleTimeString('es-AR', { hourCycle: 'h23', hour: '2-digit', minute: '2-digit' }),
                     docLocker: pendingReservation.docLocker,
                     docType: pendingReservation.docType,
                     totalPrice: pendingReservation.totalPrice,

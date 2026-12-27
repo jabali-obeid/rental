@@ -1,5 +1,6 @@
 import { Category, Unit, Rental, CashMovement, CashShiftSummary, RentalCategoryBreakdownItem, UnitStatus, DailyClosing, Reservation, PaymentMethod, DailyTicketCounters, TicketPrices, QuickItemKey } from '../types';
 import { getSupabase, isSupabaseConfigured } from './supabaseClient';
+import { withPause, withoutPause } from './rentalPause';
 import { googleSheetsService, inferSheetNameFromText, resolveSheetTarget } from './googleSheetsService';
 import {
   STORAGE_KEY_CATEGORIES,
@@ -654,6 +655,36 @@ class DataService {
     this.notify();
   }
 
+  /** Para el reloj de los que están corriendo */
+  public pauseRentals(rentalIds: string[]): void {
+    const now = Date.now();
+    this.changeClock(rentalIds, (r) => withPause(r, now), false);
+  }
+
+  /** Sigue el reloj donde había quedado: el vencimiento se corre lo que duró la pausa */
+  public resumeRentals(rentalIds: string[]): void {
+    const now = Date.now();
+    this.changeClock(rentalIds, (r) => withoutPause(r, now), true);
+  }
+
+  private changeClock(rentalIds: string[], change: (r: Rental) => Rental, updateSheet: boolean): void {
+    const changed: Rental[] = [];
+    const rentals = this.getRentals().map((r) => {
+      if (!rentalIds.includes(r.id) || r.status !== 'activo') return r;
+      const next = change(r);
+      if (next !== r) changed.push(next);
+      return next;
+    });
+    if (changed.length === 0) return;
+    localStorage.setItem(STORAGE_KEY_RENTALS, JSON.stringify(rentals));
+    const categories = this.getCategories();
+    changed.forEach((r) => {
+      void this.pushRentalToSupabase(r);
+      if (updateSheet) googleSheetsService.syncRentalUpdateTimes(r, categories.find((c) => c.id === r.categoryId));
+    });
+    this.notify();
+  }
+
   public extendRental(rentalId: string, extraMinutes: number): void {
     let updatedRental: Rental | undefined;
     const rentals = this.getRentals().map((r) => {
@@ -701,7 +732,8 @@ class DataService {
     const updatedRentals = rentals.map((r) => {
       if (r.id === rentalId) {
         updatedRental = {
-          ...r,
+          // Si estaba en pausa, el vencimiento queda corrido lo que duró
+          ...withoutPause(r, Date.now()),
           status: 'finalizado' as const,
           actualEndTime: new Date().toISOString(),
           penaltyPrice,

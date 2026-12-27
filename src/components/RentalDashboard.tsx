@@ -9,10 +9,11 @@ import { IconSearch, IconPlus, IconMinus } from './EcoIcons';
 import { RecentTickets, confirmCancelTicket } from './RecentTickets';
 import { DailyBubbles } from './DailyBubbles';
 import { dataService, getRentalGroupId, type RecentTicket } from '../services/dataService';
+import { pausedAt } from '../services/rentalPause';
 import { uiFeedback } from '../services/uiFeedback';
-import { AlertTriangle, Pause, Timer, CheckCircle2, type LucideIcon } from 'lucide-react';
+import { AlertTriangle, Pause, Play, Timer, CheckCircle2, type LucideIcon } from 'lucide-react';
 
-type FilterId = 'all' | 'waiting' | 'green' | 'yellow' | 'red';
+type FilterId = 'all' | 'waiting' | 'paused' | 'green' | 'yellow' | 'red';
 
 // En el orden en que hay que mirar: lo urgente primero
 const FILTERS: { id: FilterId; label: string; Icon?: LucideIcon; active: string; idle: string }[] = [
@@ -32,8 +33,15 @@ const FILTERS: { id: FilterId; label: string; Icon?: LucideIcon; active: string;
   {
     id: 'waiting',
     label: 'por iniciar',
-    Icon: Pause,
+    Icon: Play,
     active: 'bg-eco-accent text-eco-dark border-black/15',
+    idle: 'bg-eco-surface text-eco-creamDark border-black/[0.06] hover:text-eco-dark',
+  },
+  {
+    id: 'paused',
+    label: 'en pausa',
+    Icon: Pause,
+    active: 'bg-eco-creamDark text-white border-eco-creamDark',
     idle: 'bg-eco-surface text-eco-creamDark border-black/[0.06] hover:text-eco-dark',
   },
   {
@@ -121,6 +129,9 @@ export const RentalDashboard: React.FC<Props> = ({
       if (isRentalWaitingStart(r)) {
         return { rental: r, state: 'waiting' as const };
       }
+      if (pausedAt(r) !== null) {
+        return { rental: r, state: 'paused' as const };
+      }
       const diffMs = new Date(r.expectedEndTime).getTime() - now;
       let state: 'waiting' | 'green' | 'yellow' | 'red' = 'green';
       if (diffMs <= 0) {
@@ -138,6 +149,7 @@ export const RentalDashboard: React.FC<Props> = ({
     return {
       all: classifiedRentals.length,
       waiting: classifiedRentals.filter((i) => i.state === 'waiting').length,
+      paused: classifiedRentals.filter((i) => i.state === 'paused').length,
       green: classifiedRentals.filter((i) => i.state === 'green').length,
       yellow: classifiedRentals.filter((i) => i.state === 'yellow').length,
       red: classifiedRentals.filter((i) => i.state === 'red').length,
@@ -197,9 +209,9 @@ export const RentalDashboard: React.FC<Props> = ({
       );
     };
 
-    // Lo que necesita una mano primero: en mora, por iniciar, por vencer, en tiempo.
+    // Lo que necesita una mano primero: en mora, por iniciar, en pausa, por vencer, en tiempo.
     // Dentro de cada estado, el que vence (o venció) antes va arriba.
-    const rank = { red: 0, waiting: 1, yellow: 2, green: 3 } as const;
+    const rank = { red: 0, waiting: 1, paused: 2, yellow: 3, green: 4 } as const;
     const endOf = (r: Rental) => new Date(r.expectedEndTime).getTime();
 
     // Un grupo se ordena por lo más urgente que tenga y aparece entero si alguno coincide
@@ -267,7 +279,8 @@ export const RentalDashboard: React.FC<Props> = ({
         )}
 
         <div role="group" aria-label="Filtrar por estado" className="flex flex-wrap items-center gap-1.5">
-          {FILTERS.map(({ id, label, Icon, active, idle }) => {
+          {/* «En pausa» aparece solo cuando hay alguno */}
+          {FILTERS.filter(({ id }) => id !== 'paused' || counts.paused > 0 || filterState === 'paused').map(({ id, label, Icon, active, idle }) => {
             const n = id === 'all' ? counts.all : counts[id];
             const isActive = filterState === id;
             const urgent = id === 'red' && n > 0;

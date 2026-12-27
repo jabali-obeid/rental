@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useId } from 'react';
 import { Rental, Category, Unit, PaymentMethod } from '../types';
 import { dataService } from '../services/dataService';
+import { rentalClock } from '../services/rentalPause';
 import { soundService } from '../services/sound';
 import { calculateRentalPenalty, isDailyRental } from '../hooks/useRentalTimer';
 import { useDialogA11y } from '../hooks/useDialogA11y';
@@ -56,7 +57,8 @@ export const FinishRentalModal: React.FC<Props> = ({
   }, [isOpen]);
 
   const expectedEnd = rental ? new Date(rental.expectedEndTime).getTime() : now;
-  const diffMs = expectedEnd - now;
+  // En pausa la demora no sigue sumando
+  const diffMs = expectedEnd - (rental ? rentalClock(rental, now) : now);
   const isDaily = rental ? isDailyRental(rental, category) : false;
   const isOverdue = Boolean(rental) && !isDaily && diffMs < 0;
   const overdueMinutes = isOverdue ? Math.floor(Math.abs(diffMs) / 60000) : 0;

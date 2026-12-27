@@ -1,6 +1,7 @@
 import React, { useState, useId, useMemo } from 'react';
 import { Rental, Category, Unit, PaymentMethod } from '../types';
 import { dataService } from '../services/dataService';
+import { withoutPause } from '../services/rentalPause';
 import { soundService } from '../services/sound';
 import { printThermalTicket } from '../services/printerService';
 import { PAYMENT_OPTIONS } from './PaymentChoice';
@@ -69,8 +70,8 @@ export const ReserveActiveVehicleModal: React.FC<Props> = ({
   }, [category, durationMinutes, paymentMethod, isDailyCategory, isHourlyLinear]);
 
   const expectedReturnTime = useMemo(() => {
-    return new Date(rental.expectedEndTime).toLocaleTimeString('es-AR', { hourCycle: 'h23', hour: '2-digit', minute: '2-digit' });
-  }, [rental.expectedEndTime]);
+    return new Date(withoutPause(rental, Date.now()).expectedEndTime).toLocaleTimeString('es-AR', { hourCycle: 'h23', hour: '2-digit', minute: '2-digit' });
+  }, [rental]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();

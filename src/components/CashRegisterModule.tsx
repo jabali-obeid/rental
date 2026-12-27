@@ -5,6 +5,7 @@ import { soundService } from '../services/sound';
 import { uiFeedback } from '../services/uiFeedback';
 import { updateAdminPin } from '../services/pinService';
 import { isRentalWaitingStart } from '../hooks/useRentalTimer';
+import { rentalClock } from '../services/rentalPause';
 import { ClosingsHistoryTab } from './cash/ClosingsHistoryTab';
 import { ShiftClosingModal, cashDifferenceLabel } from './cash/ShiftClosingModal';
 import { ClosingDetailModal } from './cash/ClosingDetailModal';
@@ -104,7 +105,7 @@ export const CashRegisterModule: React.FC<Props> = ({ movements, onLockAdmin }) 
   const summary = dataService.getCashShiftSummary();
   const activeRentals = dataService.getRentals().filter((r) => r.status === 'activo');
   const overdueRentals = activeRentals.filter(
-    (r) => !isRentalWaitingStart(r) && new Date(r.expectedEndTime).getTime() < Date.now()
+    (r) => !isRentalWaitingStart(r) && new Date(r.expectedEndTime).getTime() < rentalClock(r, Date.now())
   ).length;
   const closings = dataService.getDailyClosings();
 

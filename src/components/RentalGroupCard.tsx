@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { ChevronDown, ChevronUp, Clock, Play, Ungroup, Users } from 'lucide-react';
+import { ChevronDown, ChevronUp, Clock, Pause, Play, Ungroup, Users } from 'lucide-react';
 import type { Category, Rental, Unit } from '../types';
 import { isDailyRental, isRentalWaitingStart, useRentalTimer, type TrafficLight } from '../hooks/useRentalTimer';
 import { dataService } from '../services/dataService';
+import { pausedAt } from '../services/rentalPause';
 import { soundService } from '../services/sound';
 import { uiFeedback } from '../services/uiFeedback';
 import { CategoryIcon } from './CategoryIcon';
@@ -27,6 +28,7 @@ const TIME_STYLES: Record<TrafficLight, string> = {
   GREEN: 'bg-eco-dark text-white border-eco-dark',
   YELLOW: 'bg-[#FDE68A] text-eco-dark border-[#F59E0B]',
   RED: 'bg-[#991B1B] text-white border-[#991B1B]',
+  PAUSED: 'bg-white text-eco-creamDark border-eco-creamDark',
 };
 
 const TIME_LABELS: Record<TrafficLight, string> = {
@@ -34,6 +36,7 @@ const TIME_LABELS: Record<TrafficLight, string> = {
   GREEN: 'En tiempo',
   YELLOW: 'Por vencer',
   RED: 'En mora',
+  PAUSED: 'En pausa',
 };
 
 /** Renglón de una unidad del grupo. El reloj (y su alarma) sigue corriendo acá. */
@@ -85,12 +88,25 @@ export const RentalGroupCard: React.FC<Props> = ({
   const categoryOf = (r: Rental) => categories.find((c) => c.id === r.categoryId);
   const waiting = rentals.filter((r) => !isDailyRental(r, categoryOf(r)) && isRentalWaitingStart(r));
   const out = rentals.filter((r) => !waiting.includes(r));
+  const timed = out.filter((r) => !isDailyRental(r, categoryOf(r)));
+  const paused = timed.filter((r) => pausedAt(r) !== null);
+  const running = timed.filter((r) => pausedAt(r) === null);
   const name = groupName(rentals);
   const guarantees = [...new Set(rentals.map((r) => r.docLocker).filter(Boolean))].join(' · ');
 
   const handleLaunchAll = () => {
     waiting.forEach((r) => dataService.launchRentalTimer(r.id));
     soundService.playSuccess();
+  };
+
+  const handlePauseAll = () => {
+    dataService.pauseRentals(running.map((r) => r.id));
+    uiFeedback.toast(`Grupo de ${name}: tiempo en pausa.`, 'info');
+  };
+
+  const handleResumeAll = () => {
+    dataService.resumeRentals(paused.map((r) => r.id));
+    uiFeedback.toast(`Grupo de ${name}: sigue corriendo el tiempo.`, 'info');
   };
 
   const handleUngroup = () => {
@@ -160,6 +176,30 @@ export const RentalGroupCard: React.FC<Props> = ({
             <Play className="w-4 h-4 fill-current text-eco-accent" aria-hidden="true" />
             {waiting.length === 1 ? 'Iniciar el que falta' : `Iniciar los ${waiting.length} juntos`}
           </button>
+        )}
+        {timed.length > 0 && (
+          <div className="flex gap-2">
+            {running.length > 0 && (
+              <button
+                type="button"
+                onClick={handlePauseAll}
+                className="flex-1 min-h-[48px] px-3 rounded-full bg-eco-surface hover:bg-[#EAE4D3] border border-black/[0.08] text-eco-dark font-black text-sm active:scale-[0.98] transition-all flex items-center justify-center gap-2"
+              >
+                <Pause className="w-4 h-4" aria-hidden="true" />
+                {running.length === 1 ? 'Pausar' : `Pausar los ${running.length}`}
+              </button>
+            )}
+            {paused.length > 0 && (
+              <button
+                type="button"
+                onClick={handleResumeAll}
+                className="flex-1 min-h-[48px] px-3 rounded-full bg-eco-accent hover:bg-eco-accentHover border border-black/10 text-eco-dark font-black text-sm active:scale-[0.98] transition-all flex items-center justify-center gap-2"
+              >
+                <Play className="w-4 h-4 fill-current" aria-hidden="true" />
+                {paused.length === 1 ? 'Reanudar' : `Reanudar los ${paused.length}`}
+              </button>
+            )}
+          </div>
         )}
         {out.length > 0 && (
           <button

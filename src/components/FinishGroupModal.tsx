@@ -6,6 +6,7 @@ import { calculateRentalPenalty, isDailyRental } from '../hooks/useRentalTimer';
 import { useDialogA11y } from '../hooks/useDialogA11y';
 import { useSharedNow } from '../hooks/useSharedNow';
 import { dataService } from '../services/dataService';
+import { rentalClock } from '../services/rentalPause';
 import { soundService } from '../services/sound';
 import { uiFeedback } from '../services/uiFeedback';
 import { MoneyInput } from './MoneyInput';
@@ -32,7 +33,7 @@ export const FinishGroupModal: React.FC<Props> = ({ rentals, categories, units, 
     const category = categories.find((c) => c.id === rental.categoryId);
     const unit = units.find((u) => u.id === rental.unitId);
     const daily = isDailyRental(rental, category);
-    const late = daily ? 0 : Math.max(0, Math.floor((now - new Date(rental.expectedEndTime).getTime()) / 60000));
+    const late = daily ? 0 : Math.max(0, Math.floor((rentalClock(rental, now) - new Date(rental.expectedEndTime).getTime()) / 60000));
     const suggested = late > 0 ? calculateRentalPenalty(rental, late, category).suggestedPenalty : 0;
     return { rental, category, code: unit?.codeNumber ?? category?.name ?? 'Unidad', daily, late, suggested };
   });

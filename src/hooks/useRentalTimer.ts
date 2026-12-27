@@ -1,9 +1,10 @@
 import { useEffect, useRef } from 'react';
 import { Rental, Category } from '../types';
+import { pausedAt, rentalClock } from '../services/rentalPause';
 import { soundService } from '../services/sound';
 import { useSharedNow } from './useSharedNow';
 
-export type TrafficLight = 'WAITING' | 'GREEN' | 'YELLOW' | 'RED';
+export type TrafficLight = 'WAITING' | 'GREEN' | 'YELLOW' | 'RED' | 'PAUSED';
 
 export function isRentalWaitingStart(rental: Rental): boolean {
   return Boolean(rental.notes && rental.notes.includes('[ESPERANDO_INICIO]'));
@@ -76,6 +77,7 @@ export function calculateRentalPenalty(
 export interface TimerStatus {
   trafficLight: TrafficLight;
   isWaitingStart: boolean;
+  isPaused: boolean;
   isDaily: boolean;
   isExpired: boolean;
   formattedTime: string;
@@ -96,7 +98,9 @@ export function useRentalTimer(rental: Rental, category?: Category): TimerStatus
   const waitingStart = isRentalWaitingStart(rental);
   const daily = isDailyRental(rental, category);
 
-  const now = useSharedNow(rental.status === 'activo' && !waitingStart && !daily);
+  const paused = !waitingStart && !daily && pausedAt(rental) !== null;
+
+  const now = rentalClock(rental, useSharedNow(rental.status === 'activo' && !waitingStart && !daily));
   const startTime = new Date(rental.startTime).getTime();
   const expectedEnd = new Date(rental.expectedEndTime).getTime();
   const totalDurationMs = Math.max(1, expectedEnd - startTime);
@@ -109,6 +113,8 @@ export function useRentalTimer(rental: Rental, category?: Category): TimerStatus
     trafficLight = 'GREEN';
   } else if (waitingStart) {
     trafficLight = 'WAITING';
+  } else if (paused) {
+    trafficLight = 'PAUSED';
   } else if (isExpired) {
     trafficLight = 'RED';
   } else if (diffMs <= 5 * 60 * 1000) {
@@ -119,7 +125,7 @@ export function useRentalTimer(rental: Rental, category?: Category): TimerStatus
 
   // Audio Alerts on state transitions
   useEffect(() => {
-    if (rental.status !== 'activo' || waitingStart || daily) return;
+    if (rental.status !== 'activo' || waitingStart || daily || paused) return;
 
     // Trigger yellow warning once when entering last 5 mins
     if (diffMs <= 5 * 60 * 1000 && diffMs > 0 && !alerted5mRef.current) {
@@ -132,12 +138,13 @@ export function useRentalTimer(rental: Rental, category?: Category): TimerStatus
       alertedExpiredRef.current = true;
       soundService.playTimeAlert();
     }
-  }, [diffMs, rental.status, waitingStart, daily]);
+  }, [diffMs, rental.status, waitingStart, daily, paused]);
 
   if (daily) {
     return {
       trafficLight: 'GREEN',
       isWaitingStart: false,
+      isPaused: false,
       isDaily: true,
       isExpired: false,
       formattedTime: 'POR DÍA',
@@ -159,6 +166,7 @@ export function useRentalTimer(rental: Rental, category?: Category): TimerStatus
     return {
       trafficLight: 'WAITING',
       isWaitingStart: true,
+      isPaused: false,
       isDaily: false,
       isExpired: false,
       formattedTime: `${mStr}:00`,
@@ -207,6 +215,7 @@ export function useRentalTimer(rental: Rental, category?: Category): TimerStatus
   return {
     trafficLight,
     isWaitingStart: false,
+    isPaused: paused,
     isDaily: false,
     isExpired,
     formattedTime,
