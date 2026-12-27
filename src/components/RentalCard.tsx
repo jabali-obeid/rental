@@ -221,7 +221,7 @@ export const RentalCard: React.FC<Props> = React.memo(({
             <div className="font-bold">
               {suggestedPenalty > 0 ? (
                 <>
-                  Recargo: <span className="text-[#991B1B] font-extrabold">+${suggestedPenalty.toLocaleString()}</span>
+                  Recargo: <span className="text-[#991B1B] font-extrabold">+${suggestedPenalty.toLocaleString('es-AR')}</span>
                 </>
               ) : (
                 <span className="text-[#166534] font-extrabold">Sin cargo ($0)</span>
@@ -279,7 +279,7 @@ export const RentalCard: React.FC<Props> = React.memo(({
                     customerName: pendingReservation.customerName,
                     customerPhone: pendingReservation.customerPhone,
                     durationMinutes: pendingReservation.durationMinutes,
-                    expectedTime: new Date(rental.expectedEndTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+                    expectedTime: new Date(rental.expectedEndTime).toLocaleTimeString('es-AR', { hourCycle: 'h23', hour: '2-digit', minute: '2-digit' }),
                     docLocker: pendingReservation.docLocker,
                     docType: pendingReservation.docType,
                     totalPrice: pendingReservation.totalPrice,
@@ -356,7 +356,7 @@ export const RentalCard: React.FC<Props> = React.memo(({
               onClick={async () => {
                 const confirmed = await uiFeedback.confirm({
                   title: 'Despachar reserva',
-                  message: `¿Deseas despachar inmediatamente la reserva de ${pendingReservation.customerName}?`,
+                  message: `¿Querés despachar inmediatamente la reserva de ${pendingReservation.customerName}?`,
                   confirmLabel: 'Despachar',
                 });
                 if (confirmed) {

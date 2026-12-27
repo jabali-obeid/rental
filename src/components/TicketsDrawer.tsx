@@ -152,7 +152,12 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
     counters.bungee * prices.bungee +
     counters.palestra * prices.palestra +
     counters.aguaCaliente * prices.aguaCaliente +
-    counters.bolsaCelular * prices.bolsaCelular;
+    counters.bolsaCelular * prices.bolsaCelular +
+    // Señas de lancha y rafting: también se cobran desde este panel
+    (['Paseo en lancha', 'Rafting'] as const).reduce(
+      (sum, label) => sum + dataService.getRecentActivitySales(label, Infinity).reduce((n, t) => n + t.amount, 0),
+      0
+    );
 
   const handleEdgePointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
     swipeStartXRef.current = e.clientX;
@@ -315,7 +320,7 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
     soundService.playCashRegister();
     const methodLabel = PAYMENT_OPTIONS.find((o) => o.value === method)?.label ?? method;
     uiFeedback.toast(
-      `+1 ${QUICK_ITEM_LABELS[item]} ($${prices[item].toLocaleString()}) en ${methodLabel.toLowerCase()}.`,
+      `+1 ${QUICK_ITEM_LABELS[item]} ($${prices[item].toLocaleString('es-AR')}) en ${methodLabel.toLowerCase()}.`,
       'success'
     );
   };
@@ -395,14 +400,14 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <h2 id={titleId} className="text-base font-black tracking-tight text-eco-dark truncate">
-                  Ventas y Tickets
+                  Tickets
                 </h2>
                 <span className="px-2 py-0.5 rounded-full bg-eco-accent text-eco-dark text-xs font-black tabular-nums">
                   {totalToday}
                 </span>
               </div>
               <p className="text-xs text-eco-creamMuted truncate">
-                Caja hoy: <strong className="text-[#166534] font-mono">${totalRevenueToday.toLocaleString()}</strong>
+                Vendido hoy: <strong className="text-[#166534] font-mono">${totalRevenueToday.toLocaleString('es-AR')}</strong>
               </p>
             </div>
           </div>
@@ -454,9 +459,9 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
                   <div className="min-w-0">
                     <h3 className="text-sm font-black text-eco-dark leading-tight">Agua Caliente</h3>
                     <p className="text-xs text-eco-creamMuted">
-                      ${prices.aguaCaliente.toLocaleString()} c/u · Hoy: <strong>{counters.aguaCaliente}</strong>{' '}
+                      ${prices.aguaCaliente.toLocaleString('es-AR')} c/u · Hoy: <strong>{counters.aguaCaliente}</strong>{' '}
                       <span className="text-[#166534] font-mono font-bold">
-                        (${(counters.aguaCaliente * prices.aguaCaliente).toLocaleString()})
+                        (${(counters.aguaCaliente * prices.aguaCaliente).toLocaleString('es-AR')})
                       </span>
                     </p>
                   </div>
@@ -486,7 +491,7 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
                     className="w-full min-h-[46px] px-4 rounded-2xl bg-eco-accent hover:bg-eco-accentHover border border-black/[0.1] text-eco-dark font-black text-sm shadow-sm active:scale-95 transition-all flex items-center justify-center gap-1.5"
                   >
                     <span>Agua Caliente +1</span>
-                    <span className="text-xs font-mono opacity-80">(${prices.aguaCaliente.toLocaleString()})</span>
+                    <span className="text-xs font-mono opacity-80">(${prices.aguaCaliente.toLocaleString('es-AR')})</span>
                   </button>
                   {renderPaymentMenu('aguaCaliente', 'abajo')}
                 </div>
@@ -508,9 +513,9 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
                       </span>
                     </div>
                     <p className="text-xs text-eco-creamMuted">
-                      ${prices.bolsaCelular.toLocaleString()} c/u · Hoy: <strong>{counters.bolsaCelular}</strong>{' '}
+                      ${prices.bolsaCelular.toLocaleString('es-AR')} c/u · Hoy: <strong>{counters.bolsaCelular}</strong>{' '}
                       <span className="text-[#166534] font-mono font-bold">
-                        (${(counters.bolsaCelular * prices.bolsaCelular).toLocaleString()})
+                        (${(counters.bolsaCelular * prices.bolsaCelular).toLocaleString('es-AR')})
                       </span>
                     </p>
                   </div>
@@ -540,7 +545,7 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
                     className="w-full min-h-[46px] px-4 rounded-2xl bg-eco-dark hover:bg-eco-forestLight text-white font-black text-sm shadow-sm active:scale-95 transition-all flex items-center justify-center gap-1.5"
                   >
                     <IconPlus className="w-4 h-4 text-eco-accent" />
-                    <span>Vender Funda (${prices.bolsaCelular.toLocaleString()})</span>
+                    <span>Vender Funda (${prices.bolsaCelular.toLocaleString('es-AR')})</span>
                   </button>
                   {renderPaymentMenu('bolsaCelular', 'abajo')}
                 </div>
@@ -675,9 +680,6 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
         {activitySale && (
           <div
             className="absolute inset-0 z-10 flex items-end sm:items-center justify-center p-3 bg-black/35 backdrop-blur-sm animate-in fade-in duration-150"
-            onClick={(e) => {
-              if (e.target === e.currentTarget) closeActivitySale();
-            }}
           >
             <form
               role="dialog"
@@ -703,7 +705,7 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
                   type="button"
                   aria-label="Cerrar"
                   onClick={closeActivitySale}
-                  className="w-10 h-10 rounded-full bg-eco-surface hover:bg-[#EAE4D3] text-eco-dark flex items-center justify-center shrink-0"
+                  className="w-11 h-11 rounded-full bg-eco-surface hover:bg-[#EAE4D3] text-eco-dark flex items-center justify-center shrink-0"
                 >
                   <IconClose className="w-4 h-4" />
                 </button>
@@ -764,7 +766,7 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
                     >
                       <button
                         type="button"
-                        aria-label="Un pasajero menos"
+                        aria-label={isLanchaSale ? 'Un adulto menos' : 'Un pasajero menos'}
                         disabled={raftingPax <= 1}
                         onClick={() => setRaftingPax((p) => Math.max(1, p - 1))}
                         className="w-11 h-[50px] flex items-center justify-center text-eco-dark disabled:opacity-30"
@@ -776,7 +778,7 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
                       </span>
                       <button
                         type="button"
-                        aria-label="Un pasajero más"
+                        aria-label={isLanchaSale ? 'Un adulto más' : 'Un pasajero más'}
                         onClick={() => setRaftingPax((p) => Math.min(30, p + 1))}
                         className="w-11 h-[50px] flex items-center justify-center text-eco-dark"
                       >

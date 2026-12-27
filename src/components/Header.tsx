@@ -85,7 +85,7 @@ export const Header: React.FC<Props> = ({
                 </h1>
                 <button
                   onClick={onOpenSettings}
-                  title={isCloud ? "Enlace en la nube activo (Multi-dispositivo en tiempo real)" : "Modo Local (Haz clic para configurar Supabase y sincronizar otros dispositivos)"}
+                  title={isCloud ? "Enlace en la nube activo (Multi-dispositivo en tiempo real)" : "Modo Local (Tocá para configurar Supabase y sincronizar otros dispositivos)"}
                   className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold border transition-all shrink-0 ${
                     isCloud
                       ? 'bg-[#DCFCE7] text-[#166534] border-[#86EFAC]'

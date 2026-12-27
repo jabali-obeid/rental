@@ -72,14 +72,14 @@ export const SettingsModal: React.FC<Props> = ({ isOpen, onClose, onOpenRaftingC
       setSaveStatus('¡Sincronización completada con la nube!');
       setTimeout(() => setSaveStatus(''), 3000);
     } else {
-      uiFeedback.toast('No se pudo sincronizar. Verifica la conexión a internet y las credenciales.', 'error');
+      uiFeedback.toast('No se pudo sincronizar. Verificá la conexión a internet y las credenciales.', 'error');
     }
   };
 
   const handleCopyDeviceLink = () => {
     const link = getShareableConfigUrl();
     if (!link) {
-      uiFeedback.toast('Ingresa y guarda primero la URL y la Key de Supabase para generar el enlace.', 'error');
+      uiFeedback.toast('Ingresá y guardá primero la URL y la Key de Supabase para generar el enlace.', 'error');
       return;
     }
     navigator.clipboard.writeText(link);
@@ -98,7 +98,7 @@ export const SettingsModal: React.FC<Props> = ({ isOpen, onClose, onOpenRaftingC
   const handleResetDemo = async () => {
     const confirmed = await uiFeedback.confirm({
       title: 'Reiniciar operación a cero',
-      message: '¿Deseas reiniciar la operación a cero (0km)? Se liberarán todas las unidades de la flota y se vaciarán los alquileres y la caja a $0 para comenzar limpios.',
+      message: '¿Querés reiniciar la operación a cero (0km)? Se liberarán todas las unidades de la flota y se vaciarán los alquileres y la caja a $0 para comenzar limpios.',
       confirmLabel: 'Sí, reiniciar a $0',
       destructive: true,
     });
@@ -242,7 +242,7 @@ export const SettingsModal: React.FC<Props> = ({ isOpen, onClose, onOpenRaftingC
                     <span>Conectar otro celular al instante (Sin escribir claves)</span>
                   </div>
                   <p className="text-xs text-eco-creamMuted">
-                    Copia este enlace y ábrelo o envíalo por WhatsApp al otro teléfono. Se configurará y sincronizará en tiempo real de forma 100% automática:
+                    Copiá este enlace y abrilo o envialo por WhatsApp al otro teléfono. Se configurará y sincronizará en tiempo real de forma 100% automática:
                   </p>
                   <button
                     type="button"

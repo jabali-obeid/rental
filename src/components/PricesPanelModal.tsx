@@ -147,7 +147,7 @@ export const PricesPanelModal: React.FC<PricesPanelModalProps> = ({
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-extrabold text-eco-dark">{label}</span>
                     <span className="text-xs font-mono font-bold text-[#166534]">
-                      ${ticketsDraft[key].toLocaleString()} c/u
+                      ${ticketsDraft[key].toLocaleString('es-AR')} c/u
                     </span>
                   </div>
 

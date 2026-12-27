@@ -114,8 +114,9 @@ export const CircularTimePicker: React.FC<CircularTimePickerProps> = ({
             <button
               key={preset}
               type="button"
+              aria-pressed={isActive}
               onClick={() => onChange(preset)}
-              className={`py-2 px-3 rounded-full text-xs font-extrabold border transition-all text-center active:scale-95 ${
+              className={`min-h-[44px] px-3 rounded-full text-xs font-extrabold border transition-all text-center active:scale-95 ${
                 isActive
                   ? 'bg-eco-dark border-eco-dark text-eco-accent shadow-sm'
                   : 'bg-white border-black/[0.06] text-eco-creamDark hover:text-eco-dark'
@@ -197,15 +198,15 @@ export const CircularTimePicker: React.FC<CircularTimePickerProps> = ({
               mins
             </span>
             {value > 60 && (
-              <span className="text-[10px] font-bold text-eco-accent mt-0.5">
+              <span className="text-xs font-bold text-eco-accent mt-0.5">
                 {Math.floor(value / 60)}h {value % 60 > 0 ? `${value % 60}m` : ''}
               </span>
             )}
           </div>
         </div>
 
-        <p className="text-[10px] font-medium text-eco-creamMuted mt-1.5">
-          Mantén y gira el círculo para ajustar a mano
+        <p className="text-xs font-medium text-eco-creamMuted mt-1.5">
+          Mantené y girá el círculo para ajustar a mano
         </p>
       </div>
 
@@ -214,14 +215,14 @@ export const CircularTimePicker: React.FC<CircularTimePickerProps> = ({
         <button
           type="button"
           onClick={() => onChange(clampMinutes(value - 5))}
-          className="py-2 rounded-2xl bg-white border border-black/[0.08] text-sm font-black text-eco-dark hover:bg-[#EAE4D3] active:scale-95 transition-all shadow-sm"
+          className="min-h-[44px] rounded-2xl bg-white border border-black/[0.08] text-sm font-black text-eco-dark hover:bg-[#EAE4D3] active:scale-95 transition-all shadow-sm"
         >
           -5
         </button>
         <button
           type="button"
           onClick={() => onChange(clampMinutes(value + 5))}
-          className="py-2 rounded-2xl bg-white border border-black/[0.08] text-sm font-black text-eco-dark hover:bg-[#EAE4D3] active:scale-95 transition-all shadow-sm"
+          className="min-h-[44px] rounded-2xl bg-white border border-black/[0.08] text-sm font-black text-eco-dark hover:bg-[#EAE4D3] active:scale-95 transition-all shadow-sm"
         >
           +5
         </button>

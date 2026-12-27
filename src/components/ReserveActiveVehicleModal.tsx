@@ -3,10 +3,11 @@ import { Rental, Category, Unit, PaymentMethod } from '../types';
 import { dataService } from '../services/dataService';
 import { soundService } from '../services/sound';
 import { printThermalTicket } from '../services/printerService';
+import { PAYMENT_OPTIONS } from './PaymentChoice';
 import { CircularTimePicker } from './CircularTimePicker';
 import { useDialogA11y } from '../hooks/useDialogA11y';
 import { uiFeedback } from '../services/uiFeedback';
-import { BookmarkPlus, Printer, Banknote, Smartphone, CreditCard, X, Check, AlertCircle } from 'lucide-react';
+import { BookmarkPlus, Printer, X, Check, AlertCircle } from 'lucide-react';
 
 interface Props {
   rental: Rental;
@@ -68,13 +69,13 @@ export const ReserveActiveVehicleModal: React.FC<Props> = ({
   }, [category, durationMinutes, paymentMethod, isDailyCategory, isHourlyLinear]);
 
   const expectedReturnTime = useMemo(() => {
-    return new Date(rental.expectedEndTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    return new Date(rental.expectedEndTime).toLocaleTimeString('es-AR', { hourCycle: 'h23', hour: '2-digit', minute: '2-digit' });
   }, [rental.expectedEndTime]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!customerName.trim()) {
-      uiFeedback.toast('Ingresa el nombre del cliente para la reserva.', 'error');
+      uiFeedback.toast('Ingresá el nombre del cliente para la reserva.', 'error');
       return;
     }
 
@@ -121,9 +122,6 @@ export const ReserveActiveVehicleModal: React.FC<Props> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-md animate-in fade-in duration-200"
     >
       <div
@@ -152,7 +150,7 @@ export const ReserveActiveVehicleModal: React.FC<Props> = ({
             type="button"
             aria-label="Cerrar"
             onClick={onClose}
-            className="w-8 h-8 rounded-full bg-white border border-black/[0.08] text-eco-creamMuted hover:text-eco-dark flex items-center justify-center active:scale-95"
+            className="w-11 h-11 shrink-0 rounded-full bg-white border border-black/[0.08] text-eco-creamMuted hover:text-eco-dark flex items-center justify-center active:scale-95"
           >
             <X className="w-4 h-4" />
           </button>
@@ -186,7 +184,7 @@ export const ReserveActiveVehicleModal: React.FC<Props> = ({
                 placeholder="Nombre y Apellido"
                 value={customerName}
                 onChange={(e) => setCustomerName(e.target.value)}
-                className="w-full bg-eco-surface border border-black/[0.08] rounded-xl px-3 py-2.5 text-xs text-eco-dark focus:outline-none focus:border-eco-dark"
+                className="w-full bg-eco-surface border border-black/[0.08] rounded-xl px-3 min-h-[48px] text-base text-eco-dark placeholder:text-sm focus:outline-none focus:border-eco-dark"
               />
             </div>
 
@@ -200,7 +198,7 @@ export const ReserveActiveVehicleModal: React.FC<Props> = ({
                 placeholder="Ej: 341 555-1234"
                 value={customerPhone}
                 onChange={(e) => setCustomerPhone(e.target.value)}
-                className="w-full bg-eco-surface border border-black/[0.08] rounded-xl px-3 py-2.5 text-xs text-eco-dark focus:outline-none focus:border-eco-dark"
+                className="w-full bg-eco-surface border border-black/[0.08] rounded-xl px-3 min-h-[48px] text-base text-eco-dark placeholder:text-sm focus:outline-none focus:border-eco-dark"
               />
             </div>
           </div>
@@ -217,13 +215,13 @@ export const ReserveActiveVehicleModal: React.FC<Props> = ({
               placeholder="Ej: DNI, Llaves, Celular..."
               value={guaranteeItem}
               onChange={(e) => setGuaranteeItem(e.target.value)}
-              className="w-full bg-eco-surface border border-black/[0.08] rounded-xl px-3 py-2.5 text-xs text-eco-dark focus:outline-none focus:border-eco-dark"
+              className="w-full bg-eco-surface border border-black/[0.08] rounded-xl px-3 min-h-[48px] text-base text-eco-dark placeholder:text-sm focus:outline-none focus:border-eco-dark"
             />
           </div>
 
           {/* Duration Selector */}
           <div>
-            <label className="block text-xs font-bold text-eco-creamDark mb-1.5">Duración Reservada</label>
+            <span className="block text-xs font-bold text-eco-creamDark mb-1.5">Duración Reservada</span>
             <CircularTimePicker
               value={durationMinutes}
               presets={isHourlyLinear ? [60, 120, 180] : [15, 30, 60]}
@@ -234,41 +232,24 @@ export const ReserveActiveVehicleModal: React.FC<Props> = ({
 
           {/* Payment Method (Pago Anticipado) */}
           <div>
-            <label className="block text-xs font-bold text-eco-creamDark mb-1">Cobro Anticipado en Caja *</label>
-            <div className="grid grid-cols-3 gap-2">
-              <button
-                type="button"
-                onClick={() => setPaymentMethod('efectivo')}
-                className={`py-2.5 rounded-full font-bold border flex items-center justify-center gap-1.5 transition-all ${paymentMethod === 'efectivo'
-                  ? 'bg-eco-dark text-white border-eco-dark shadow-sm'
-                  : 'bg-eco-surface text-eco-creamDark border-black/[0.06]'
+            <span className="block text-xs font-bold text-eco-creamDark mb-1">Cobro Anticipado en Caja *</span>
+            <div role="group" aria-label="Cómo paga" className="grid grid-cols-3 gap-2">
+              {PAYMENT_OPTIONS.map(({ value, label, Icon }) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={paymentMethod === value}
+                  onClick={() => setPaymentMethod(value)}
+                  className={`min-h-[56px] flex flex-col items-center justify-center gap-1 rounded-xl border text-xs font-bold transition-colors ${
+                    paymentMethod === value
+                      ? 'bg-eco-dark border-eco-dark text-white'
+                      : 'bg-white border-black/[0.08] text-eco-creamDark hover:text-eco-dark'
                   }`}
-              >
-                <Banknote className={`w-4 h-4 ${paymentMethod === 'efectivo' ? 'text-eco-accent' : 'text-eco-leaf'}`} />
-                <span>Efectivo</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setPaymentMethod('transferencia')}
-                className={`py-2.5 rounded-full font-bold border flex items-center justify-center gap-1.5 transition-all ${paymentMethod === 'transferencia'
-                  ? 'bg-eco-dark text-white border-eco-dark shadow-sm'
-                  : 'bg-eco-surface text-eco-creamDark border-black/[0.06]'
-                  }`}
-              >
-                <Smartphone className={`w-4 h-4 ${paymentMethod === 'transferencia' ? 'text-eco-accent' : 'text-eco-dark'}`} />
-                <span>Transfer.</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setPaymentMethod('tarjeta')}
-                className={`py-2.5 rounded-full font-bold border flex items-center justify-center gap-1.5 transition-all ${paymentMethod === 'tarjeta'
-                  ? 'bg-eco-dark text-white border-eco-dark shadow-sm'
-                  : 'bg-eco-surface text-eco-creamDark border-black/[0.06]'
-                  }`}
-              >
-                <CreditCard className={`w-4 h-4 ${paymentMethod === 'tarjeta' ? 'text-eco-accent' : 'text-eco-dark'}`} />
-                <span>Tarjeta</span>
-              </button>
+                >
+                  <Icon className={`w-5 h-5 ${paymentMethod === value ? 'text-eco-accent' : ''}`} aria-hidden="true" />
+                  {label}
+                </button>
+              ))}
             </div>
           </div>
 
@@ -277,14 +258,17 @@ export const ReserveActiveVehicleModal: React.FC<Props> = ({
             <div className="flex items-center gap-2">
               <Printer className="w-4 h-4 text-eco-dark" />
               <div>
-                <span className="font-bold text-eco-dark block">Imprimir Ticket Comandera</span>
-                <span className="text-xs text-eco-creamMuted">Disparar ticket 58mm para entregar al cliente</span>
+                <span className="font-bold text-eco-dark block">Imprimir ticket</span>
+                <span className="text-xs text-eco-creamMuted">En papel de 58 mm, para darle al cliente</span>
               </div>
             </div>
             <button
               type="button"
+              role="checkbox"
+              aria-checked={autoPrint}
+              aria-label="Imprimir ticket"
               onClick={() => setAutoPrint(!autoPrint)}
-              className={`w-6 h-6 rounded-lg border flex items-center justify-center transition-all ${autoPrint ? 'bg-eco-accent border-black/15 text-eco-dark' : 'bg-white border-black/15'
+              className={`w-11 h-11 shrink-0 rounded-xl border flex items-center justify-center transition-all ${autoPrint ? 'bg-eco-accent border-black/15 text-eco-dark' : 'bg-white border-black/15'
                 }`}
             >
               {autoPrint && <Check className="w-4 h-4 stroke-[3]" />}
@@ -296,7 +280,7 @@ export const ReserveActiveVehicleModal: React.FC<Props> = ({
             <div>
               <span className="text-xs text-eco-creamMuted uppercase font-bold block">A cobrar ahora:</span>
               <div className="text-xl font-black text-eco-dark font-mono">
-                ${suggestedPrice.toLocaleString()}
+                ${suggestedPrice.toLocaleString('es-AR')}
               </div>
             </div>
 

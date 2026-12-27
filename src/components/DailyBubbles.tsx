@@ -401,7 +401,7 @@ export const DailyBubbles: React.FC<Props> = ({ rentals, categories, units }) =>
                 <span className="text-[28px] leading-none drop-shadow-[0_1px_1px_rgba(0,0,0,0.15)]" aria-hidden="true">
                   {group.emoji}
                 </span>
-                <span className="max-w-[58px] truncate px-1.5 py-0.5 rounded-full bg-white/85 text-[10px] font-black leading-none text-eco-dark">
+                <span className="max-w-[70px] truncate px-1.5 py-0.5 rounded-full bg-white/85 text-xs font-black leading-none text-eco-dark">
                   {group.label}
                 </span>
               </span>

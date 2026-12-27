@@ -182,7 +182,7 @@ export const StatsReportsModule: React.FC<Props> = ({ rentals, categories, units
             <DollarSign className="w-4 h-4 text-eco-accent" />
           </div>
           <div className="text-2xl font-black text-white">
-            ${stats.totalRevenue.toLocaleString()}
+            ${stats.totalRevenue.toLocaleString('es-AR')}
           </div>
           <div className="text-xs text-white/60 mt-1">Acumulado Eco Aventura</div>
         </div>
@@ -193,7 +193,7 @@ export const StatsReportsModule: React.FC<Props> = ({ rentals, categories, units
             <TrendingUp className="w-4 h-4 text-eco-dark" />
           </div>
           <div className="text-2xl font-black text-eco-dark">
-            ${stats.averageTicket.toLocaleString()}
+            ${stats.averageTicket.toLocaleString('es-AR')}
           </div>
           <div className="text-xs text-eco-creamMuted mt-1">Por cada salida</div>
         </div>

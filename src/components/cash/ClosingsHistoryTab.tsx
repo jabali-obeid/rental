@@ -44,7 +44,7 @@ export const ClosingsHistoryTab: React.FC<ClosingsHistoryTabProps> = ({
         <div className="space-y-3">
           {closings.map((c) => {
             const dateObj = new Date(c.closedAt);
-            const timeString = dateObj.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            const timeString = dateObj.toLocaleTimeString('es-AR', { hourCycle: 'h23', hour: '2-digit', minute: '2-digit' });
             const closingBreakdown = dataService.getRentalBreakdownByCategory(
               c.movementsSnapshot || [],
               c.rentalsSnapshot || []
@@ -80,7 +80,7 @@ export const ClosingsHistoryTab: React.FC<ClosingsHistoryTabProps> = ({
                   <div className="text-right">
                     <span className="text-xs uppercase font-bold text-eco-creamMuted block">Balance Neto</span>
                     <div className="text-lg font-black text-[#166534] font-mono">
-                      ${c.balanceNeto.toLocaleString()}
+                      ${c.balanceNeto.toLocaleString('es-AR')}
                     </div>
                   </div>
                 </div>
@@ -115,19 +115,19 @@ export const ClosingsHistoryTab: React.FC<ClosingsHistoryTabProps> = ({
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs font-mono">
                   <div className="p-2.5 rounded-2xl bg-eco-surface border border-black/[0.05]">
                     <span className="text-xs text-[#166534] block uppercase font-sans font-bold">Efectivo</span>
-                    <span className="font-bold text-eco-dark">${c.totalEfectivo.toLocaleString()}</span>
+                    <span className="font-bold text-eco-dark">${c.totalEfectivo.toLocaleString('es-AR')}</span>
                   </div>
                   <div className="p-2.5 rounded-2xl bg-eco-surface border border-black/[0.05]">
                     <span className="text-xs text-eco-creamDark block uppercase font-sans font-bold">Transferencias</span>
-                    <span className="font-bold text-eco-dark">${c.totalTransferencia.toLocaleString()}</span>
+                    <span className="font-bold text-eco-dark">${c.totalTransferencia.toLocaleString('es-AR')}</span>
                   </div>
                   <div className="p-2.5 rounded-2xl bg-eco-surface border border-black/[0.05]">
                     <span className="text-xs text-eco-creamDark block uppercase font-sans font-bold">Tarjetas</span>
-                    <span className="font-bold text-eco-dark">${c.totalTarjeta.toLocaleString()}</span>
+                    <span className="font-bold text-eco-dark">${c.totalTarjeta.toLocaleString('es-AR')}</span>
                   </div>
                   <div className="p-2.5 rounded-2xl bg-[#FEE2E2]/60 border border-[#FCA5A5]">
                     <span className="text-xs text-[#991B1B] block uppercase font-sans font-bold">Gastos</span>
-                    <span className="font-bold text-[#991B1B]">-${c.totalEgresos.toLocaleString()}</span>
+                    <span className="font-bold text-[#991B1B]">-${c.totalEgresos.toLocaleString('es-AR')}</span>
                   </div>
                 </div>
 

@@ -73,7 +73,7 @@ export function printThermalTicket(opts: PrintTicketOptions) {
 
 function getTicketHtml(opts: PrintTicketOptions): string {
   const isReserva = opts.type === 'RESERVA';
-  const nowStr = new Date(opts.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const nowStr = new Date(opts.createdAt).toLocaleTimeString('es-AR', { hourCycle: 'h23', hour: '2-digit', minute: '2-digit' });
 
   return `
 <!DOCTYPE html>
@@ -197,7 +197,7 @@ function getTicketHtml(opts: PrintTicketOptions): string {
 
   <div class="row" style="font-size: 14px; margin-top: 4px;">
     <span class="bold">TOTAL PAGADO:</span>
-    <span class="bold">$${opts.totalPrice.toLocaleString()}</span>
+    <span class="bold">$${opts.totalPrice.toLocaleString('es-AR')}</span>
   </div>
 
   <div class="double-divider"></div>

@@ -3,6 +3,8 @@ import { Category, Unit, PaymentMethod, CategoryPricingMode } from '../types';
 import { dataService, newRentalGroupTag } from '../services/dataService';
 import { soundService } from '../services/sound';
 import { CategoryIcon } from './CategoryIcon';
+import { MoneyInput } from './MoneyInput';
+import { PAYMENT_OPTIONS } from './PaymentChoice';
 import { CircularTimePicker } from './CircularTimePicker';
 import { useDialogA11y } from '../hooks/useDialogA11y';
 import { useLongPress } from '../hooks/useLongPress';
@@ -11,14 +13,12 @@ import {
   X,
   User,
   Phone,
-  Banknote,
-  Smartphone,
-  CreditCard,
   ShieldCheck,
   Check,
   Minus,
   Plus,
-  Sun
+  Sun,
+  KeyRound
 } from 'lucide-react';
 
 function resolvePricingMode(cat?: Category): CategoryPricingMode {
@@ -195,12 +195,12 @@ export const NewRentalModal: React.FC<Props> = ({ isOpen, onClose }) => {
       return;
     }
     if (!customerName.trim()) {
-      uiFeedback.toast('Ingresa el nombre del cliente.', 'error');
+      uiFeedback.toast('Ingresá el nombre del cliente.', 'error');
       return;
     }
     if (!guaranteeItem.trim()) {
       uiFeedback.toast(
-        requiresDni ? 'Ingresá el DNI dejado en garantía.' : 'Indica qué dejó en garantía.',
+        requiresDni ? 'Ingresá el DNI dejado en garantía.' : 'Indicá qué dejó en garantía.',
         'error'
       );
       return;
@@ -253,9 +253,6 @@ export const NewRentalModal: React.FC<Props> = ({ isOpen, onClose }) => {
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/40 backdrop-blur-sm animate-in fade-in duration-200"
     >
       <div
@@ -267,7 +264,7 @@ export const NewRentalModal: React.FC<Props> = ({ isOpen, onClose }) => {
         <div className="sticky top-0 bg-eco-cream/95 backdrop-blur-md px-5 py-4 border-b border-black/[0.06] flex items-center justify-between z-10">
           <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-full bg-eco-dark text-eco-accent flex items-center justify-center font-black">
-              🌿
+              <KeyRound className="w-4 h-4" aria-hidden="true" />
             </div>
             <div>
               <h2 id={titleId} className="text-base font-extrabold text-eco-dark leading-none">Nuevo Alquiler</h2>
@@ -278,13 +275,13 @@ export const NewRentalModal: React.FC<Props> = ({ isOpen, onClose }) => {
             type="button"
             aria-label="Cerrar"
             onClick={onClose}
-            className="p-2 rounded-full text-eco-creamMuted hover:text-eco-dark hover:bg-white active:scale-95 transition-all"
+            className="w-11 h-11 -mr-1.5 shrink-0 rounded-full flex items-center justify-center text-eco-creamDark hover:text-eco-dark hover:bg-white active:scale-95 transition-all"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <form onSubmit={handleStartRental} className="p-5 space-y-4">
+        <form onSubmit={handleStartRental} className="px-5 pt-5 space-y-4">
           {/* STEP 1: CATEGORY SELECTOR */}
           <div>
             <div className="flex items-center justify-between gap-2 mb-2">
@@ -296,7 +293,7 @@ export const NewRentalModal: React.FC<Props> = ({ isOpen, onClose }) => {
                 aria-pressed={several || isMulti}
                 disabled={isMulti}
                 onClick={() => setSeveral((v) => !v)}
-                className={`min-h-[36px] px-3.5 rounded-full border text-xs font-bold flex items-center gap-1.5 transition-colors ${
+                className={`min-h-[44px] px-4 rounded-full border text-xs font-bold flex items-center gap-1.5 transition-colors ${
                   several || isMulti
                     ? 'bg-eco-accent border-black/15 text-eco-dark'
                     : 'bg-white border-black/10 text-eco-dark hover:bg-eco-surface'
@@ -358,18 +355,18 @@ export const NewRentalModal: React.FC<Props> = ({ isOpen, onClose }) => {
                       <div className={`text-xs font-extrabold leading-tight line-clamp-2 ${isSelected ? 'text-white' : 'text-eco-dark'}`}>{cat.name}</div>
                       {resolvePricingMode(cat) === 'daily' ? (
                         <div className={`text-xs flex items-center justify-between gap-1 mt-0.5 ${isSelected ? 'text-white/80' : 'text-eco-creamDark'}`}>
-                          <span className="font-bold">${(cat.cashRate60m ?? cat.defaultRate60m).toLocaleString()} / día</span>
+                          <span className="font-bold">${(cat.cashRate60m ?? cat.defaultRate60m).toLocaleString('es-AR')} / día</span>
                           <span className="font-bold">Pide DNI</span>
                         </div>
                       ) : resolvePricingMode(cat) === 'hourly_linear' ? (
                         <div className={`text-xs flex items-center justify-between gap-1 mt-0.5 ${isSelected ? 'text-white/80' : 'text-eco-creamDark'}`}>
-                          <span className="font-bold">1 hora: ${(cat.cashRate60m ?? cat.defaultRate60m).toLocaleString()}</span>
+                          <span className="font-bold">1 hora: ${(cat.cashRate60m ?? cat.defaultRate60m).toLocaleString('es-AR')}</span>
                           <span className="font-semibold opacity-80">x hora</span>
                         </div>
                       ) : (
                         <div className={`text-xs flex items-center justify-between gap-1 mt-0.5 ${isSelected ? 'text-white/80' : 'text-eco-creamDark'}`}>
-                          <span className="font-bold">Ef: ${(cat.cashRate30m ?? cat.defaultRate30m).toLocaleString()}</span>
-                          <span className="font-bold">Dig: ${(cat.digitalRate30m ?? cat.defaultRate30m).toLocaleString()}</span>
+                          <span className="font-bold">Ef: ${(cat.cashRate30m ?? cat.defaultRate30m).toLocaleString('es-AR')}</span>
+                          <span className="font-bold">Dig: ${(cat.digitalRate30m ?? cat.defaultRate30m).toLocaleString('es-AR')}</span>
                         </div>
                       )}
                     </div>
@@ -406,9 +403,9 @@ export const NewRentalModal: React.FC<Props> = ({ isOpen, onClose }) => {
           {/* STEP 2: AVAILABLE UNIT CHIPS + QUANTITY STEPPER */}
           <div>
             <div className="flex items-center justify-between gap-2 mb-2">
-              <label className="text-xs font-bold uppercase tracking-wider text-eco-creamMuted">
-                2. Unidad Disponible ({availableUnitsForSelected.length})
-              </label>
+              <span className="text-xs font-bold uppercase tracking-wider text-eco-creamMuted">
+                2. Unidad ({availableUnitsForSelected.length} libres)
+              </span>
 
               {availableUnitsForSelected.length > 0 && (
                 <div className="flex items-center gap-1.5 bg-eco-surface border border-black/[0.08] rounded-full p-1">
@@ -420,11 +417,11 @@ export const NewRentalModal: React.FC<Props> = ({ isOpen, onClose }) => {
                     aria-label="Restar cantidad de unidades"
                     disabled={safeQuantity <= 1}
                     onClick={() => updateItem(active.item.categoryId, { quantity: Math.max(1, safeQuantity - 1) })}
-                    className="w-7 h-7 rounded-full bg-white hover:bg-[#EAE4D3] border border-black/[0.08] text-eco-dark flex items-center justify-center active:scale-95 disabled:opacity-35"
+                    className="w-11 h-11 rounded-full bg-white hover:bg-[#EAE4D3] border border-black/[0.08] text-eco-dark flex items-center justify-center active:scale-95 disabled:opacity-35"
                   >
-                    <Minus className="w-3.5 h-3.5" />
+                    <Minus className="w-4 h-4" />
                   </button>
-                  <span className="min-w-[1.25rem] text-center text-xs font-black font-mono text-eco-dark tabular-nums">
+                  <span className="min-w-[1.5rem] text-center text-base font-black font-mono text-eco-dark tabular-nums">
                     {safeQuantity}
                   </span>
                   <button
@@ -432,9 +429,9 @@ export const NewRentalModal: React.FC<Props> = ({ isOpen, onClose }) => {
                     aria-label="Sumar cantidad de unidades"
                     disabled={safeQuantity >= maxQuantity}
                     onClick={() => updateItem(active.item.categoryId, { quantity: Math.min(maxQuantity, safeQuantity + 1) })}
-                    className="w-7 h-7 rounded-full bg-eco-accent hover:bg-eco-accentHover border border-black/[0.08] text-eco-dark flex items-center justify-center active:scale-95 disabled:opacity-35"
+                    className="w-11 h-11 rounded-full bg-eco-accent hover:bg-eco-accentHover border border-black/[0.08] text-eco-dark flex items-center justify-center active:scale-95 disabled:opacity-35"
                   >
-                    <Plus className="w-3.5 h-3.5" />
+                    <Plus className="w-4 h-4" />
                   </button>
                 </div>
               )}
@@ -452,10 +449,11 @@ export const NewRentalModal: React.FC<Props> = ({ isOpen, onClose }) => {
                     <button
                       key={u.id}
                       type="button"
+                      aria-pressed={isUnitSelected}
                       onClick={() => updateItem(active.item.categoryId, { unitId: u.id, customPrice: active.item.customPrice })}
-                      className={`px-3.5 py-2 rounded-full text-xs font-mono font-bold transition-all flex items-center gap-1.5 ${
+                      className={`min-h-[44px] px-4 rounded-full text-xs font-mono font-bold transition-all flex items-center gap-1.5 ${
                         isUnitSelected
-                          ? 'bg-eco-dark text-white shadow-md scale-105'
+                          ? 'bg-eco-dark border border-eco-dark text-white'
                           : 'bg-eco-surface text-eco-dark border border-black/[0.06] hover:bg-[#EAE4D3]'
                       }`}
                     >
@@ -473,9 +471,9 @@ export const NewRentalModal: React.FC<Props> = ({ isOpen, onClose }) => {
 
           {/* STEP 3: CIRCULAR TIME PICKER OR DAILY MODE */}
           <div>
-            <label className="text-xs font-bold uppercase tracking-wider text-eco-creamMuted block mb-2">
+            <span className="text-xs font-bold uppercase tracking-wider text-eco-creamMuted block mb-2">
               3. Duración del Alquiler
-            </label>
+            </span>
             {isDailyCategory ? (
               <div className="rounded-3xl bg-eco-surface border border-black/[0.06] p-4 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
@@ -506,7 +504,7 @@ export const NewRentalModal: React.FC<Props> = ({ isOpen, onClose }) => {
                   <p className="text-xs text-eco-creamMuted px-1">
                     Servicio por hora (sin descuento por horas adicionales):{' '}
                     <strong className="text-eco-dark">
-                      ${(activeCategory?.cashRate60m ?? activeCategory?.defaultRate60m ?? 25000).toLocaleString()} / hora
+                      ${(activeCategory?.cashRate60m ?? activeCategory?.defaultRate60m ?? 25000).toLocaleString('es-AR')} / hora
                     </strong>
                   </p>
                 )}
@@ -530,7 +528,7 @@ export const NewRentalModal: React.FC<Props> = ({ isOpen, onClose }) => {
                   Nombre *
                 </label>
                 <div className="relative">
-                  <User className="w-4 h-4 text-eco-creamMuted absolute left-3 top-2.5" />
+                  <User className="w-4 h-4 text-eco-creamMuted absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
                     id={customerNameId}
                     type="text"
@@ -538,7 +536,7 @@ export const NewRentalModal: React.FC<Props> = ({ isOpen, onClose }) => {
                     placeholder="Ej: Marcelo Fernández"
                     value={customerName}
                     onChange={(e) => setCustomerName(e.target.value)}
-                    className="w-full bg-white border border-black/[0.08] rounded-xl pl-9 pr-3 py-2 text-xs font-bold text-eco-dark placeholder-eco-creamMuted focus:outline-none focus:border-eco-dark"
+                    className="w-full bg-white border border-black/[0.08] rounded-xl pl-9 pr-3 min-h-[48px] text-base font-bold text-eco-dark placeholder:text-sm placeholder-eco-creamMuted focus:outline-none focus:border-eco-dark"
                   />
                 </div>
               </div>
@@ -554,7 +552,7 @@ export const NewRentalModal: React.FC<Props> = ({ isOpen, onClose }) => {
                   placeholder={requiresDni ? 'Ej: DNI 38.456.789' : 'Ej: DNI, Llaves, Celular...'}
                   value={guaranteeItem}
                   onChange={(e) => setGuaranteeItem(e.target.value)}
-                  className="w-full bg-white border border-black/[0.08] rounded-xl px-3 py-2 text-xs font-bold text-eco-dark placeholder-eco-creamMuted focus:outline-none focus:border-eco-dark"
+                  className="w-full bg-white border border-black/[0.08] rounded-xl px-3 min-h-[48px] text-base font-bold text-eco-dark placeholder:text-sm placeholder-eco-creamMuted focus:outline-none focus:border-eco-dark"
                 />
               </div>
             </div>
@@ -564,14 +562,14 @@ export const NewRentalModal: React.FC<Props> = ({ isOpen, onClose }) => {
                 Teléfono de Contacto (Opcional)
               </label>
               <div className="relative">
-                <Phone className="w-4 h-4 text-eco-creamMuted absolute left-3 top-2.5" />
+                <Phone className="w-4 h-4 text-eco-creamMuted absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   id={customerPhoneId}
                   type="tel"
                   placeholder="Ej: 11 5566-7788"
                   value={customerPhone}
                   onChange={(e) => setCustomerPhone(e.target.value)}
-                  className="w-full bg-white border border-black/[0.08] rounded-xl pl-9 pr-3 py-2 text-xs text-eco-dark placeholder-eco-creamMuted focus:outline-none focus:border-eco-dark"
+                  className="w-full bg-white border border-black/[0.08] rounded-xl pl-9 pr-3 min-h-[48px] text-base text-eco-dark placeholder:text-sm placeholder-eco-creamMuted focus:outline-none focus:border-eco-dark"
                 />
               </div>
             </div>
@@ -585,7 +583,7 @@ export const NewRentalModal: React.FC<Props> = ({ isOpen, onClose }) => {
                   5. Método de Cobro y Tarifa
                 </span>
                 <span className="text-xs font-bold text-[#166534] flex items-center gap-1 mt-0.5">
-                  {paymentMethod === 'efectivo' ? '💵 Tarifa Efectivo aplicada' : '📲 Tarifa Transferencia / Tarjeta aplicada'}
+                  {paymentMethod === 'efectivo' ? 'Tarifa de efectivo' : 'Tarifa de transferencia y tarjeta'}
                 </span>
               </div>
               {!isMulti && (
@@ -593,13 +591,11 @@ export const NewRentalModal: React.FC<Props> = ({ isOpen, onClose }) => {
                   <span className="text-xs text-eco-creamDark">Monto:</span>
                   <span className="text-xs text-eco-dark font-bold">$</span>
                   <label htmlFor={customPriceInputId} className="sr-only">Monto a cobrar</label>
-                  <input
+                  <MoneyInput
                     id={customPriceInputId}
-                    type="number"
-                    step="100"
                     value={active.price}
-                    onChange={(e) => updateItem(active.item.categoryId, { customPrice: Number(e.target.value) || 0 })}
-                    className="w-24 bg-white border border-black/[0.08] rounded-xl px-2.5 py-1 text-right font-black text-eco-dark text-sm focus:outline-none focus:border-eco-dark"
+                    onChange={(customPrice) => updateItem(active.item.categoryId, { customPrice })}
+                    className="w-28 min-h-[44px] bg-white border border-black/[0.12] rounded-xl px-2.5 text-right font-black text-eco-dark text-base tabular-nums focus:outline-none focus:border-eco-dark"
                   />
                 </div>
               )}
@@ -617,14 +613,11 @@ export const NewRentalModal: React.FC<Props> = ({ isOpen, onClose }) => {
                         <span className="text-eco-creamDark">{l.isDaily ? 'Por el día' : `${l.item.durationMinutes} min`}</span>
                       </span>
                       <span className="text-xs font-bold">$</span>
-                      <input
-                        type="number"
-                        step="100"
-                        inputMode="numeric"
+                      <MoneyInput
                         aria-label={`Monto de ${l.category?.name}`}
                         value={l.price}
-                        onChange={(e) => updateItem(l.item.categoryId, { customPrice: Number(e.target.value) || 0 })}
-                        className="w-20 bg-eco-surface border border-black/[0.08] rounded-lg px-2 py-1.5 text-right font-black text-sm tabular-nums focus:outline-none focus:border-eco-dark"
+                        onChange={(customPrice) => updateItem(l.item.categoryId, { customPrice })}
+                        className="w-[88px] min-h-[44px] bg-eco-surface border border-black/[0.12] rounded-xl px-2 text-right font-black text-sm tabular-nums focus:outline-none focus:border-eco-dark"
                       />
                       <button
                         type="button"
@@ -644,54 +637,42 @@ export const NewRentalModal: React.FC<Props> = ({ isOpen, onClose }) => {
               </div>
             )}
 
-            <div className="grid grid-cols-3 gap-2">
-              <button
-                type="button"
-                onClick={() => handleSelectPaymentMethod('efectivo')}
-                className={`py-2.5 px-2 rounded-full text-xs font-bold border transition-all flex items-center justify-center gap-1.5 ${
-                  paymentMethod === 'efectivo'
-                    ? 'bg-eco-dark border-eco-dark text-white shadow-sm'
-                    : 'bg-white border-black/[0.06] text-eco-creamDark hover:text-eco-dark'
-                }`}
-              >
-                <Banknote className={`w-4 h-4 ${paymentMethod === 'efectivo' ? 'text-eco-accent' : 'text-eco-leaf'}`} />
-                <span>Efectivo</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleSelectPaymentMethod('transferencia')}
-                className={`py-2.5 px-2 rounded-full text-xs font-bold border transition-all flex items-center justify-center gap-1.5 ${
-                  paymentMethod === 'transferencia'
-                    ? 'bg-eco-dark border-eco-dark text-white shadow-sm'
-                    : 'bg-white border-black/[0.06] text-eco-creamDark hover:text-eco-dark'
-                }`}
-              >
-                <Smartphone className={`w-4 h-4 ${paymentMethod === 'transferencia' ? 'text-eco-accent' : 'text-eco-dark'}`} />
-                <span>Transfer.</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleSelectPaymentMethod('tarjeta')}
-                className={`py-2.5 px-2 rounded-full text-xs font-bold border transition-all flex items-center justify-center gap-1.5 ${
-                  paymentMethod === 'tarjeta'
-                    ? 'bg-eco-dark border-eco-dark text-white shadow-sm'
-                    : 'bg-white border-black/[0.06] text-eco-creamDark hover:text-eco-dark'
-                }`}
-              >
-                <CreditCard className={`w-4 h-4 ${paymentMethod === 'tarjeta' ? 'text-eco-accent' : 'text-eco-dark'}`} />
-                <span>Tarjeta</span>
-              </button>
+            <div role="group" aria-label="Cómo paga" className="grid grid-cols-3 gap-2">
+              {PAYMENT_OPTIONS.map(({ value, label, Icon }) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={paymentMethod === value}
+                  onClick={() => handleSelectPaymentMethod(value)}
+                  className={`min-h-[56px] flex flex-col items-center justify-center gap-1 rounded-xl border text-xs font-bold transition-colors ${
+                    paymentMethod === value
+                      ? 'bg-eco-dark border-eco-dark text-white'
+                      : 'bg-white border-black/[0.08] text-eco-creamDark hover:text-eco-dark'
+                  }`}
+                >
+                  <Icon className={`w-5 h-5 ${paymentMethod === value ? 'text-eco-accent' : ''}`} aria-hidden="true" />
+                  {label}
+                </button>
+              ))}
             </div>
           </div>
 
-          {/* Bottom Sticky Action */}
-          <div className="pt-2 space-y-1.5">
+          <p className="text-xs text-center text-eco-creamMuted">
+            {isMulti
+              ? onlyDaily
+                ? 'Un solo cobro para todo. Quedan en el panel hasta que las devuelvan.'
+                : 'Un solo cobro para todo. Quedan juntos en una tarjeta para iniciarlos cuando salgan.'
+              : isDailyCategory
+              ? 'Se registrará en el panel sin reloj de mora hasta que devuelvan la unidad y retiren el DNI.'
+              : `El reloj quedará pausado en ${durationMinutes}:00 hasta que el encargado presione "INICIAR" al entregar la unidad.`}
+          </p>
+
+          {/* Cobrar queda siempre a la vista: la ventana es larga en el celular */}
+          <div className="sticky bottom-0 z-10 -mx-5 px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] bg-eco-cream border-t border-black/[0.06]">
             <button
               type="submit"
               disabled={Boolean(outOfStock)}
-              className={`w-full py-4 px-5 rounded-full font-black text-sm sm:text-base shadow-lg flex items-center justify-center gap-2 transition-all active:scale-98 ${
+              className={`w-full py-4 px-5 rounded-full font-black text-sm sm:text-base shadow-lg flex items-center justify-center gap-2 transition-all active:scale-[0.98] ${
                 outOfStock
                   ? 'bg-eco-surface text-eco-creamMuted border border-black/[0.06] cursor-not-allowed'
                   : 'bg-eco-dark hover:bg-eco-forestLight text-white'
@@ -701,20 +682,11 @@ export const NewRentalModal: React.FC<Props> = ({ isOpen, onClose }) => {
               <span>
                 {isMulti
                   ? `COBRAR $${total.toLocaleString('es-AR')} (${lines.reduce((n, l) => n + l.quantity, 0)} UNIDADES)`
-                  : isDailyCategory
-                  ? 'COBRAR Y REGISTRAR ALQUILER POR DÍA'
-                  : `COBRAR Y DEJAR LISTO PARA INICIAR (${durationMinutes} MIN)`}
+                  : total === 0
+                  ? 'REGISTRAR SIN CARGO'
+                  : `COBRAR $${total.toLocaleString('es-AR')} (${isDailyCategory ? 'POR DÍA' : `${durationMinutes} MIN`})`}
               </span>
             </button>
-            <p className="text-xs text-center text-eco-creamMuted">
-              {isMulti
-                ? onlyDaily
-                  ? 'Un solo cobro para todo. Quedan en el panel hasta que las devuelvan.'
-                  : 'Un solo cobro para todo. Quedan juntos en una tarjeta para iniciarlos cuando salgan.'
-                : isDailyCategory
-                ? 'Se registrará en el panel sin reloj de mora hasta que devuelvan la unidad y retiren el DNI.'
-                : `El reloj quedará pausado en ${durationMinutes}:00 hasta que el encargado presione "INICIAR" al entregar la unidad.`}
-            </p>
           </div>
         </form>
       </div>

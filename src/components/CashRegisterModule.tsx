@@ -112,11 +112,11 @@ export const CashRegisterModule: React.FC<Props> = ({ movements, onLockAdmin }) 
     e.preventDefault();
     const amountNum = parseFloat(expenseAmount);
     if (isNaN(amountNum) || amountNum <= 0) {
-      uiFeedback.toast('Ingresa un monto válido para el egreso.', 'error');
+      uiFeedback.toast('Ingresá un monto válido para el egreso.', 'error');
       return;
     }
     if (!expenseDesc.trim()) {
-      uiFeedback.toast('Ingresa una descripción para el egreso.', 'error');
+      uiFeedback.toast('Ingresá una descripción para el egreso.', 'error');
       return;
     }
 
@@ -140,7 +140,7 @@ export const CashRegisterModule: React.FC<Props> = ({ movements, onLockAdmin }) 
     const signo = isIngreso ? '+' : '-';
     const reason = await uiFeedback.prompt({
       title: 'Anular movimiento de caja',
-      message: `¿Deseas eliminar este movimiento?\n\n"${mv.description}" (${signo}$${mv.amount.toLocaleString()})\n\nIngresá el motivo de la anulación:`,
+      message: `¿Querés eliminar este movimiento?\n\n"${mv.description}" (${signo}$${mv.amount.toLocaleString('es-AR')})\n\nIngresá el motivo de la anulación:`,
       defaultValue: 'Error de registro',
       confirmLabel: 'Anular movimiento',
     });
@@ -174,7 +174,7 @@ export const CashRegisterModule: React.FC<Props> = ({ movements, onLockAdmin }) 
   const handleDeleteClosing = async (closingId: string, label: string) => {
     const confirmed = await uiFeedback.confirm({
       title: 'Eliminar cierre de caja',
-      message: `¿Estás seguro de que deseas eliminar permanentemente el cierre de caja "${label}"?`,
+      message: `¿Estás seguro de que querés eliminar permanentemente el cierre de caja "${label}"?`,
       confirmLabel: 'Eliminar',
       destructive: true,
     });
@@ -200,7 +200,7 @@ export const CashRegisterModule: React.FC<Props> = ({ movements, onLockAdmin }) 
     const signo = isIngreso ? '+' : '-';
     const confirmed = await uiFeedback.confirm({
       title: 'Eliminar movimiento archivado',
-      message: `¿Deseas eliminar este movimiento archivado del cierre?\n\n"${mv.description}" (${signo}$${mv.amount.toLocaleString()})\n\nSe recalcularán los totales archivados de este cierre.`,
+      message: `¿Querés eliminar este movimiento archivado del cierre?\n\n"${mv.description}" (${signo}$${mv.amount.toLocaleString('es-AR')})\n\nSe recalcularán los totales archivados de este cierre.`,
       confirmLabel: 'Eliminar',
       destructive: true,
     });
@@ -274,13 +274,13 @@ export const CashRegisterModule: React.FC<Props> = ({ movements, onLockAdmin }) 
       `---------------------------------\n` +
       `🛵 Alquileres Realizados: *${summary.countAlquileres}*\n` +
       (categoryLines ? `${categoryLines}\n---------------------------------\n` : '') +
-      `💵 *Efectivo en Caja:* $${summary.totalEfectivo.toLocaleString()}\n` +
-      `📲 *Transferencias:* $${summary.totalTransferencia.toLocaleString()}\n` +
-      `💳 *Tarjetas:* $${summary.totalTarjeta.toLocaleString()}\n` +
+      `💵 *Efectivo en Caja:* $${summary.totalEfectivo.toLocaleString('es-AR')}\n` +
+      `📲 *Transferencias:* $${summary.totalTransferencia.toLocaleString('es-AR')}\n` +
+      `💳 *Tarjetas:* $${summary.totalTarjeta.toLocaleString('es-AR')}\n` +
       `---------------------------------\n` +
-      `📈 *Total Ingresos:* $${summary.totalIngresos.toLocaleString()}\n` +
-      `📉 *Total Egresos/Gastos:* $${summary.totalEgresos.toLocaleString()}\n` +
-      `💰 *BALANCE NETO:* $${summary.balanceNeto.toLocaleString()}\n` +
+      `📈 *Total Ingresos:* $${summary.totalIngresos.toLocaleString('es-AR')}\n` +
+      `📉 *Total Egresos/Gastos:* $${summary.totalEgresos.toLocaleString('es-AR')}\n` +
+      `💰 *BALANCE NETO:* $${summary.balanceNeto.toLocaleString('es-AR')}\n` +
       `---------------------------------\n` +
       `_Reporte generado automáticamente desde Eco Aventura PWA_`
     );
@@ -302,13 +302,13 @@ export const CashRegisterModule: React.FC<Props> = ({ movements, onLockAdmin }) 
       `---------------------------------\n` +
       `🛵 Alquileres Totales: *${item.totalRentals}*\n` +
       (categoryLines ? `${categoryLines}\n---------------------------------\n` : '') +
-      `💵 Efectivo: $${item.totalEfectivo.toLocaleString()}\n` +
-      `📲 Transferencias: $${item.totalTransferencia.toLocaleString()}\n` +
-      `💳 Tarjetas: $${item.totalTarjeta.toLocaleString()}\n` +
+      `💵 Efectivo: $${item.totalEfectivo.toLocaleString('es-AR')}\n` +
+      `📲 Transferencias: $${item.totalTransferencia.toLocaleString('es-AR')}\n` +
+      `💳 Tarjetas: $${item.totalTarjeta.toLocaleString('es-AR')}\n` +
       `---------------------------------\n` +
-      `📈 Ingresos: $${item.totalIngresos.toLocaleString()}\n` +
-      `📉 Gastos: $${item.totalEgresos.toLocaleString()}\n` +
-      `💰 *BALANCE NETO:* $${item.balanceNeto.toLocaleString()}\n` +
+      `📈 Ingresos: $${item.totalIngresos.toLocaleString('es-AR')}\n` +
+      `📉 Gastos: $${item.totalEgresos.toLocaleString('es-AR')}\n` +
+      `💰 *BALANCE NETO:* $${item.balanceNeto.toLocaleString('es-AR')}\n` +
       (item.notes ? `📝 Notas: ${item.notes}\n` : '') +
       `---------------------------------\n` +
       `_Eco Aventura - Sistema en la Nube_`
@@ -343,7 +343,7 @@ export const CashRegisterModule: React.FC<Props> = ({ movements, onLockAdmin }) 
             <span className={`px-2 py-0.5 rounded-full text-xs font-mono font-bold ${
               subTab === 'today' ? 'bg-eco-accent text-eco-dark' : 'bg-eco-surface text-eco-dark'
             }`}>
-              ${summary.balanceNeto.toLocaleString()}
+              ${summary.balanceNeto.toLocaleString('es-AR')}
             </span>
           </button>
 
@@ -488,7 +488,7 @@ export const CashRegisterModule: React.FC<Props> = ({ movements, onLockAdmin }) 
                 <Banknote className="w-4 h-4 text-eco-leaf" />
               </div>
               <div className="text-xl font-black text-eco-dark tracking-tight">
-                ${summary.totalEfectivo.toLocaleString()}
+                ${summary.totalEfectivo.toLocaleString('es-AR')}
               </div>
               <div className="text-xs text-eco-creamMuted mt-1">Caja física disponible</div>
             </div>
@@ -500,7 +500,7 @@ export const CashRegisterModule: React.FC<Props> = ({ movements, onLockAdmin }) 
                 <Smartphone className="w-4 h-4 text-eco-dark" />
               </div>
               <div className="text-xl font-black text-eco-dark tracking-tight">
-                ${summary.totalTransferencia.toLocaleString()}
+                ${summary.totalTransferencia.toLocaleString('es-AR')}
               </div>
               <div className="text-xs text-eco-creamMuted mt-1">Bancos / MP</div>
             </div>
@@ -512,7 +512,7 @@ export const CashRegisterModule: React.FC<Props> = ({ movements, onLockAdmin }) 
                 <CreditCard className="w-4 h-4 text-eco-dark" />
               </div>
               <div className="text-xl font-black text-eco-dark tracking-tight">
-                ${summary.totalTarjeta.toLocaleString()}
+                ${summary.totalTarjeta.toLocaleString('es-AR')}
               </div>
               <div className="text-xs text-eco-creamMuted mt-1">POS / Terminal</div>
             </div>
@@ -537,7 +537,7 @@ export const CashRegisterModule: React.FC<Props> = ({ movements, onLockAdmin }) 
                 Balance Neto en Turno Activo
               </span>
               <div className="text-3xl font-black text-white mt-0.5">
-                ${summary.balanceNeto.toLocaleString()}
+                ${summary.balanceNeto.toLocaleString('es-AR')}
               </div>
             </div>
 
@@ -681,7 +681,7 @@ export const CashRegisterModule: React.FC<Props> = ({ movements, onLockAdmin }) 
               <div className="divide-y divide-black/[0.06]">
                 {filteredMovements.map((mv) => {
                   const isIngreso = mv.type.startsWith('ingreso');
-                  const timeStr = new Date(mv.createdAt).toLocaleTimeString([], {
+                  const timeStr = new Date(mv.createdAt).toLocaleTimeString('es-AR', { hourCycle: 'h23',
                     hour: '2-digit',
                     minute: '2-digit',
                   });
@@ -713,7 +713,7 @@ export const CashRegisterModule: React.FC<Props> = ({ movements, onLockAdmin }) 
                             <button
                               type="button"
                               onClick={() => handleCyclePaymentMethod(mv)}
-                              title="Haz clic para cambiar método de pago (Efectivo / Transferencia / Tarjeta)"
+                              title="Tocá para cambiar método de pago (Efectivo / Transferencia / Tarjeta)"
                               className="uppercase text-eco-dark font-bold px-2 py-0.5 rounded-full bg-eco-surface hover:bg-eco-accent border border-black/[0.08] transition-colors"
                             >
                               {mv.paymentMethod} ⇄
@@ -731,7 +731,7 @@ export const CashRegisterModule: React.FC<Props> = ({ movements, onLockAdmin }) 
                               : 'bg-[#FEE2E2] text-[#991B1B]'
                           }`}
                         >
-                          {isIngreso ? '+' : '-'}${mv.amount.toLocaleString()}
+                          {isIngreso ? '+' : '-'}${mv.amount.toLocaleString('es-AR')}
                         </span>
 
                         <button

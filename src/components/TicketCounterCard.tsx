@@ -55,10 +55,10 @@ export const TicketCounterCard: React.FC<TicketCounterCardProps> = ({
         </div>
         <div className="text-right shrink-0">
           <span className="inline-block px-2.5 py-1 rounded-full bg-eco-surface border border-black/[0.06] text-xs font-bold font-mono text-eco-dark">
-            ${price.toLocaleString()} c/u
+            ${price.toLocaleString('es-AR')} c/u
           </span>
           <div className="text-xs font-mono font-extrabold text-[#166534] mt-1">
-            ${totalAmount.toLocaleString()}
+            ${totalAmount.toLocaleString('es-AR')}
           </div>
         </div>
       </div>

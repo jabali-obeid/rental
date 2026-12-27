@@ -2587,7 +2587,7 @@ class DataService {
           category: meta.label,
           amount: price,
           paymentMethod,
-          description: `${descPrefix} #${ticketNumber} ($${price.toLocaleString()})`,
+          description: `${descPrefix} #${ticketNumber} ($${price.toLocaleString('es-AR')})`,
           registeredBy: 'Operador',
         });
       }

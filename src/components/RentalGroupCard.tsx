@@ -140,7 +140,7 @@ export const RentalGroupCard: React.FC<Props> = ({
               <button
                 type="button"
                 onClick={() => setOpenId(null)}
-                className="w-full min-h-[40px] rounded-full text-xs font-bold text-eco-creamDark hover:text-eco-dark flex items-center justify-center gap-1"
+                className="w-full min-h-[44px] rounded-full text-xs font-bold text-eco-creamDark hover:text-eco-dark flex items-center justify-center gap-1"
               >
                 <ChevronUp className="w-4 h-4" aria-hidden="true" />
                 Achicar

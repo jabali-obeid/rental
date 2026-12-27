@@ -103,7 +103,7 @@
   padding-bottom: env(safe-area-inset-bottom, 1rem);
 }
 .pt-safe {
-  padding-top: env(safe-area-inset-top, 0.5rem);
+  padding-top: max(0.5rem, env(safe-area-inset-top));
 }
 
 /* Burbujas que salen de un botón (medio de pago, anular) */

@@ -50,7 +50,7 @@ export const ClosingDetailModal: React.FC<ClosingDetailModalProps> = ({
                 Detalle de Cierre - {closing.dateLabel}
               </h3>
               <p className="text-xs text-eco-creamMuted">
-                Operador: {closing.closedBy} • Balance: ${closing.balanceNeto.toLocaleString()}
+                Operador: {closing.closedBy} • Balance: ${closing.balanceNeto.toLocaleString('es-AR')}
               </p>
             </div>
           </div>
@@ -69,19 +69,19 @@ export const ClosingDetailModal: React.FC<ClosingDetailModalProps> = ({
           <div className="p-3.5 rounded-2xl bg-eco-surface border border-black/[0.05] grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs font-mono">
             <div>
               <span className="text-xs text-[#166534] font-sans font-bold block">EFECTIVO</span>
-              <span className="text-eco-dark font-bold">${closing.totalEfectivo.toLocaleString()}</span>
+              <span className="text-eco-dark font-bold">${closing.totalEfectivo.toLocaleString('es-AR')}</span>
             </div>
             <div>
               <span className="text-xs text-eco-creamDark font-sans font-bold block">TRANSFERENCIAS</span>
-              <span className="text-eco-dark font-bold">${closing.totalTransferencia.toLocaleString()}</span>
+              <span className="text-eco-dark font-bold">${closing.totalTransferencia.toLocaleString('es-AR')}</span>
             </div>
             <div>
               <span className="text-xs text-eco-creamDark font-sans font-bold block">TARJETAS</span>
-              <span className="text-eco-dark font-bold">${closing.totalTarjeta.toLocaleString()}</span>
+              <span className="text-eco-dark font-bold">${closing.totalTarjeta.toLocaleString('es-AR')}</span>
             </div>
             <div>
               <span className="text-xs text-[#991B1B] font-sans font-bold block">GASTOS</span>
-              <span className="text-[#991B1B] font-bold">-${closing.totalEgresos.toLocaleString()}</span>
+              <span className="text-[#991B1B] font-bold">-${closing.totalEgresos.toLocaleString('es-AR')}</span>
             </div>
           </div>
 
@@ -128,7 +128,7 @@ export const ClosingDetailModal: React.FC<ClosingDetailModalProps> = ({
             <div className="space-y-1.5 max-h-60 overflow-y-auto pr-1">
               {closing.movementsSnapshot?.map((mv, idx) => {
                 const isIngreso = mv.type.startsWith('ingreso');
-                const timeStr = new Date(mv.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                const timeStr = new Date(mv.createdAt).toLocaleTimeString('es-AR', { hourCycle: 'h23', hour: '2-digit', minute: '2-digit' });
 
                 return (
                   <div
@@ -146,7 +146,7 @@ export const ClosingDetailModal: React.FC<ClosingDetailModalProps> = ({
 
                     <div className="flex items-center gap-2">
                       <div className={`font-mono font-bold ${isIngreso ? 'text-[#166534]' : 'text-[#991B1B]'}`}>
-                        {isIngreso ? '+' : '-'}${mv.amount.toLocaleString()}
+                        {isIngreso ? '+' : '-'}${mv.amount.toLocaleString('es-AR')}
                       </div>
 
                       <button

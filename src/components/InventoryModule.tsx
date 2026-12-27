@@ -94,7 +94,7 @@ export const InventoryModule: React.FC<Props> = ({ units, categories }) => {
   const handleDeleteUnit = async (unitId: string, unitCode: string) => {
     const confirmed = await uiFeedback.confirm({
       title: `Eliminar unidad ${unitCode}`,
-      message: `¿Seguro que deseas eliminar la unidad ${unitCode}?`,
+      message: `¿Seguro que querés eliminar la unidad ${unitCode}?`,
       confirmLabel: 'Eliminar',
       destructive: true,
     });

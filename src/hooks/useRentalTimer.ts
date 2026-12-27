@@ -29,16 +29,10 @@ export function roundToArgentineBills(amount: number): number {
 }
 
 /**
- * Calcula la penalización por demora según la regla oficial de Eco Aventura:
- * - Primeros 10 minutos (0 a 9 min de demora): Flexibilidad sin cargo ($0).
- * - Alquileres de 30 min:
- *   • Minuto 10 al 14: 30% del valor del servicio (redondeado a billetes)
- *   • Minuto 15 al 19: 50% (la mitad del servicio, redondeado a billetes)
- *   • Minuto 20 al 29: 2/3 del servicio (redondeado a billetes)
- *   • Minuto 30+: Turno completo + tramos adicionales
- * - Alquileres por hora (60 min):
- *   • Primeros 10 min (0 a 9 min): Flexibilidad sin cargo ($0).
- *   • Pasados los 10 min: Bloques cada 15 min ajustados y redondeados a billetes.
+ * Mora de Eco Aventura, igual para todos los alquileres con reloj:
+ * - Primeros 10 minutos (0 a 9 min de demora): sin cargo.
+ * - Después, un bloque por cada 10 minutos cumplidos. Cada bloque vale la parte proporcional
+ *   de lo que pagó: 1/3 en un turno de 30 min, 1/6 en uno de 60. Se redondea a billetes de $1.000.
  */
 export function calculateRentalPenalty(
   rental: Rental,
@@ -68,57 +62,14 @@ export function calculateRentalPenalty(
     };
   }
 
-  // Caso 1: Alquileres de 30 minutos
-  if (rental.durationMinutes <= 30) {
-    const fullTurn30 = Math.floor(delayMinutes / 30);
-    const remMinutes = delayMinutes % 30;
-
-    let fraction = 0;
-    let stageDesc = '';
-
-    if (fullTurn30 === 0) {
-      if (remMinutes >= 20) {
-        fraction = 2 / 3;
-        stageDesc = '2/3 del servicio (+20m)';
-      } else if (remMinutes >= 15) {
-        fraction = 0.5;
-        stageDesc = '1/2 del servicio (+15m)';
-      } else {
-        fraction = 0.3;
-        stageDesc = '30% del servicio (10-15m)';
-      }
-    } else {
-      // Si superó 30 min de mora, suma el turno completo más el tramo adicional
-      if (remMinutes >= 20) {
-        fraction = fullTurn30 + 2 / 3;
-      } else if (remMinutes >= 15) {
-        fraction = fullTurn30 + 0.5;
-      } else if (remMinutes >= 10) {
-        fraction = fullTurn30 + 0.3;
-      } else {
-        fraction = fullTurn30;
-      }
-      stageDesc = `+${delayMinutes}m de mora`;
-    }
-
-    const penalty = roundToArgentineBills(baseServicePrice * fraction);
-    return {
-      suggestedPenalty: penalty,
-      penaltyLabel: stageDesc,
-      delayBlocks: Math.ceil(delayMinutes / 5),
-    };
-  }
-
-  // Caso 2: Alquileres por hora (60 min o más) -> cada 15 min (pasados los 10 min de flexibilidad)
-  // 10 a 29 min = 1 bloque de 15m (1/4 hora), 30 a 44 min = 2 bloques (1/2 hora), 45 a 59 min = 3 bloques (3/4 hora), etc.
-  const blocks15m = Math.max(1, Math.floor(delayMinutes / 15));
-  const ratePer15m = baseServicePrice * (15 / Math.max(60, rental.durationMinutes));
-  const penalty = roundToArgentineBills(blocks15m * ratePer15m);
+  const blocks = Math.floor(delayMinutes / 10);
+  // Los turnos de menos de 30 min (palestra) cobran por bloque lo mismo que uno de 30: 1/3
+  const penalty = (baseServicePrice * blocks * 10) / Math.max(30, rental.durationMinutes);
 
   return {
-    suggestedPenalty: penalty,
-    penaltyLabel: `${blocks15m} ${blocks15m === 1 ? 'bloque' : 'bloques'} de 15m`,
-    delayBlocks: blocks15m,
+    suggestedPenalty: roundToArgentineBills(penalty),
+    penaltyLabel: `${blocks} ${blocks === 1 ? 'bloque' : 'bloques'} de 10 min`,
+    delayBlocks: blocks,
   };
 }
 
