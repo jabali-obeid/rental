@@ -89,11 +89,11 @@ export function lanchaTicketHtml(t: LanchaTicket): string {
   <div class="resta">
     ${
       resta > 0
-        ? `<div class="t">RESTA PAGAR</div><div class="m">${plata(resta)}</div><div class="chico">Se paga al de la lancha</div>`
+        ? `<div class="t">RESTA PAGAR</div><div class="m">${plata(resta)}</div><div class="chico">Se paga a Ezequiel</div>`
         : '<div class="m">PAGADO</div><div class="chico">No resta nada por pagar</div>'
     }
   </div>
-  <div class="c"><b>Entregá este ticket al de la lancha.</b></div>
+  <div class="c"><b>Entregá este ticket a Ezequiel.</b></div>
 </body>
 </html>`;
 }
