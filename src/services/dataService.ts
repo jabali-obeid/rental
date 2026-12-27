@@ -501,7 +501,10 @@ class DataService {
   // Rentals
   public getRentals(): Rental[] {
     const raw = localStorage.getItem(STORAGE_KEY_RENTALS);
-    return raw ? JSON.parse(raw) : INITIAL_RENTALS;
+    const rentals: Rental[] = raw ? JSON.parse(raw) : INITIAL_RENTALS;
+    // El bungee ya no lleva tarjeta ni reloj: las que quedaron de versiones anteriores no se muestran
+    // (su cobro sigue en la caja)
+    return rentals.filter((r) => r.categoryId !== 'c-bungee');
   }
 
   public getActiveRentals(): Rental[] {
@@ -609,6 +612,20 @@ class DataService {
     const category = this.getCategories().find((c) => c.id === baseData.categoryId);
     googleSheetsService.syncRentalCreate(created[0], category, qty, totalBatchPrice);
     return created;
+  }
+
+  /** Desarma un grupo: cada cosa vuelve a su tarjeta. No cambia cobros, tiempos ni filas del Excel. */
+  public ungroupRentals(rentalIds: string[]): void {
+    const changed: Rental[] = [];
+    const rentals = this.getRentals().map((r) => {
+      if (!rentalIds.includes(r.id) || r.status !== 'activo') return r;
+      const next = { ...r, notes: (r.notes || '').replace(GROUP_TAG, '').trim() || undefined };
+      changed.push(next);
+      return next;
+    });
+    localStorage.setItem(STORAGE_KEY_RENTALS, JSON.stringify(rentals));
+    changed.forEach((r) => void this.pushRentalToSupabase(r));
+    this.notify();
   }
 
   public launchRentalTimer(rentalId: string): void {
@@ -1637,8 +1654,8 @@ class DataService {
       localStorage.setItem(STORAGE_KEY_CASH, JSON.stringify([]));
       localStorage.setItem(STORAGE_KEY_LAST_CLOSING_AT, closing.closedAt);
       localStorage.removeItem(STORAGE_KEY_DELETED_CASH);
-      this.syncTicketDayClose('bungee', now);
-      this.syncTicketDayClose('palestra', now);
+      this.syncTicketDayClose('bungee', now, movements);
+      this.syncTicketDayClose('palestra', now, movements);
       this.resetTicketCountersInternal();
 
       // Mantener solo los alquileres que aún estén activos en curso para no cortar servicios.
@@ -2442,7 +2459,7 @@ class DataService {
         // El mismo número que muestra la tarjeta en la cola
         const cardNumber = rental?.customerName.match(/(N°|#)\d+$/)?.[0];
         let estado: RecentTicket['estado'];
-        if (type === 'bungee' || type === 'palestra') {
+        if (type === 'palestra') {
           if (rental?.status !== 'activo') estado = 'terminado';
           else estado = rental.notes?.includes('[ESPERANDO_INICIO]') ? 'espera' : 'curso';
         }
@@ -2598,9 +2615,12 @@ class DataService {
           createdAt: now.toISOString(),
         };
 
-        const rentals = this.getRentals();
-        rentals.unshift(ticketRental);
-        localStorage.setItem(STORAGE_KEY_RENTALS, JSON.stringify(rentals));
+        // El bungee solo suma a la caja y al Excel; la palestra además tiene tarjeta con reloj
+        if (type === 'palestra') {
+          const rentals = this.getRentals();
+          rentals.unshift(ticketRental);
+          localStorage.setItem(STORAGE_KEY_RENTALS, JSON.stringify(rentals));
+        }
         googleSheetsService.syncRentalCreate(ticketRental);
         if (!createdMovement) this.notify();
       } else {
@@ -2673,12 +2693,19 @@ class DataService {
   }
 
   /** Al cerrar caja: una fila en BUNGY / MURO con NUMERO INICIO, ULTIMO NUMERO y la cantidad del día */
-  private syncTicketDayClose(type: ParkTicketType, now: Date): void {
+  private syncTicketDayClose(type: ParkTicketType, now: Date, movements: CashMovement[]): void {
     const counters = this.getTicketCounters();
     const cant = counters[type];
     if (cant <= 0) return;
     const issued = this.issuedTickets(counters, type);
     const start = this.getTicketStartNumber(type);
+    // Cuántos tickets y cuánta plata en efectivo y por MP / tarjeta (de la caja que se está cerrando)
+    const sales = movements.filter(
+      (m) => m.type === 'ingreso_alquiler' && QUICK_ITEM_CATEGORIES[type].includes(m.category)
+    );
+    const cash = sales.filter((m) => m.paymentMethod === 'efectivo');
+    const digital = sales.filter((m) => m.paymentMethod !== 'efectivo');
+    const sum = (list: CashMovement[]) => list.reduce((t, m) => t + (Number(m.amount) || 0), 0);
     googleSheetsService.syncTicketDayClose({
       id: `${type}-cierre-${now.getTime()}`,
       tipo: type === 'bungee' ? 'Bungee' : 'Palestra',
@@ -2687,6 +2714,10 @@ class DataService {
       numeroInicio: start,
       // Como en la planilla: ULTIMO NUMERO - NUMERO INICIO = CANT. BUNGY (56 a 58 = 2)
       ultimoNumero: start ? start + issued : null,
+      efectivoCant: cash.length,
+      efectivoMonto: sum(cash),
+      mpCant: digital.length,
+      mpMonto: sum(digital),
       createdAt: now.toISOString(),
     });
   }
@@ -2744,7 +2775,19 @@ class DataService {
   }
 }
 
-/** Ticket de bungee o palestra (tarjeta con reloj que se crea desde el panel de tickets) */
+const GROUP_TAG = /\s*\[GRUPO:([^\]]+)\]/;
+
+/** Marca para las notas de los alquileres que se cobraron juntos (las notas ya se sincronizan entre aparatos) */
+export function newRentalGroupTag(): string {
+  return `[GRUPO:g${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}]`;
+}
+
+/** Grupo al que pertenece el alquiler, si se cobró junto con otros */
+export function getRentalGroupId(rental: Rental): string | null {
+  return rental.notes?.match(GROUP_TAG)?.[1] ?? null;
+}
+
+/** Ticket de bungee o palestra, los que se cargan desde el panel de tickets */
 function isParkTicketRental(r: Rental): boolean {
   return (
     r.id.startsWith('r-ticket-') ||

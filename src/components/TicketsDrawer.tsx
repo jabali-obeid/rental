@@ -280,8 +280,10 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
       />
     );
 
-  const handleChoosePayment = (item: QuickItemKey, method: PaymentMethod) => {
+  const handleChoosePayment = (item: QuickItemKey, method: PaymentMethod, startNumber: number | null = null) => {
     setChoosingPaymentFor(null);
+    // Primer ticket del día: queda anotado el N° del talonario (de ahí sale inicio y último en el Excel)
+    if (startNumber && (item === 'bungee' || item === 'palestra')) dataService.setTicketStartNumber(item, startNumber);
     dataService.adjustTicketCounter(item, 1, method);
     soundService.playCashRegister();
     const methodLabel = PAYMENT_OPTIONS.find((o) => o.value === method)?.label ?? method;
@@ -296,8 +298,9 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
       <PaymentChoice
         itemLabel={QUICK_ITEM_LABELS[item]}
         placement={placement}
+        askStartNumber={(item === 'bungee' || item === 'palestra') && !dataService.getTicketStartNumber(item)}
         onClose={() => setChoosingPaymentFor(null)}
-        onChoose={(method) => handleChoosePayment(item, method)}
+        onChoose={(method, startNumber) => handleChoosePayment(item, method, startNumber)}
       />
     );
 
@@ -578,11 +581,11 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
             </div>
           </div>
 
-          {/* PARK TICKETS (WITH 10M TIMER) */}
+          {/* TICKETS DE PARQUE: el bungee solo suma a la caja; la palestra lleva reloj de 10 min */}
           <div className="space-y-3 pt-1">
             <div className="px-1">
               <span className="text-xs font-black uppercase tracking-wider text-eco-creamMuted">
-                Tickets de Parque (10 min)
+                Tickets de Parque
               </span>
             </div>
 
@@ -609,7 +612,7 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
 
             <TicketCounterCard
               title="Palestra"
-              subtitle="Se suma directo a la caja del día"
+              subtitle="Reloj de 10 min y se suma a la caja"
               count={counters.palestra}
               price={prices.palestra}
               onIncrement={() => togglePaymentMenu('palestra')}

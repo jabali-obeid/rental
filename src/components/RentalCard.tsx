@@ -36,11 +36,10 @@ export const RentalCard: React.FC<Props> = React.memo(({
     penaltyLabel,
   } = useRentalTimer(rental, category);
 
-  const isBungee = rental.categoryId === 'c-bungee';
   const isPalestra = rental.categoryId === 'c-palestra';
-  const categoryName = category?.name || (isBungee ? 'Bungee' : isPalestra ? 'Palestra' : 'Unidad');
-  const categoryIcon = category?.icon || (isBungee ? 'Zap' : isPalestra ? 'Users' : 'Bike');
-  const unitCode = unit?.codeNumber || (isBungee ? 'BUN' : isPalestra ? 'PAL' : 'U-00');
+  const categoryName = category?.name || (isPalestra ? 'Palestra' : 'Unidad');
+  const categoryIcon = category?.icon || (isPalestra ? 'Users' : 'Bike');
+  const unitCode = unit?.codeNumber || (isPalestra ? 'PAL' : 'U-00');
 
   const handleLaunchTimer = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -315,7 +314,7 @@ export const RentalCard: React.FC<Props> = React.memo(({
             type="button"
             aria-label="Cancelar salida y liberar unidad"
             onClick={async () => {
-              const isTicket = isBungee || isPalestra;
+              const isTicket = isPalestra;
               const confirmed = await uiFeedback.confirm({
                 title: isTicket ? `Anular ${rental.customerName}` : 'Cancelar salida pendiente',
                 message: isTicket

@@ -47,6 +47,12 @@ export const StatsReportsModule: React.FC<Props> = ({ rentals, categories, units
       unitCounts[r.unitId] = (unitCounts[r.unitId] || 0) + 1;
     });
 
+    // Los bungee no tienen tarjeta de alquiler: se cuentan por su cobro en la caja de hoy
+    const bungeeSales = dataService
+      .getCashMovements()
+      .filter((m) => m.type === 'ingreso_alquiler' && m.category === 'Bungee');
+    totalRevenue += bungeeSales.reduce((sum, m) => sum + m.amount, 0);
+
     const closings = dataService.getDailyClosings();
     let historicalRevenue = 0;
     let historicalRentalsCount = 0;
@@ -74,6 +80,11 @@ export const StatsReportsModule: React.FC<Props> = ({ rentals, categories, units
       const idx = slotDefs.findIndex((s) => s.match(hour));
       if (idx !== -1) slotCounts[idx] += 1;
     });
+    bungeeSales.forEach((m) => {
+      const hour = new Date(m.createdAt).getHours();
+      const idx = slotDefs.findIndex((s) => s.match(hour));
+      if (idx !== -1) slotCounts[idx] += 1;
+    });
     const totalSlotRentals = slotCounts.reduce((acc, n) => acc + n, 0);
     const maxSlotCount = Math.max(0, ...slotCounts);
     const hourlySlots = slotDefs.map((slot, idx) => {
@@ -90,7 +101,7 @@ export const StatsReportsModule: React.FC<Props> = ({ rentals, categories, units
     });
 
     const combinedRevenue = totalRevenue + historicalRevenue;
-    const combinedCount = validRentals.length + historicalRentalsCount;
+    const combinedCount = validRentals.length + bungeeSales.length + historicalRentalsCount;
     const averageTicket = combinedCount > 0 ? Math.round(combinedRevenue / combinedCount) : 0;
 
     const categoryRanking = categories.map((c) => ({

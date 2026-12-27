@@ -1,12 +1,14 @@
 import React, { useState, useMemo } from 'react';
 import { Rental, Category, Unit } from '../types';
 import { RentalCard } from './RentalCard';
+import { RentalGroupCard } from './RentalGroupCard';
+import { FinishGroupModal } from './FinishGroupModal';
 import { isRentalWaitingStart, isDailyRental } from '../hooks/useRentalTimer';
 import { useSharedNow } from '../hooks/useSharedNow';
 import { IconSearch, IconPlus, IconMinus } from './EcoIcons';
 import { RecentTickets, confirmCancelTicket } from './RecentTickets';
 import { DailyBubbles } from './DailyBubbles';
-import { dataService, type RecentTicket } from '../services/dataService';
+import { dataService, getRentalGroupId, type RecentTicket } from '../services/dataService';
 import { uiFeedback } from '../services/uiFeedback';
 import { AlertTriangle, Pause, Timer, CheckCircle2, type LucideIcon } from 'lucide-react';
 
@@ -50,6 +52,17 @@ const FILTERS: { id: FilterId; label: string; Icon?: LucideIcon; active: string;
   },
 ];
 
+type RentalState = Exclude<FilterId, 'all'>;
+
+/** Lo que ocupa un lugar en la lista: un alquiler suelto o un grupo entero */
+interface Entry {
+  key: string;
+  rentals: Rental[];
+  state: RentalState;
+  /** Vencimiento más próximo, para ordenar */
+  end: number;
+}
+
 interface Props {
   rentals: Rental[];
   categories: Category[];
@@ -81,11 +94,26 @@ export const RentalDashboard: React.FC<Props> = ({
 
   const now = useSharedNow(rentals.length > 0);
 
+  const [finishingIds, setFinishingIds] = useState<string[] | null>(null);
+  const finishingRentals = rentals.filter((r) => finishingIds?.includes(r.id));
+
   // Los alquileres por día van como burbujas, no como tarjetas
   const dailyRentals = useMemo(
     () => rentals.filter((r) => isDailyRental(r, categories.find((c) => c.id === r.categoryId))),
     [rentals, categories]
   );
+
+  // Grupos con al menos dos cosas todavía afuera; si queda una sola, vuelve a su tarjeta o burbuja
+  const groups = useMemo(() => {
+    const map = new Map<string, Rental[]>();
+    rentals.forEach((r) => {
+      const id = getRentalGroupId(r);
+      if (id) map.set(id, [...(map.get(id) ?? []), r]);
+    });
+    return new Map([...map].filter(([, members]) => members.length > 1));
+  }, [rentals]);
+  const isGrouped = (r: Rental) => groups.has(getRentalGroupId(r) ?? '');
+  const looseDaily = dailyRentals.filter((r) => !isGrouped(r));
 
   // Classify rentals for filtering
   const classifiedRentals = useMemo(() => {
@@ -152,34 +180,43 @@ export const RentalDashboard: React.FC<Props> = ({
     };
   }, [units, counts]);
 
-  const filteredItems = useMemo(() => {
-    const items = classifiedRentals.filter(({ rental, state }) => {
-      if (filterState !== 'all' && state !== filterState) return false;
-
-      if (search.trim()) {
-        const query = search.toLowerCase();
-        const unit = units.find((u) => u.id === rental.unitId);
-        const matchCustomer = rental.customerName.toLowerCase().includes(query);
-        const virtualCode = rental.categoryId === 'c-bungee' ? 'bun bungee' : rental.categoryId === 'c-palestra' ? 'pal palestra' : '';
-        const matchUnit =
-          unit?.codeNumber.toLowerCase().includes(query) ||
-          unit?.name.toLowerCase().includes(query) ||
-          virtualCode.includes(query);
-        const matchLocker = rental.docLocker.toLowerCase().includes(query);
-        if (!matchCustomer && !matchUnit && !matchLocker) return false;
-      }
-      return true;
-    });
+  const filteredEntries = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    const stateOf = new Map(classifiedRentals.map(({ rental, state }) => [rental.id, state]));
+    const matches = (rental: Rental) => {
+      if (filterState !== 'all' && stateOf.get(rental.id) !== filterState) return false;
+      if (!query) return true;
+      const unit = units.find((u) => u.id === rental.unitId);
+      const virtualCode = rental.categoryId === 'c-palestra' ? 'pal palestra' : '';
+      return (
+        rental.customerName.toLowerCase().includes(query) ||
+        Boolean(unit?.codeNumber.toLowerCase().includes(query)) ||
+        Boolean(unit?.name.toLowerCase().includes(query)) ||
+        virtualCode.includes(query) ||
+        rental.docLocker.toLowerCase().includes(query)
+      );
+    };
 
     // Lo que necesita una mano primero: en mora, por iniciar, por vencer, en tiempo.
-    // Dentro de cada grupo, el que vence (o venció) antes va arriba.
+    // Dentro de cada estado, el que vence (o venció) antes va arriba.
     const rank = { red: 0, waiting: 1, yellow: 2, green: 3 } as const;
-    return items.sort((a, b) => {
-      const byState = rank[a.state] - rank[b.state];
-      if (byState !== 0) return byState;
-      return new Date(a.rental.expectedEndTime).getTime() - new Date(b.rental.expectedEndTime).getTime();
+    const endOf = (r: Rental) => new Date(r.expectedEndTime).getTime();
+
+    // Un grupo se ordena por lo más urgente que tenga y aparece entero si alguno coincide
+    const entries: Entry[] = [...groups].map(([id, members]) => {
+      const states = members.map((r) => stateOf.get(r.id) ?? 'green').sort((a, b) => rank[a] - rank[b]);
+      return { key: id, rentals: members, state: states[0], end: Math.min(...members.map(endOf)) };
     });
-  }, [classifiedRentals, filterState, search, units]);
+    classifiedRentals.forEach(({ rental, state }) => {
+      if (!groups.has(getRentalGroupId(rental) ?? '')) {
+        entries.push({ key: rental.id, rentals: [rental], state, end: endOf(rental) });
+      }
+    });
+
+    return entries
+      .filter((entry) => entry.rentals.some(matches))
+      .sort((a, b) => rank[a.state] - rank[b.state] || a.end - b.end);
+  }, [classifiedRentals, groups, filterState, search, units]);
 
   return (
     <div className="space-y-5 pb-36 lg:pb-24">
@@ -225,8 +262,8 @@ export const RentalDashboard: React.FC<Props> = ({
           )}
         </div>
 
-        {dailyRentals.length > 0 && (
-          <DailyBubbles rentals={dailyRentals} categories={categories} units={units} />
+        {looseDaily.length > 0 && (
+          <DailyBubbles rentals={looseDaily} categories={categories} units={units} />
         )}
 
         <div role="group" aria-label="Filtrar por estado" className="flex flex-wrap items-center gap-1.5">
@@ -275,7 +312,7 @@ export const RentalDashboard: React.FC<Props> = ({
       </div>
 
       {/* RENTALS GRID */}
-      {filteredItems.length === 0 ? (
+      {filteredEntries.length === 0 ? (
         <div className="py-14 text-center rounded-[28px] bg-white/95 border border-black/[0.05] p-6 flex flex-col items-center justify-center shadow-[0_8px_30px_rgb(0,0,0,0.04)]">
           <h3 className="text-base font-bold text-eco-dark mb-1">
             {classifiedRentals.length === 0 ? 'No hay alquileres activos' : 'No hay resultados'}
@@ -297,21 +334,42 @@ export const RentalDashboard: React.FC<Props> = ({
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {filteredItems.map(({ rental }) => {
-            const category = categories.find((c) => c.id === rental.categoryId);
-            const unit = units.find((u) => u.id === rental.unitId);
+          {filteredEntries.map(({ key, rentals: members }) => {
+            if (members.length > 1) {
+              return (
+                <RentalGroupCard
+                  key={key}
+                  rentals={members}
+                  categories={categories}
+                  units={units}
+                  onFinishRental={onFinishRental}
+                  onReserveRental={onReserveRental}
+                  onFinishGroup={(list) => setFinishingIds(list.map((r) => r.id))}
+                />
+              );
+            }
+            const rental = members[0];
             return (
               <RentalCard
-                key={rental.id}
+                key={key}
                 rental={rental}
-                category={category}
-                unit={unit}
+                category={categories.find((c) => c.id === rental.categoryId)}
+                unit={units.find((u) => u.id === rental.unitId)}
                 onFinishClick={onFinishRental}
                 onReserveClick={onReserveRental}
               />
             );
           })}
         </div>
+      )}
+
+      {finishingRentals.length > 0 && (
+        <FinishGroupModal
+          rentals={finishingRentals}
+          categories={categories}
+          units={units}
+          onClose={() => setFinishingIds(null)}
+        />
       )}
     </div>
   );

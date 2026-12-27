@@ -419,6 +419,11 @@ export const googleSheetsService = {
     anulados: number;
     numeroInicio: number | null;
     ultimoNumero: number | null;
+    /** Tickets y plata en efectivo, y por MP o tarjeta */
+    efectivoCant: number;
+    efectivoMonto: number;
+    mpCant: number;
+    mpMonto: number;
     createdAt: string;
   }): void {
     if (!isGoogleSheetsConfigured()) return;
@@ -435,6 +440,10 @@ export const googleSheetsService = {
       numInicio: params.numeroInicio ?? '',
       numFin: params.ultimoNumero ?? '',
       cant: params.cantidad,
+      efCant: params.efectivoCant,
+      efMonto: params.efectivoMonto,
+      mpCant: params.mpCant,
+      mpMonto: params.mpMonto,
     });
   },
 
