@@ -168,7 +168,9 @@ export const NewRentalModal: React.FC<Props> = ({ isOpen, onClose }) => {
 
   const pickCategory = (cat: Category) => {
     if (several || isMulti) {
-      addItem(cat);
+      // Tocar una ya elegida la saca (siempre queda al menos una)
+      if (items.some((i) => i.categoryId === cat.id)) removeItem(cat.id);
+      else addItem(cat);
       return;
     }
     setItems([newItem(cat)]);
@@ -306,7 +308,7 @@ export const NewRentalModal: React.FC<Props> = ({ isOpen, onClose }) => {
             </div>
             <p className="text-xs text-eco-creamDark mb-2">
               {several || isMulti
-                ? 'Tocá todo lo que se lleva: se cobra junto.'
+                ? 'Tocá todo lo que se lleva: se cobra junto. Si tocás una elegida, se saca.'
                 : 'Si se lleva más de una, mantené el dedo sobre las otras para sumarlas.'}
             </p>
             <div className="grid grid-cols-2 gap-2.5">
