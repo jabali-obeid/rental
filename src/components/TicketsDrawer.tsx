@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { IconTicket, IconClose, IconChevronLeft, IconPrice, IconMinus, IconPlus } from './EcoIcons';
-import { Flame, Smartphone, Sailboat, Waves } from 'lucide-react';
+import { Flame, Printer, Smartphone, Sailboat, Waves } from 'lucide-react';
 import { DailyTicketCounters, PaymentMethod, QuickItemKey, TicketPrices } from '../types';
 import {
   dataService,
@@ -14,6 +14,14 @@ import {
   RAFTING_PRICE_CON_TRASLADO,
   RAFTING_PRICE_SIN_TRASLADO,
 } from '../services/dataService';
+import {
+  isLanchaAutoPrint,
+  loadLastLanchaTicket,
+  printLanchaTicket,
+  saveLastLanchaTicket,
+  setLanchaAutoPrint,
+  type LanchaTicket,
+} from '../services/lanchaTicket';
 import { soundService } from '../services/sound';
 import { uiFeedback } from '../services/uiFeedback';
 import { useDialogA11y } from '../hooks/useDialogA11y';
@@ -115,6 +123,11 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
   const [raftingTraslado, setRaftingTraslado] = useState<boolean | null>(null);
   // Lancha: chiquitos pagan la mitad
   const [lanchaNinos, setLanchaNinos] = useState(0);
+  const [printLancha, setPrintLancha] = useState(isLanchaAutoPrint);
+  // Si el último cobro se anuló o ya se cerró la caja, no se reimprime
+  const lastLancha = isOpen ? loadLastLanchaTicket() : null;
+  const reprintable =
+    lastLancha && dataService.getCashMovements().some((m) => m.id === lastLancha.id) ? lastLancha : null;
 
   const raftingNameId = useId();
   const dialogRef = useDialogA11y(isOpen, () => {
@@ -220,7 +233,7 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
       setActivityError('Escribí cuánto se pagó.');
       return;
     }
-    dataService.addActivitySale(
+    const sale = dataService.addActivitySale(
       activitySale,
       parsedActivityAmount,
       activityPayment,
@@ -228,6 +241,20 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
         ? { pax: raftingPax, nombre: name, traslado: raftingTraslado === true }
         : { pax: raftingPax, ninos: lanchaNinos, nombre: name }
     );
+    if (isLanchaSale && sale) {
+      const ticket: LanchaTicket = {
+        id: sale.id,
+        nombre: name,
+        adultos: raftingPax,
+        ninos: lanchaNinos,
+        total: raftingTotalAmount,
+        sena: parsedActivityAmount,
+        paymentMethod: PAYMENT_OPTIONS.find((o) => o.value === activityPayment)?.label ?? activityPayment,
+        createdAt: sale.createdAt,
+      };
+      saveLastLanchaTicket(ticket);
+      if (printLancha) printLanchaTicket(ticket);
+    }
     soundService.playCashRegister();
     const kids = isLanchaSale && lanchaNinos ? ` + ${lanchaNinos} ${lanchaNinos === 1 ? 'niño' : 'niños'}` : '';
     const who = ` · ${name} (${raftingPax} pax${kids})`;
@@ -581,6 +608,17 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
             </div>
           </div>
 
+          {reprintable && (
+            <button
+              type="button"
+              onClick={() => printLanchaTicket(reprintable)}
+              className="w-full min-h-[44px] px-4 rounded-2xl bg-white hover:bg-eco-surface border border-black/[0.08] text-eco-dark text-sm font-bold flex items-center justify-center gap-2"
+            >
+              <Printer className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span className="truncate">Reimprimir ticket de lancha · {reprintable.nombre}</span>
+            </button>
+          )}
+
           {/* TICKETS DE PARQUE: el bungee solo suma a la caja; la palestra lleva reloj de 10 min */}
           <div className="space-y-3 pt-1">
             <div className="px-1">
@@ -872,6 +910,24 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
                   </dl>
                 )}
               </div>
+
+              {isLanchaSale && (
+                <label className="flex items-center gap-3 min-h-[44px] px-1 text-sm font-bold cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={printLancha}
+                    onChange={(e) => {
+                      setPrintLancha(e.target.checked);
+                      setLanchaAutoPrint(e.target.checked);
+                    }}
+                    className="w-5 h-5 accent-[#1C1C1C] shrink-0"
+                  />
+                  <span className="leading-tight">
+                    Imprimir ticket para el cliente
+                    <span className="block text-xs font-medium text-eco-creamDark">Con lo que le resta pagar en la lancha</span>
+                  </span>
+                </label>
+              )}
 
               {activityError && (
                 <p

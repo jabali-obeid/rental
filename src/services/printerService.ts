@@ -47,7 +47,8 @@ export function imprimirTicket58(html: string) {
     doc.head.appendChild(estilo);
     win.focus();
     win.print();
-    setTimeout(() => iframe.remove(), 2000);
+    // En Android el menú de impresión no frena la página: si se saca enseguida, el ticket sale en blanco
+    setTimeout(() => iframe.remove(), 120000);
   };
 
   // Esperar a que carguen las imágenes (el QR) para medir el largo correcto.
