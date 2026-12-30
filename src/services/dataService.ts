@@ -106,6 +106,8 @@ export interface RecentTicket {
   estado?: 'espera' | 'curso' | 'terminado';
 }
 
+const CATALOG_ORDER = new Map(INITIAL_CATEGORIES.map((c, i) => [c.id, i]));
+
 const QUICK_ITEM_CATEGORIES: Record<QuickItemKey, string[]> = {
   bungee: ['Bungee'],
   palestra: ['Palestra'],
@@ -251,7 +253,7 @@ class DataService {
       }
 
       // Add missing stock units ONLY for newly introduced catalog categories (SUP, Sombrilla, Reposera)
-      const newCategoryIds = new Set(['c-sup', 'c-sombrilla', 'c-reposera', 'c-remo', 'c-chaleco']);
+      const newCategoryIds = new Set(['c-kayaks-triples', 'c-sup', 'c-sombrilla', 'c-reposera', 'c-remo', 'c-chaleco']);
       const rawUnits = localStorage.getItem(STORAGE_KEY_UNITS);
       const units: Unit[] = rawUnits ? JSON.parse(rawUnits) : [];
       const existingUnitIds = new Set(units.map((u) => u.id));
@@ -454,7 +456,10 @@ class DataService {
   // Categories
   public getCategories(): Category[] {
     const raw = localStorage.getItem(STORAGE_KEY_CATEGORIES);
-    return raw ? JSON.parse(raw) : INITIAL_CATEGORIES;
+    if (!raw) return INITIAL_CATEGORIES;
+    // La nube las devuelve en cualquier orden: siempre el del catálogo, y al final las agregadas a mano
+    const position = (c: Category) => CATALOG_ORDER.get(c.id) ?? CATALOG_ORDER.size;
+    return (JSON.parse(raw) as Category[]).sort((a, b) => position(a) - position(b));
   }
 
   public updateCategory(categoryId: string, updates: Partial<Category>): void {

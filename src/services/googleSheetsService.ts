@@ -145,9 +145,10 @@ export function resolveSheetTarget(category?: Category, rental?: Rental): SheetT
 
   if (slug.includes('kayak') || id.includes('kayak') || name.includes('kayak')) {
     const isDoble = slug.includes('doble') || id.includes('doble') || name.includes('doble');
+    const isTriple = slug.includes('triple') || id.includes('triple') || name.includes('triple');
     return {
       sheetName: 'KAYAK',
-      tipoLabel: isDoble ? 'doble' : 'simple',
+      tipoLabel: isTriple ? 'triple' : isDoble ? 'doble' : 'simple',
     };
   }
 
@@ -162,7 +163,7 @@ export function inferSheetNameFromText(text?: string): string {
   if (norm.includes('carrito') || norm.includes('cs-') || norm.includes('cd-')) return 'CARROS';
   if (norm.includes('karting') || norm.includes('k-')) return 'KARTING';
   if (norm.includes('monopat') || norm.includes('mp-')) return 'MONOPATIN';
-  if (norm.includes('kayak') || norm.includes('ks-') || norm.includes('kd-') || norm.includes('ky-')) return 'KAYAK';
+  if (norm.includes('kayak') || norm.includes('ks-') || norm.includes('kd-') || norm.includes('kt-') || norm.includes('ky-')) return 'KAYAK';
   if (norm.includes('sup')) return 'SUP';
   return 'OTROS';
 }

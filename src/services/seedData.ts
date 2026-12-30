@@ -120,6 +120,24 @@ export const INITIAL_CATEGORIES: Category[] = [
     isActive: true,
   },
   {
+    id: 'c-kayaks-triples',
+    name: 'Kayaks Triples',
+    slug: 'kayaks-triples',
+    icon: 'Ship',
+    color: '#1d4ed8',
+    // Precio a definir en Precios: arranca en $0
+    defaultRate30m: 0,
+    defaultRate60m: 0,
+    cashRate30m: 0,
+    cashRate60m: 0,
+    digitalRate30m: 0,
+    digitalRate60m: 0,
+    penaltyRate10Min: 0,
+    penaltyRatePerMin: 0,
+    pricingMode: 'hourly_linear',
+    isActive: true,
+  },
+  {
     id: 'c-sup',
     name: 'SUP',
     slug: 'sup',
@@ -251,6 +269,12 @@ export const INITIAL_UNITS: Unit[] = [
   { id: 'u-kd2', categoryId: 'c-kayaks-dobles', codeNumber: 'KD-02', name: 'Kayak Doble 2', status: 'disponible', currentRentalId: null },
   { id: 'u-kd3', categoryId: 'c-kayaks-dobles', codeNumber: 'KD-03', name: 'Kayak Doble 3', status: 'disponible', currentRentalId: null },
   { id: 'u-kd4', categoryId: 'c-kayaks-dobles', codeNumber: 'KD-04', name: 'Kayak Doble 4', status: 'disponible', currentRentalId: null },
+
+  // Kayaks Triples (4)
+  { id: 'u-kt1', categoryId: 'c-kayaks-triples', codeNumber: 'KT-01', name: 'Kayak Triple 1', status: 'disponible', currentRentalId: null },
+  { id: 'u-kt2', categoryId: 'c-kayaks-triples', codeNumber: 'KT-02', name: 'Kayak Triple 2', status: 'disponible', currentRentalId: null },
+  { id: 'u-kt3', categoryId: 'c-kayaks-triples', codeNumber: 'KT-03', name: 'Kayak Triple 3', status: 'disponible', currentRentalId: null },
+  { id: 'u-kt4', categoryId: 'c-kayaks-triples', codeNumber: 'KT-04', name: 'Kayak Triple 4', status: 'disponible', currentRentalId: null },
 
   // SUP (4)
   { id: 'u-sup1', categoryId: 'c-sup', codeNumber: 'SUP-01', name: 'SUP 1', status: 'disponible', currentRentalId: null },

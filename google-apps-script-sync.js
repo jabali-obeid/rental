@@ -1826,9 +1826,9 @@ function actividadDeConcepto(concepto) {
     if (categoria.indexOf(reglas[i][0]) !== -1) return reglas[i][1];
   }
   // Reservas anticipadas y recargos por demora: se reconocen por el código de la unidad
-  const m = text.match(/(?:ALQUILER|RESERVA|RECARGO DEMORA) (CS|CD|KS|KD|K|MP|SUP)[- ]?\d/);
+  const m = text.match(/(?:ALQUILER|RESERVA|RECARGO DEMORA) (CS|CD|KS|KD|KT|K|MP|SUP)[- ]?\d/);
   const porCodigo = {
-    CS: 'CARROS', CD: 'CARROS', KS: 'KAYAK', KD: 'KAYAK', K: 'KARTING', MP: 'MONOPATÍN', SUP: 'SUP'
+    CS: 'CARROS', CD: 'CARROS', KS: 'KAYAK', KD: 'KAYAK', KT: 'KAYAK', K: 'KARTING', MP: 'MONOPATÍN', SUP: 'SUP'
   };
   return m ? porCodigo[m[1]] : 'OTROS';
 }

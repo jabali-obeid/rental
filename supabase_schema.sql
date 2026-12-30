@@ -185,6 +185,7 @@ VALUES
     ('c-kayaks-simples', 'Kayaks Simples', 'kayaks-simples', 'Ship', '#06b6d4', 12500.00, 25000.00, 4000.00, 400.00),
     ('c-kayaks-dobles', 'Kayaks Dobles', 'kayaks-dobles', 'Ship', '#0284c7', 22500.00, 45000.00, 7000.00, 700.00),
     ('c-sup', 'SUP', 'sup', 'Waves', '#0ea5e9', 12500.00, 25000.00, 4000.00, 400.00),
+    ('c-kayaks-triples', 'Kayaks Triples', 'kayaks-triples', 'Ship', '#1d4ed8', 0.00, 0.00, 0.00, 0.00),
     ('c-sombrilla', 'Sombrilla', 'sombrilla', 'Umbrella', '#f59e0b', 10000.00, 10000.00, 0.00, 0.00),
     ('c-reposera', 'Reposera', 'reposera', 'Armchair', '#14b8a6', 10000.00, 10000.00, 0.00, 0.00)
 ON CONFLICT (id) DO UPDATE SET
