@@ -213,7 +213,8 @@ export const NewRentalModal: React.FC<Props> = ({ isOpen, onClose }) => {
         : guaranteeItem.trim();
 
     // Lo que se cobra junto queda en una sola tarjeta. Si es todo por el día, sigue como burbujas.
-    const groupTag = isMulti && !onlyDaily ? newRentalGroupTag() : '';
+    const unitCount = lines.reduce((n, l) => n + l.unitIds.length, 0);
+    const groupTag = unitCount > 1 && !onlyDaily ? newRentalGroupTag() : '';
     lines.forEach((line) => {
       const minutes = line.isDaily ? 480 : line.item.durationMinutes;
       dataService.startBatchRentals(
