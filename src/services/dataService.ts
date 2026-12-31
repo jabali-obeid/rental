@@ -531,9 +531,9 @@ class DataService {
   public getRentals(): Rental[] {
     const raw = localStorage.getItem(STORAGE_KEY_RENTALS);
     const rentals: Rental[] = raw ? JSON.parse(raw) : INITIAL_RENTALS;
-    // El bungee ya no lleva tarjeta ni reloj: las que quedaron de versiones anteriores no se muestran
-    // (su cobro sigue en la caja)
-    return rentals.filter((r) => r.categoryId !== 'c-bungee');
+    // Bungee y palestra solo se anotan, sin tarjeta ni reloj: las que quedaron de versiones
+    // anteriores no se muestran (su cobro sigue en la caja)
+    return rentals.filter((r) => !isParkTicketRental(r));
   }
 
   public getActiveRentals(): Rental[] {
@@ -817,9 +817,6 @@ class DataService {
     const target = rentals.find((r) => r.id === rentalId);
     if (!target) return;
 
-    // Los tickets de parque comparten id con su cobro: hay que sacar también la plata y el contador
-    if (isParkTicketRental(target) && this.cancelTicket(rentalId)) return;
-
     // Se miran antes de tocar nada: después del cambio ya no figuran
     const reservationPayment = this.getReservationPayment(target);
     const batchBefore = this.getBatchRentals(target);
@@ -954,7 +951,6 @@ class DataService {
   public getRecentVehicleRentals(limit = 5): RecentTicket[] {
     const movements = this.getCashMovements();
     return this.getActiveRentals()
-      .filter((r) => !isParkTicketRental(r))
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
       .slice(0, limit)
       .map((r) => {
@@ -1723,8 +1719,7 @@ class DataService {
       this.clearTicketDay();
 
       // Mantener solo los alquileres que aún estén activos en curso para no cortar servicios.
-      // Los tickets de bungee / palestra son del día: se van con el cierre aunque sigan "activos".
-      const activeRentals = rentals.filter((r) => r.status === 'activo' && !isParkTicketRental(r));
+      const activeRentals = rentals.filter((r) => r.status === 'activo');
       localStorage.setItem(STORAGE_KEY_RENTALS, JSON.stringify(activeRentals));
 
       // 3. Sincronizar Cierre con Supabase
@@ -2251,19 +2246,7 @@ class DataService {
           createdAt: r.created_at,
         }));
 
-        // Preserve local park ticket timers (Bungee/Palestra) that aren't in remote rentals
-        const remoteIds = new Set(remoteRentals.map((r) => r.id));
-        const localTicketRentals = this.getRentals().filter(
-          (r) =>
-            !remoteIds.has(r.id) &&
-            r.status === 'activo' &&
-            (r.id.startsWith('r-ticket-') || r.notes?.includes('[TICKET_PARQUE]'))
-        );
-
-        localStorage.setItem(
-          STORAGE_KEY_RENTALS,
-          JSON.stringify([...localTicketRentals, ...remoteRentals])
-        );
+        localStorage.setItem(STORAGE_KEY_RENTALS, JSON.stringify(remoteRentals));
         hasChanges = true;
       }
 
@@ -2329,9 +2312,8 @@ class DataService {
         localStorage.setItem(STORAGE_KEY_CASH, JSON.stringify(mergedCash));
         hasChanges = true;
 
-        // Si otro aparato cerró la caja, borrar acá también lo del día anterior
-        // (contadores de bungee, palestra, agua caliente y fundas, y los tickets de parque)
-        this.purgeDailyItemsBefore(latestCloseMs);
+        // Si otro aparato cerró la caja, acá también arrancan de cero los contadores
+        this.noteClosingAt(latestCloseMs);
 
         if (unsyncedLocal.length > 0) {
           setTimeout(() => {
@@ -2752,17 +2734,11 @@ class DataService {
         discount: 0,
         totalPrice: price,
         paymentMethod,
-        notes: '[ESPERANDO_INICIO] [TICKET_PARQUE]',
+        notes: '[TICKET_PARQUE]',
         createdAt: now.toISOString(),
       };
 
-      // El bungee solo suma a la caja y al Excel; la palestra además tiene tarjeta con reloj
-      if (type === 'palestra') {
-        const rentals = this.getRentals();
-        rentals.unshift(ticketRental);
-        localStorage.setItem(STORAGE_KEY_RENTALS, JSON.stringify(rentals));
-        this.notify();
-      }
+      // Solo suma a la caja y al Excel: no lleva tarjeta ni reloj
       googleSheetsService.syncRentalCreate(ticketRental);
     } else {
       // Venta directa (Agua Caliente / Funda): NO crea tarjeta de alquiler ni reloj
@@ -2827,32 +2803,14 @@ class DataService {
     });
   }
 
-  /**
-   * Borra los tickets de parque creados antes de un cierre de caja y anota el cierre,
-   * que deja en cero los contadores. Sirve para los aparatos que no hicieron el cierre.
-   */
-  private purgeDailyItemsBefore(closeMs: number): boolean {
-    if (!closeMs || Number.isNaN(closeMs)) return false;
-    let changed = false;
-
+  /** Anota el último cierre, que deja en cero los contadores, en los aparatos que no lo hicieron */
+  private noteClosingAt(closeMs: number): void {
+    if (!closeMs || Number.isNaN(closeMs)) return;
     const stored = localStorage.getItem(STORAGE_KEY_LAST_CLOSING_AT);
     const storedMs = stored ? new Date(stored).getTime() : 0;
     if (!storedMs || Number.isNaN(storedMs) || closeMs > storedMs) {
       localStorage.setItem(STORAGE_KEY_LAST_CLOSING_AT, new Date(closeMs).toISOString());
     }
-
-    const rentals = this.getRentals();
-    const kept = rentals.filter((r) => {
-      if (!isParkTicketRental(r)) return true;
-      const createdMs = new Date(r.createdAt || r.startTime).getTime();
-      return Number.isNaN(createdMs) || createdMs > closeMs;
-    });
-    if (kept.length !== rentals.length) {
-      localStorage.setItem(STORAGE_KEY_RENTALS, JSON.stringify(kept));
-      changed = true;
-    }
-
-    return changed;
   }
 }
 

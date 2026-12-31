@@ -199,12 +199,10 @@ export const RentalDashboard: React.FC<Props> = ({
       if (filterState !== 'all' && stateOf.get(rental.id) !== filterState) return false;
       if (!query) return true;
       const unit = units.find((u) => u.id === rental.unitId);
-      const virtualCode = rental.categoryId === 'c-palestra' ? 'pal palestra' : '';
       return (
         rental.customerName.toLowerCase().includes(query) ||
         Boolean(unit?.codeNumber.toLowerCase().includes(query)) ||
         Boolean(unit?.name.toLowerCase().includes(query)) ||
-        virtualCode.includes(query) ||
         rental.docLocker.toLowerCase().includes(query)
       );
     };

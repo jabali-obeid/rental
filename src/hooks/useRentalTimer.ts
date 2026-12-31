@@ -64,7 +64,7 @@ export function calculateRentalPenalty(
   }
 
   const blocks = Math.floor(delayMinutes / 10);
-  // Los turnos de menos de 30 min (palestra) cobran por bloque lo mismo que uno de 30: 1/3
+  // Los turnos de menos de 30 min cobran por bloque lo mismo que uno de 30: 1/3
   const penalty = (baseServicePrice * blocks * 10) / Math.max(30, rental.durationMinutes);
 
   return {

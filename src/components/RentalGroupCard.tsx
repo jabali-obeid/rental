@@ -47,7 +47,7 @@ const GroupRow: React.FC<{ rental: Rental; category?: Category; unit?: Unit; onO
   onOpen,
 }) => {
   const { trafficLight, isDaily, formattedTime } = useRentalTimer(rental, category);
-  const code = unit?.codeNumber ?? (rental.categoryId === 'c-palestra' ? 'PAL' : 'U-00');
+  const code = unit?.codeNumber ?? 'U-00';
   return (
     <button
       type="button"

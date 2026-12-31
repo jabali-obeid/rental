@@ -613,7 +613,7 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
             </button>
           )}
 
-          {/* TICKETS DE PARQUE: el bungee solo suma a la caja; la palestra lleva reloj de 10 min */}
+          {/* TICKETS DE PARQUE: solo suman a la caja y al Excel */}
           <div className="space-y-3 pt-1">
             <div className="px-1">
               <span className="text-xs font-black uppercase tracking-wider text-eco-creamMuted">
@@ -643,7 +643,7 @@ export const TicketsDrawer: React.FC<TicketsDrawerProps> = ({
 
             <TicketCounterCard
               title="Palestra"
-              subtitle="Reloj de 10 min y se suma a la caja"
+              subtitle="Se suma directo a la caja del día"
               count={counters.palestra}
               price={prices.palestra}
               onIncrement={() => togglePaymentMenu('palestra')}

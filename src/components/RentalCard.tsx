@@ -38,10 +38,9 @@ export const RentalCard: React.FC<Props> = React.memo(({
     penaltyLabel,
   } = useRentalTimer(rental, category);
 
-  const isPalestra = rental.categoryId === 'c-palestra';
-  const categoryName = category?.name || (isPalestra ? 'Palestra' : 'Unidad');
-  const categoryIcon = category?.icon || (isPalestra ? 'Users' : 'Bike');
-  const unitCode = unit?.codeNumber || (isPalestra ? 'PAL' : 'U-00');
+  const categoryName = category?.name || 'Unidad';
+  const categoryIcon = category?.icon || 'Bike';
+  const unitCode = unit?.codeNumber || 'U-00';
 
   const handleLaunchTimer = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -353,18 +352,15 @@ export const RentalCard: React.FC<Props> = React.memo(({
             type="button"
             aria-label="Cancelar salida y liberar unidad"
             onClick={async () => {
-              const isTicket = isPalestra;
               const confirmed = await uiFeedback.confirm({
-                title: isTicket ? `Anular ${rental.customerName}` : 'Cancelar salida pendiente',
-                message: isTicket
-                  ? `Se sacan $${rental.totalPrice.toLocaleString('es-AR')} (${rental.paymentMethod}) de la caja y se borra del Excel. Acordate de devolverle la plata.`
-                  : `¿Cancelar este alquiler pendiente de ${rental.customerName} y liberar la unidad ${unitCode}?`,
-                confirmLabel: isTicket ? 'Sí, anular' : 'Sí, cancelar',
+                title: 'Cancelar salida pendiente',
+                message: `¿Cancelar este alquiler pendiente de ${rental.customerName} y liberar la unidad ${unitCode}?`,
+                confirmLabel: 'Sí, cancelar',
                 destructive: true,
               });
               if (confirmed) {
                 dataService.cancelRental(rental.id);
-                uiFeedback.toast(isTicket ? `${rental.customerName} anulado.` : `Unidad ${unitCode} liberada.`, 'info');
+                uiFeedback.toast(`Unidad ${unitCode} liberada.`, 'info');
               }
             }}
             title="Cancelar salida y liberar unidad"
