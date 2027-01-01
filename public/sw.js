@@ -1,11 +1,11 @@
 // RentFlow Service Worker for Offline PWA Support
-const CACHE_NAME = 'rentflow-v3';
+const CACHE_NAME = 'rentflow-v4';
 // Las partes de la app (/assets/...) tienen nombre único por versión: se guardan aparte para abrir sin señal.
 const ASSETS_CACHE = 'rentflow-assets';
 const ASSETS_TO_CACHE = [
   '/',
   '/index.html',
-  '/manifest.webmanifest',
+  '/manifest.webmanifest?v=2',
   '/favicon.svg'
 ];
 
