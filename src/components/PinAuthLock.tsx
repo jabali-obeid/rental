@@ -102,13 +102,13 @@ export const PinAuthLock: React.FC<Props> = ({
 
   return (
     <div
-      className={`fixed inset-0 z-[9999] flex items-center justify-center p-4 animate-in fade-in duration-300 ${
+      className={`fixed inset-0 z-[9999] flex overflow-y-auto p-4 animate-in fade-in duration-300 ${
         isAdminMode
           ? 'bg-black/50 backdrop-blur-md'
           : 'bg-gradient-to-br from-[#FCFBF7] via-[#FAF5E4] to-[#F4E6BA]'
       }`}
     >
-      <div className="w-full max-w-sm rounded-[32px] bg-white border border-black/[0.06] p-7 shadow-[0_20px_50px_rgb(0,0,0,0.12)] flex flex-col items-center text-center space-y-6">
+      <div className="pin-card m-auto w-full max-w-sm rounded-[32px] bg-white border border-black/[0.06] p-7 shadow-[0_20px_50px_rgb(0,0,0,0.12)] flex flex-col items-center text-center space-y-6">
         {/* Brand Icon */}
         <div className="relative">
           <div className="w-16 h-16 rounded-2xl bg-eco-dark flex items-center justify-center shadow-md">
@@ -152,7 +152,7 @@ export const PinAuthLock: React.FC<Props> = ({
         )}
 
         {/* Keypad */}
-        <div className="grid grid-cols-3 gap-3 w-full max-w-[260px]">
+        <div className="pin-keypad grid grid-cols-3 gap-3 w-full max-w-[260px]">
           {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((digit) => (
             <button
               key={digit}
